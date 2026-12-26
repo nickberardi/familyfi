@@ -669,6 +669,12 @@
         "runtime"
       ]
     },
+    "tests/unit/saved-messages.test.ts": {
+      "categories": [
+        "sync",
+        "contracts"
+      ]
+    },
     "tests/unit/http-language.test.ts": {
       "categories": [
         "contracts"
@@ -782,6 +788,12 @@
       "categories": [
         "rules",
         "groups"
+      ]
+    },
+    "tests/integration/saved-errors.test.ts": {
+      "categories": [
+        "sync",
+        "contracts"
       ]
     },
     "tests/integration/response-language.test.ts": {

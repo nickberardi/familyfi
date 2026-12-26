@@ -211,6 +211,8 @@ export type SyncStatus = {
     startedAt: string;
     finishedAt: string | null;
     error: string | null;
+    /** Which failure `error` is, when the server knows: a `SyncFailureCode`, or one a later server adds. Older servers leave it out. */
+    failure?: string;
   } | null;
   changes: Change[];
   /** Open problems the network checkup found, for the Checkup nav badge. */

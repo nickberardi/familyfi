@@ -1,5 +1,5 @@
 import { UpstreamSource, type UpstreamCategory, type UpstreamCheck, type UpstreamDomain } from "@prisma/client";
-import { messageText, say, type Message } from "@/i18n/message";
+import { asMessage, messageText, say, type Message } from "@/i18n/message";
 import type { Words } from "@/i18n/words";
 import { curatedSlotOfCategory } from "@/lib/rules";
 import { estimateProbeSeconds, gatewayHasDomain, UPSTREAM_PROBE_NOTICE_DOMAINS } from "@/lib/upstream-domains";
@@ -118,7 +118,7 @@ export function publicUpstreamCategory(category: CategoryWithChildren, words: Wo
     domains,
     activeDomainCount,
     costNote: messageText(probeCost(activeDomainCount), words),
-    checks: (category.checks ?? []).filter((check) => checkIsFresh(check)).map(publicUpstreamCheck),
+    checks: (category.checks ?? []).filter((check) => checkIsFresh(check)).map((check) => publicUpstreamCheck(check, words)),
   };
 }
 
@@ -175,7 +175,14 @@ function parseDomainResults(value: unknown): PublicUpstreamDomainResult[] {
   return results;
 }
 
-export function publicUpstreamCheck(check: UpstreamCheck): PublicUpstreamCheck {
+/** An error from a Json column, in the reader's language: an object is a message, and text is shown as it is. */
+function savedError(value: unknown, words: Words): string | null {
+  if (typeof value === "string") return value;
+  const message = asMessage(value);
+  return message && messageText(message, words);
+}
+
+export function publicUpstreamCheck(check: UpstreamCheck, words: Words): PublicUpstreamCheck {
   const context = check.resolverContext && typeof check.resolverContext === "object" && !Array.isArray(check.resolverContext)
     ? check.resolverContext as Record<string, unknown> : {};
   const source = context.source === "doh" || context.source === "dhcp" ? context.source : "unknown";
@@ -188,10 +195,10 @@ export function publicUpstreamCheck(check: UpstreamCheck): PublicUpstreamCheck {
       if (!server || typeof server !== "object" || Array.isArray(server)) return [];
       const value = server as Record<string, unknown>;
       return typeof value.address === "string"
-        ? [{ address: value.address, verdict: validVerdict(value.verdict), error: typeof value.error === "string" ? value.error : null }]
+        ? [{ address: value.address, verdict: validVerdict(value.verdict), error: savedError(value.error, words) }]
         : [];
     }) : [];
-    return [{ id: row.id, name: row.name, verdict, error: typeof row.error === "string" ? row.error : null, servers }];
+    return [{ id: row.id, name: row.name, verdict, error: savedError(row.error, words), servers }];
   }) : [];
   return {
     verdict: check.verdict,

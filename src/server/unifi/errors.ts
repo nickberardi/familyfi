@@ -8,7 +8,7 @@ export class UnifiHttpError extends Error {
   readonly body: string;
 
   constructor(status: number, method: string, path: string, body: string) {
-    super(`UniFi ${method} ${path} failed with HTTP ${status}${body ? `: ${body.slice(0, 500)}` : ""}`);
+    super(`UniFi ${method} ${path} failed with HTTP ${status}${body ? `: ${body.slice(0, 500)}` : ""}`); // not shown: UniFi's own words, passed on as they are
     this.name = "UnifiHttpError";
     this.status = status;
     this.method = method;
@@ -45,17 +45,17 @@ export class UnifiNetworkError extends Error {
 
 export class UnifiTimeoutError extends Error {
   constructor(method: string, path: string) {
-    super(`UniFi ${method} ${path} timed out`);
+    super(`UniFi ${method} ${path} timed out`); // not shown: explained before it is
     this.name = "UnifiTimeoutError";
   }
 }
 
 /** A write to a UniFi policy FamilyFi has no record of creating on this console and site. */
-export class PolicyOwnershipError extends Error {
+export class PolicyOwnershipError extends MessageError {
   readonly policyId: string;
 
   constructor(action: "update" | "delete", policyId: string) {
-    super(`FamilyFi will not ${action} UniFi policy ${policyId}: it has no record of creating it on this console and site.`);
+    super(say(action === "update" ? "errors.policyNotOursUpdate" : "errors.policyNotOursDelete", { policy: policyId }));
     this.name = "PolicyOwnershipError";
     this.policyId = policyId;
   }

@@ -273,18 +273,18 @@ export function syncFailed(sync: Pick<SyncStatus, "lastRun" | "connectionStatus"
 }
 
 /**
- * Why a sync with the gateway failed, as the server stores it for Settings and Sync
- * (`explainSyncFailure`). Here so the Sync card can tell which failure it is.
+ * Why a sync with the gateway failed, as a server that sends no `failure` says it, and any server for a
+ * sync recorded before it did. Never reword one: it would no longer match.
  */
 export const SYNC_FAILURE = {
   keyRejected:
-    "UniFi stopped accepting FamilyFi’s API key. Create a new one in UniFi Network under Settings › Control Plane › Integrations, then paste it in FamilyFi’s web Settings, under Gateway.", // not shown: written by the server, stage 3
-  untrustedCertificate: "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in FamilyFi’s web Settings, under Gateway.", // not shown: written by the server, stage 3
-  unreachable: "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.", // not shown: written by the server, stage 3
-  timedOut: "Your gateway didn’t answer FamilyFi in time. Check that it’s on and not overloaded.", // not shown: written by the server, stage 3
+    "UniFi stopped accepting FamilyFi’s API key. Create a new one in UniFi Network under Settings › Control Plane › Integrations, then paste it in FamilyFi’s web Settings, under Gateway.", // not shown: a server's sentence to match
+  untrustedCertificate: "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in FamilyFi’s web Settings, under Gateway.", // not shown: a server's sentence to match
+  unreachable: "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.", // not shown: a server's sentence to match
+  timedOut: "Your gateway didn’t answer FamilyFi in time. Check that it’s on and not overloaded.", // not shown: a server's sentence to match
   cloudUnreachable:
-    "FamilyFi can’t reach your console through UniFi’s cloud. Check that the console and the computer running FamilyFi are online.", // not shown: written by the server, stage 3
-  gatewayError: "UniFi Network on your gateway ran into a problem during a sync. FamilyFi tries again on the next sync.", // not shown: written by the server, stage 3
+    "FamilyFi can’t reach your console through UniFi’s cloud. Check that the console and the computer running FamilyFi are online.", // not shown: a server's sentence to match
+  gatewayError: "UniFi Network on your gateway ran into a problem during a sync. FamilyFi tries again on the next sync.", // not shown: a server's sentence to match
 } as const;
 
 export type SyncProblem = { title: string; message: string; detail: string | null; fix: string };
@@ -301,9 +301,10 @@ export function syncProblem(sync: Pick<SyncStatus, "lastRun" | "connectionStatus
   const sweepFailed = run?.status === "failed";
   if (!sweepFailed && sync?.connectionStatus !== "error") return null;
   const error = run?.error ?? null;
+  const failure = run && error ? syncFailureOf(run.failure, error) : null;
   // A reason the server already put in plain words is the card's to tell, not repeated beneath it.
-  const detail = error && Object.values<string>(SYNC_FAILURE).includes(error) ? null : error;
-  const failure = error ? syncFailureOf(error) : null;
+  const plain = failure && (run?.failure !== undefined || SYNC_FAILURE[failure] === error);
+  const detail = plain ? null : error;
   const says = failure ? PROBLEM[failure] : { title: "settings.syncOtherTitle", body: "settings.syncOtherBody", fix: "settings.syncOtherFix", retries: true } as const;
   return {
     title: t(says.title),
@@ -325,12 +326,27 @@ const PROBLEM: Record<SyncFailure, { title: PlainKey; body: PlainKey; fix: Plain
   keyRejected: { title: "settings.syncKeyTitle", body: "settings.syncKeyBody", fix: "settings.syncKeyFix", retries: false },
 };
 
+/** `SyncStatus.lastRun.failure`. A server may add more. */
+export type SyncFailureCode = "untrusted_certificate" | "unreachable" | "cloud_unreachable" | "gateway_error" | "timed_out" | "key_rejected";
+
+const FAILURES = {
+  untrusted_certificate: "untrustedCertificate",
+  unreachable: "unreachable",
+  cloud_unreachable: "cloudUnreachable",
+  gateway_error: "gatewayError",
+  timed_out: "timedOut",
+  key_rejected: "keyRejected",
+} as const satisfies Record<SyncFailureCode, SyncFailure>;
+
+const isFailureCode = (code: string): code is SyncFailureCode => Object.hasOwn(FAILURES, code);
+
 /**
- * Which failure a run's error is, or null for one the card has no words of its own for. The only place
- * that reads the server's sentences: stage 3's `failure` code on the last sync replaces it. An older
- * server's raw UniFi error is known by its ending or its status.
+ * Which failure a run's error is, or null for one the card has no words of its own for. The server says
+ * in `failure`; only when it leaves that out are its English sentences read, and an older server's raw
+ * UniFi error known by its ending or its status.
  */
-function syncFailureOf(error: string): SyncFailure | null {
+function syncFailureOf(code: string | undefined, error: string): SyncFailure | null {
+  if (code !== undefined) return isFailureCode(code) ? FAILURES[code] : null;
   const known = (Object.keys(SYNC_FAILURE) as SyncFailure[]).find((failure) => SYNC_FAILURE[failure] === error);
   if (known) return known;
   if (/\btimed out$/.test(error)) return "timedOut";

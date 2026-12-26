@@ -1,6 +1,8 @@
-import { say, type Message } from "@/i18n/message";
+import { messageText, say, type Message } from "@/i18n/message";
 import { compareSemver, parseSemver } from "@/lib/semver";
-import { SYNC_FAILURE } from "@/lib/sync-copy";
+import type { SyncFailureCode } from "@/lib/sync-copy";
+import { errorText } from "../message-error";
+import { ENGLISH } from "@/i18n/english";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
 import { UNIFI_API_VERSION } from "./types";
 
@@ -34,28 +36,10 @@ export class UnifiProbeError extends UnifiConfigError {
 export type ProbeTarget = { host: string | null } | { cloud: true };
 
 const KEY_REJECTED = new Set([401, 403]);
-const UNREACHABLE = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "EHOSTUNREACH",
-  "EHOSTDOWN",
-  "ENETUNREACH",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ETIMEDOUT",
-  "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_SOCKET",
-]);
+const UNREACHABLE = new Set(["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "EHOSTDOWN", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]); // not shown: a code or name to match
 /** For a sync, only codes that say the connection was never made: a reset mid-request is not "can't reach". */
-const NEVER_CONNECTED = new Set([...UNREACHABLE].filter((code) => code !== "ECONNRESET" && code !== "UND_ERR_SOCKET"));
-const UNTRUSTED_CERTIFICATE = new Set([
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "ERR_TLS_CERT_ALTNAME_INVALID",
-  "CERT_HAS_EXPIRED",
-]);
+const NEVER_CONNECTED = new Set([...UNREACHABLE].filter((code) => code !== "ECONNRESET" && code !== "UND_ERR_SOCKET")); // not shown: a code or name to match
+const UNTRUSTED_CERTIFICATE = new Set(["DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "ERR_TLS_CERT_ALTNAME_INVALID", "CERT_HAS_EXPIRED"]); // not shown: a code or name to match
 
 /** UniFi's cloud answers 403 "host not found" for a console ID it doesn't know, which is not the key's fault. */
 function consoleNotFound(error: UnifiHttpError): boolean {
@@ -131,27 +115,41 @@ export function siteChoices(sites: { id: string; name: string }[]): UnifiSiteCho
  * answer or couldn't be reached. Any other refusal keeps UniFi's own words, status included, as do
  * FamilyFi's own messages. The raw error is logged by `syncErrorText`.
  */
-export function explainSyncFailure(error: unknown, cloud = false): string {
-  const raw = error instanceof Error ? error.message : String(error);
+export function explainSyncFailure(error: unknown, cloud = false): Message | string {
+  const raw = errorText(error);
   if (error instanceof UnifiConfigError) return raw;
   if (error instanceof UnifiHttpError) {
     if (cloud && consoleNotFound(error)) return raw;
-    if (KEY_REJECTED.has(error.status)) return SYNC_FAILURE.keyRejected;
-    return error.status >= 500 && !cloud ? SYNC_FAILURE.gatewayError : raw;
+    if (KEY_REJECTED.has(error.status)) return say("errors.gatewayKeyRejected");
+    return error.status >= 500 && !cloud ? say("errors.gatewayProblem") : raw;
   }
-  if (error instanceof UnifiTimeoutError) return cloud ? SYNC_FAILURE.cloudUnreachable : SYNC_FAILURE.timedOut;
+  if (error instanceof UnifiTimeoutError) return say(cloud ? "errors.gatewayCloudUnreachable" : "errors.gatewayTimedOut");
   if (error instanceof UnifiNetworkError) {
     const codes = causeCodes(error);
-    if (codes.some((code) => NEVER_CONNECTED.has(code))) return cloud ? SYNC_FAILURE.cloudUnreachable : SYNC_FAILURE.unreachable;
-    if (!cloud && codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return SYNC_FAILURE.untrustedCertificate;
+    if (codes.some((code) => NEVER_CONNECTED.has(code))) return say(cloud ? "errors.gatewayCloudUnreachable" : "errors.gatewayUnreachable");
+    if (!cloud && codes.some((code) => UNTRUSTED_CERTIFICATE.has(code))) return say("errors.gatewayUntrusted");
   }
   return raw;
 }
 
-/** `explainSyncFailure`, logging the raw error when the words differ, so the server log keeps the detail. */
-export function syncErrorText(error: unknown, cloud = false): string {
+const SYNC_FAILURE_CODES: Partial<Record<Message["key"], SyncFailureCode>> = {
+  "errors.gatewayUntrusted": "untrusted_certificate",
+  "errors.gatewayUnreachable": "unreachable",
+  "errors.gatewayCloudUnreachable": "cloud_unreachable",
+  "errors.gatewayProblem": "gateway_error",
+  "errors.gatewayTimedOut": "timed_out",
+  "errors.gatewayKeyRejected": "key_rejected",
+};
+
+/** Which failure a saved sync error is, for `lastRun.failure`; undefined for UniFi's own words, any other error, and one saved as a sentence. */
+export function syncFailureCode(error: Message | string | null): SyncFailureCode | undefined {
+  return error && typeof error !== "string" ? SYNC_FAILURE_CODES[error.key] : undefined;
+}
+
+/** `explainSyncFailure`, logging the raw error when its English differs, so the server log keeps the detail. */
+export function syncErrorText(error: unknown, cloud = false): Message | string {
   const text = explainSyncFailure(error, cloud);
   const raw = error instanceof Error ? error.message : String(error);
-  if (text !== raw) console.warn("UniFi sync step failed:", error);
+  if (messageText(text, ENGLISH) !== raw) console.warn("UniFi sync step failed:", error);
   return text;
 }

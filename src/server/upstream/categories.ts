@@ -252,7 +252,7 @@ export async function listUpstreamChecks(words: Words) {
   });
   return checks
     .filter((check) => checkIsFresh(check))
-    .map((check) => ({ categoryId: check.categoryId, slug: check.category.slug, label: messageText(categoryLabel(check.category), words), ...publicUpstreamCheck(check) }));
+    .map((check) => ({ categoryId: check.categoryId, slug: check.category.slug, label: messageText(categoryLabel(check.category), words), ...publicUpstreamCheck(check, words) }));
 }
 
 /** One sweep over every category with checking on. Disabled ones keep their result. */

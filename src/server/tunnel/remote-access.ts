@@ -627,7 +627,7 @@ export async function remoteAccessState(words: Words): Promise<RemoteAccessState
     hostname: domain ? new URL(domain.url).hostname : null,
     loginUrl,
     // The demo's route is the website every visitor is using, and nothing there can record or check it.
-    reachability: own && !demoModeEnabled() ? reachabilityOf(route) : null,
+    reachability: own && !demoModeEnabled() ? reachabilityOf(route, words) : null,
     homeEndpointId: (await homeRoute())?.id ?? null,
   };
 }

@@ -121,7 +121,7 @@ describe("plain DNS", () => {
     try {
       await new Promise<void>((resolve) => server.bind(0, "127.0.0.1", resolve));
       const result = await plainDnsResolver({ server: "127.0.0.1", port: server.address().port, timeoutMs: 100 })("example.com");
-      expect(result).toMatchObject({ blocked: null, error: "DNS UDP timeout." });
+      expect({ ...result, error: messageText(result.error!, ENGLISH) }).toMatchObject({ blocked: null, error: "DNS UDP timeout." });
     } finally {
       await new Promise<void>((resolve) => server.close(resolve));
     }
@@ -134,7 +134,7 @@ describe("plain DNS", () => {
     const { udp, port } = await listenOnOnePort(truncatingUdp, tcp);
     try {
       const result = await plainDnsResolver({ server: "127.0.0.1", port, timeoutMs: 1000 })("example.com");
-      expect(result).toMatchObject({ blocked: null, error: "DNS TCP reply ended early." });
+      expect({ ...result, error: messageText(result.error!, ENGLISH) }).toMatchObject({ blocked: null, error: "DNS TCP reply ended early." });
     } finally {
       await Promise.all([
         new Promise<void>((resolve) => udp.close(resolve)),

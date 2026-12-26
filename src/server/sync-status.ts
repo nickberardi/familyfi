@@ -1,5 +1,5 @@
 import { ChangeStatus } from "@prisma/client";
-import { messageText } from "@/i18n/message";
+import { messageText, readMessage } from "@/i18n/message";
 import type { Words } from "@/i18n/words";
 import { CHANGE_ACTOR_INCLUDE, publicChange } from "./changes";
 import { checkupProblemCount } from "./checkup";
@@ -7,6 +7,7 @@ import { prisma } from "./db";
 import { deviceScope } from "./devices";
 import { loadHousehold } from "./household";
 import { isWriteFailure, storedCoverage } from "./policy-coverage";
+import { syncFailureCode } from "./unifi/explain";
 import { networkInScope } from "./unifi/scope";
 
 /**
@@ -41,7 +42,9 @@ export async function syncStatus({ withActors = false }: { withActors?: boolean 
   // recorded one as a sweep began) shows the error that lost the connection until the next is recorded.
   const connectionError =
     run?.status === ChangeStatus.pending && household.connectionStatus === "error" ? household.connectionError : null;
-  const runError = staleNoMembers ? null : (run?.error ?? connectionError ?? writeIssues[0]?.message ?? null);
+  const savedError = staleNoMembers ? null : readMessage(run?.error ?? connectionError);
+  const runError = staleNoMembers ? null : savedError !== null ? messageText(savedError, words) : (writeIssues[0]?.message ?? null);
+  const failure = syncFailureCode(savedError);
   const runStatus = run
     ? staleNoMembers
       ? "applied"
@@ -64,9 +67,10 @@ export async function syncStatus({ withActors = false }: { withActors?: boolean 
           startedAt: run.startedAt.toISOString(),
           finishedAt: run.finishedAt?.toISOString() ?? null,
           error: runError,
+          ...(failure ? { failure } : {}),
         }
       : null,
-    changes: changeRows.map((change) => publicChange(change, withActors)),
+    changes: changeRows.map((change) => publicChange(change, withActors, words)),
     checkupProblems,
   };
 }

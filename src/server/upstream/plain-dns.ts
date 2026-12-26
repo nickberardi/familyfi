@@ -1,5 +1,7 @@
 import { createSocket } from "node:dgram";
 import { isIP, Socket } from "node:net";
+import { say } from "@/i18n/message";
+import { MessageError } from "../message-error";
 import { decodeResponse, encodeQuery, type DnsResponse } from "./dns-message";
 import { wireResolver, type WireResolver } from "./doh";
 
@@ -15,7 +17,7 @@ function udpQuery(server: string, port: number, packet: Uint8Array, timeoutMs: n
       if (error) reject(error);
       else resolve(data!);
     };
-    const timer = setTimeout(() => finish(new Error("DNS UDP timeout.")), timeoutMs);
+    const timer = setTimeout(() => finish(new MessageError(say("errors.dnsUdpTimeout"))), timeoutMs);
     socket.on("error", (error) => finish(error));
     socket.on("message", (message) => finish(undefined, message));
     socket.connect(port, server, () => socket.send(packet, (error) => { if (error) finish(error); }));
@@ -35,9 +37,9 @@ function tcpQuery(server: string, port: number, packet: Uint8Array, timeoutMs: n
       if (error) reject(error);
       else resolve(data!);
     };
-    socket.setTimeout(timeoutMs, () => finish(new Error("DNS TCP timeout.")));
+    socket.setTimeout(timeoutMs, () => finish(new MessageError(say("errors.dnsTcpTimeout"))));
     socket.on("error", (error) => finish(error));
-    socket.on("end", () => finish(new Error("DNS TCP reply ended early.")));
+    socket.on("end", () => finish(new MessageError(say("errors.dnsTcpEnded"))));
     socket.on("data", (chunk: Buffer) => {
       chunks.push(chunk);
       const bytes = Buffer.concat(chunks);
@@ -61,19 +63,19 @@ export function plainDnsResolver(input: {
   port?: number;
   exchange?: (server: string, packet: Uint8Array, timeoutMs: number, tcp: boolean) => Promise<Uint8Array>;
 }): WireResolver {
-  if (!isIP(input.server)) throw new Error("DHCP DNS server is not an IP address.");
+  if (!isIP(input.server)) throw new Error("DHCP DNS server is not an IP address."); // not shown: a network's servers are checked when they are read
   const exchange = input.exchange ?? ((server, packet, timeout, tcp) =>
     tcp ? tcpQuery(server, input.port ?? 53, packet, timeout) : udpQuery(server, input.port ?? 53, packet, timeout));
   return wireResolver(async (domain, type): Promise<DnsResponse> => {
     const id = Math.floor(Math.random() * 0x10000);
     const packet = encodeQuery(domain, type, id);
     let bytes = await exchange(input.server, packet, input.timeoutMs, false);
-    if (bytes.length < 4) throw new Error("DNS reply shorter than its header.");
+    if (bytes.length < 4) throw new MessageError(say("errors.dnsReplyShort"));
     const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    if (header.getUint16(0) !== id) throw new Error("Response id did not match the query.");
+    if (header.getUint16(0) !== id) throw new MessageError(say("errors.dnsReplyOther"));
     if (header.getUint16(2) & 0x0200) bytes = await exchange(input.server, packet, input.timeoutMs, true);
     const response = decodeResponse(bytes);
-    if (response.id !== id) throw new Error("Response id did not match the query.");
+    if (response.id !== id) throw new MessageError(say("errors.dnsReplyOther"));
     return response;
   });
 }

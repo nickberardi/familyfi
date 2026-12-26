@@ -1,9 +1,11 @@
 import { ChangeStatus } from "@prisma/client";
 import { say } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { actsLikeAgent } from "@/lib/client-type";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { afterCommit, prisma } from "./db";
 import { ApiError } from "./http";
+import { savedText } from "./message-error";
 import { currentHouseholdId } from "./household-context";
 
 type ChangeActor = { accountId: string | null; deviceId: string | null };
@@ -85,7 +87,7 @@ export function publicChange(change: ActorRows & {
   actorDeviceId: string | null;
   error: string | null;
   updatedAt: Date;
-}, withActor = false) {
+}, withActor: boolean, words: Words) {
   const actor = actorView(change, withActor);
   return {
     id: change.id,
@@ -97,13 +99,13 @@ export function publicChange(change: ActorRows & {
     actorAccountId: change.actorAccountId,
     actorDeviceId: change.actorDeviceId,
     ...(actor ? { actor } : {}),
-    error: change.error,
+    error: savedText(change.error, words),
     updatedAt: change.updatedAt.toISOString(),
   };
 }
 
-export async function getChange(id: string, { withActor = false }: { withActor?: boolean } = {}) {
+export async function getChange(id: string, { withActor = false }: { withActor?: boolean }, words: Words) {
   const change = await prisma().changeResult.findUnique({ where: { id }, include: CHANGE_ACTOR_INCLUDE });
   if (!change) throw new ApiError(404, "not_found", say("errors.changeNotFound"));
-  return publicChange(change, withActor);
+  return publicChange(change, withActor, words);
 }

@@ -117,7 +117,9 @@ export async function refreshResolverContexts(retries = 0): Promise<ResolverCont
     groupContexts.set(group.id, context);
   }
 
-  // Saved in English, whoever asks, so the snapshot changes only when the resolver does.
+  // Saved in English, whoever asks, so the snapshot changes only when the resolver does, and so it is
+  // still the same text to an earlier version. Rewording one of these reasons in English clears the
+  // saved checks once.
   const savedContext = writeContext(householdContext, ENGLISH);
   const applied = await withUpstreamLock(async (tx) => {
     // UniFi reads happen outside the lock. A settings or assignment change during

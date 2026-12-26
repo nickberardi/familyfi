@@ -29,6 +29,7 @@ import { adminSession } from "../helpers/session";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
 import { ENGLISH } from "@/i18n/english";
+import { savedText } from "@/server/message-error";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const MAC = "02:00:00:00:00:01";
@@ -1387,7 +1388,7 @@ describe("household rules", () => {
         expect(JSON.stringify(lockDnsPolicies())).toBe(before);
         // Not applied: the pass says so, and the next one tries again.
         const run = await prisma().syncRun.findFirstOrThrow({ orderBy: { startedAt: "desc" } });
-        expect([run.status, run.error]).toEqual(["partial", "Lock DNS kept as it was: a network's DNS settings could not be read."]);
+        expect([run.status, savedText(run.error, ENGLISH)]).toEqual(["partial", "Lock DNS kept as it was: a network's DNS settings could not be read."]);
       } finally {
         client.getNetwork = getNetwork;
       }

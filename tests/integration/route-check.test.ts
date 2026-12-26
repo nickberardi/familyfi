@@ -12,6 +12,7 @@ import { encryptSecret } from "@/server/crypto";
 import { pinFromCertificate } from "@/server/spki";
 import { changeRemoteAccess, publishCheckForTests, remoteAccessState } from "@/server/tunnel/remote-access";
 import { reachRoute } from "@/server/tunnel/route-check";
+import { messageText } from "@/i18n/message";
 import { answered } from "../helpers/answered";
 import { resetDatabase } from "../helpers/db";
 import { ENGLISH } from "@/i18n/english";
@@ -19,6 +20,12 @@ import { ENGLISH } from "@/i18n/english";
 
 /** A stand-in for whatever a route the household runs points at: it answers the identity call as told. */
 type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
+
+/** One check, with its message in English. */
+async function reached(...args: Parameters<typeof reachRoute>) {
+  const { ok, message } = await reachRoute(...args);
+  return { ok, message: message && messageText(message, ENGLISH) };
+}
 
 describe("checking a route the household runs", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "familyfi-route-check-"));
@@ -64,7 +71,7 @@ describe("checking a route the household runs", () => {
   const pinned = (spkiSha256 = pin) => ({ url: origin, trustMode: "pinned" as const, spkiSha256, edgeAuth: "none" as const, edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null, edgeTokenVersion: 0, edgeTokenRotatedAt: null });
 
   async function check(id: string) {
-    return answered("POST /api/v1/connection/endpoints/{id}/check", async () => ({ reachability: await checkEndpoint(id) }));
+    return answered("POST /api/v1/connection/endpoints/{id}/check", async () => ({ reachability: await checkEndpoint(id, ENGLISH) }));
   }
 
   async function state() {
@@ -72,27 +79,27 @@ describe("checking a route the household runs", () => {
   }
 
   it("counts a route reached only when it answers as this household", async () => {
-    expect(await reachRoute(pinned())).toEqual({ ok: true, message: null });
+    expect(await reached(pinned())).toEqual({ ok: true, message: null });
 
     answer = async () => ({ status: 200, body: { protocolVersion: 1, instanceId: "someone-else" } });
-    expect(await reachRoute(pinned())).toEqual({ ok: false, message: `${new URL(origin).host} answered as a different FamilyFi.` });
+    expect(await reached(pinned())).toEqual({ ok: false, message: `${new URL(origin).host} answered as a different FamilyFi.` });
 
     // A proxy's sign-in page, or anything else that is not FamilyFi.
     answer = async () => ({ status: 200, body: "<html>Sign in</html>", headers: { "content-type": "text/html" } });
-    expect((await reachRoute(pinned())).message).toMatch(/something other than FamilyFi/);
+    expect((await reached(pinned())).message).toMatch(/something other than FamilyFi/);
 
     answer = async () => ({ status: 302, headers: { location: "https://example.cloudflareaccess.com/" } });
-    expect((await reachRoute(pinned())).message).toMatch(/HTTP 302, a redirect phones can't follow/);
+    expect((await reached(pinned())).message).toMatch(/HTTP 302, a redirect phones can't follow/);
 
     answer = async () => ({ status: 502 });
-    expect((await reachRoute(pinned())).message).toMatch(/HTTP 502\.$/);
+    expect((await reached(pinned())).message).toMatch(/HTTP 502\.$/);
   });
 
   it("trusts the route the way phones do: its pinned key, or the system's certificate check", async () => {
-    expect(await reachRoute(pinned(other))).toEqual({ ok: false, message: `${new URL(origin).host} serves a certificate that doesn't match the pinned one.` });
+    expect(await reached(pinned(other))).toEqual({ ok: false, message: `${new URL(origin).host} serves a certificate that doesn't match the pinned one.` });
     const system = { ...pinned(), trustMode: "system" as const, spkiSha256: null };
-    expect((await reachRoute(system)).message).toMatch(/serves a certificate phones won't trust/);
-    expect(await reachRoute(system, { ca: cert })).toEqual({ ok: true, message: null });
+    expect((await reached(system)).message).toMatch(/serves a certificate phones won't trust/);
+    expect(await reached(system, { ca: cert })).toEqual({ ok: true, message: null });
   });
 
   it("explains a route nothing answers at", async () => {
@@ -100,20 +107,20 @@ describe("checking a route the household runs", () => {
     await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
     const port = (closed.address() as AddressInfo).port;
     await new Promise<void>((resolve) => closed.close(() => resolve()));
-    expect((await reachRoute({ ...pinned(), url: `https://127.0.0.1:${port}` })).message).toBe(`Nothing at 127.0.0.1:${port} accepted the connection.`);
+    expect((await reached({ ...pinned(), url: `https://127.0.0.1:${port}` })).message).toBe(`Nothing at 127.0.0.1:${port} accepted the connection.`);
 
     answer = () => new Promise(() => undefined);
-    expect(await reachRoute(pinned(), { timeoutMs: 200 })).toEqual({ ok: false, message: `No answer from ${new URL(origin).host} within 0.2 seconds.` });
-    expect((await reachRoute({ ...pinned(), url: "https://familyfi.invalid" })).message).toBe("FamilyFi could not resolve familyfi.invalid.");
-    expect(await reachRoute({ ...pinned(), url: "http://familyfi.invalid" })).toEqual({ ok: false, message: "This route's address is not an HTTPS origin." });
+    expect(await reached(pinned(), { timeoutMs: 200 })).toEqual({ ok: false, message: `No answer from ${new URL(origin).host} within 0.2 seconds.` });
+    expect((await reached({ ...pinned(), url: "https://familyfi.invalid" })).message).toBe("FamilyFi could not resolve familyfi.invalid.");
+    expect(await reached({ ...pinned(), url: "http://familyfi.invalid" })).toEqual({ ok: false, message: "This route's address is not an HTTPS origin." });
   });
 
   it("sends a route's Cloudflare Access token to that route alone", async () => {
     const sealed = encryptSecret(JSON.stringify({ clientId: "client.access", clientSecret: "secret-value" }));
     const guarded = { ...pinned(), edgeAuth: "serviceToken" as const, edgeTokenCiphertext: new Uint8Array(sealed.ciphertext), edgeTokenIv: new Uint8Array(sealed.iv), edgeTokenAuthTag: new Uint8Array(sealed.authTag), edgeTokenVersion: 1 };
-    expect((await reachRoute(guarded)).ok).toBe(true);
+    expect((await reached(guarded)).ok).toBe(true);
     expect(seen.at(-1)).toMatchObject({ "cf-access-client-id": "client.access", "cf-access-client-secret": "secret-value" });
-    await reachRoute(pinned());
+    await reached(pinned());
     expect(seen.at(-1)).not.toHaveProperty("cf-access-client-id");
   });
 

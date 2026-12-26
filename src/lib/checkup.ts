@@ -8,6 +8,7 @@
  * never that it is wrong.
  */
 import { compareNames, listText } from "@/i18n/format";
+import type { Message } from "@/i18n/message";
 import type { PlainKey, Words } from "@/i18n/words";
 import { waitForChange, type ApiRequest } from "./api-client";
 import { countriesSummary } from "./countries";
@@ -122,6 +123,9 @@ export type CheckupPolicy = {
   copyOf?: string;
 };
 
+/** A policy as the server saves it: `copyOf` is a message where it names something in FamilyFi's own words. */
+export type SavedCheckupPolicy = Omit<CheckupPolicy, "copyOf"> & { copyOf?: Message | string };
+
 /** One thing someone changed on a FamilyFi policy in the UniFi console. */
 export type CheckupDriftChange =
   | { field: "switch"; familyfi: boolean; gateway: boolean }
@@ -175,7 +179,7 @@ export function driftByRule(drifts: CheckupDrift[]): CheckupDrift[] {
     .sort((a, b) => compareSaved(a.rule.name, b.rule.name));
 }
 
-export type CheckupInputs = {
+export type CheckupInputs<Policy = CheckupPolicy> = {
   devices: CheckupDevice[];
   networks: CheckupNetwork[];
   /** Null when the Wi-Fi networks could not be read, so the Wi-Fi checks did not run. */
@@ -186,7 +190,7 @@ export type CheckupInputs = {
    * The gateway's own policies that no FamilyFi record claims, administrators' included; null when
    * the policies could not be read. Only those named with FamilyFi's prefix are leftovers.
    */
-  unrecordedPolicies: CheckupPolicy[] | null;
+  unrecordedPolicies: Policy[] | null;
   /** FamilyFi's own policies someone changed in the UniFi console, one entry per policy. */
   drift: CheckupDrift[];
   /** `FAMILYFI_UPDATE_TAG`, the tag this install runs and takes updates from. */
@@ -213,7 +217,7 @@ export type MePhoneReason = "unmatched" | "other_group" | "private";
 export type CheckupRef = { id: string; name: string };
 
 /** What a finding is about. Devices are named by `mac`; networks and Wi-Fi by id. */
-export type CheckupDetails = {
+export type CheckupDetails<Policy = CheckupPolicy> = {
   devices?: { mac: string; name: string; wired?: boolean }[];
   networks?: (CheckupRef & { dnsServers?: string[]; clientCount?: number })[];
   /** The rules a finding is about, for `familyfi_computer`. */
@@ -221,7 +225,7 @@ export type CheckupDetails = {
   /** FamilyFi Me's phone, the family member it is for, and why their rules don't reach it, for `me_phone_network`. */
   phone?: CheckupRef & { person: CheckupRef; reason: MePhoneReason; group?: CheckupRef };
   wifis?: (CheckupRef & { settings: string[] })[];
-  policies?: CheckupPolicy[];
+  policies?: Policy[];
   drift?: CheckupDrift;
   /** The `FAMILYFI_UPDATE_TAG` FamilyFi does not know, for `update_tag`. */
   updateTag?: string;
@@ -232,16 +236,16 @@ export type CheckupDetails = {
   homePort?: string;
 };
 
-export type CheckupResult = {
+export type CheckupResult<Policy = CheckupPolicy> = {
   /** The check and what it is about, so a run updates the same finding. */
   key: string;
   check: CheckupCheck;
-  details: CheckupDetails;
+  details: CheckupDetails<Policy>;
   /** A fingerprint of what was seen; a dismissal holds only while `dismissalHolds` says it is about what was dismissed. */
   subject: string;
 };
 
-export type CheckupRun = { findings: CheckupResult[]; passed: CheckupCheck[]; skipped: CheckupCheck[] };
+export type CheckupRun<Policy = CheckupPolicy> = { findings: CheckupResult<Policy>[]; passed: CheckupCheck[]; skipped: CheckupCheck[] };
 
 /**
  * What a finding says, as a key a client looks up in its own (localized) copy, and a short English
@@ -320,12 +324,14 @@ const byName = <T extends { name: string }>(items: T[]) => [...items].sort((a, b
 const ids = (values: string[]) => [...values].sort().join(",");
 
 /** Every check over what sync read. Each check either finds something, passes, or is skipped because it could not look. */
-export function runChecks(inputs: CheckupInputs): CheckupRun {
-  const findings: CheckupResult[] = [];
+export function runChecks(inputs: CheckupInputs): CheckupRun;
+export function runChecks(inputs: CheckupInputs<SavedCheckupPolicy>): CheckupRun<SavedCheckupPolicy>;
+export function runChecks(inputs: CheckupInputs<SavedCheckupPolicy>): CheckupRun<SavedCheckupPolicy> {
+  const findings: CheckupResult<SavedCheckupPolicy>[] = [];
   const passed: CheckupCheck[] = [];
   const skipped: CheckupCheck[] = [];
   const networks = new Map(inputs.networks.map((network) => [network.id, network]));
-  const add = (check: CheckupCheck, found: CheckupResult[]) => {
+  const add = (check: CheckupCheck, found: CheckupResult<SavedCheckupPolicy>[]) => {
     if (found.length) findings.push(...found);
     else passed.push(check);
   };
@@ -749,7 +755,7 @@ export function knownCheck(check: string): check is CheckupCheck {
 
 const MESSAGE_KEY_PREFIX = "checkup.";
 
-/** The finding's `message`: `checkup.<check>`, and its title, for an app without its own words for it. The server writes it in English. */
+/** The finding's `message`: `checkup.<check>`, and its title, for an app without its own words for it. The server writes it in the request's language. */
 export function checkupMessage(finding: Pick<CheckupFinding, "check" | "details">, words: Words): CheckupMessage {
   return { key: `${MESSAGE_KEY_PREFIX}${finding.check}`, text: checkupCopy(finding, words).title };
 }
@@ -761,7 +767,7 @@ export function knownCheckupMessage(message: Pick<CheckupMessage, "key">): boole
 
 /**
  * The words for a finding: what was seen, why it matters and how to change it. They are written from
- * the check and its details, never from the server's English `message`. The server always names what
+ * the check and its details, never from the server's own `message`. The server always names what
  * a finding is about; "A rule" and the like only stand in for a name a later server might leave out.
  */
 export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, words: Words): CheckupCopy {

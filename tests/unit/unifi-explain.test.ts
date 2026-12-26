@@ -1,8 +1,13 @@
 import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/english";
+import { messageText } from "@/i18n/message";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "@/server/unifi/errors";
 import { explainSyncFailure, explainUnifiFailure, MIN_UNIFI_NETWORK_VERSION, olderThanSupported, UnifiProbeError } from "@/server/unifi/explain";
 import { UNIFI_API_VERSION } from "@/server/unifi/types";
+
+/** What a failed sync says in English. */
+const syncFailure = (...args: Parameters<typeof explainSyncFailure>) => messageText(explainSyncFailure(...args), ENGLISH);
 
 const home = { host: "192.168.1.1" };
 
@@ -27,7 +32,7 @@ describe("explainUnifiFailure", () => {
     // What api.ui.com answers for an unknown console ID (checked 2026-12-02).
     const unknown = new UnifiHttpError(403, "GET", "/v1/info", '{"code":"forbidden","httpStatusCode":403,"message":"forbidden: host not found"}');
     expect(explainUnifiFailure(unknown, { cloud: true }).message).toBe("UniFi’s cloud can’t find a console with that ID for this API key. Check the console ID.");
-    expect(explainSyncFailure(unknown, true)).toBe(unknown.message);
+    expect(syncFailure(unknown, true)).toBe(unknown.message);
     expect(explainUnifiFailure(new UnifiHttpError(403, "GET", "/v1/info", "forbidden"), { cloud: true }).message).toMatch(/^UniFi didn’t accept that API key\./);
   });
 
@@ -91,43 +96,43 @@ describe("explainSyncFailure", () => {
   }
 
   it("says what a parent can do about UniFi's own failures, never the raw request", () => {
-    expect(explainSyncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""))).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
-    expect(explainSyncFailure(networkFailure("EHOSTUNREACH"))).toMatch(/^FamilyFi can’t reach your gateway\./);
-    expect(explainSyncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toBe(SYNC_FAILURE.timedOut);
-    expect(explainSyncFailure(networkFailure("SELF_SIGNED_CERT_IN_CHAIN"))).toMatch(/Allow self-signed TLS/);
-    const other = explainSyncFailure(new UnifiHttpError(500, "PUT", "/v1/sites/s/firewall/policies/p", "boom"));
+    expect(syncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""))).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
+    expect(syncFailure(networkFailure("EHOSTUNREACH"))).toMatch(/^FamilyFi can’t reach your gateway\./);
+    expect(syncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toBe(SYNC_FAILURE.timedOut);
+    expect(syncFailure(networkFailure("SELF_SIGNED_CERT_IN_CHAIN"))).toMatch(/Allow self-signed TLS/);
+    const other = syncFailure(new UnifiHttpError(500, "PUT", "/v1/sites/s/firewall/policies/p", "boom"));
     expect(other).toBe(SYNC_FAILURE.gatewayError);
   });
 
   it("keeps the raw words for a connection failure whose cause it can't name", () => {
     for (const code of ["EPROTO", "ERR_SSL_WRONG_VERSION_NUMBER", "CERT_NOT_YET_VALID", "ERR_INVALID_URL", "ECONNRESET", "UND_ERR_SOCKET"]) {
       const failure = networkFailure(code);
-      expect(explainSyncFailure(failure)).toBe(failure.message);
-      expect(explainSyncFailure(failure, true)).toBe(failure.message);
+      expect(syncFailure(failure)).toBe(failure.message);
+      expect(syncFailure(failure, true)).toBe(failure.message);
     }
   });
 
   it("keeps UniFi's own words for a refusal whose cause it can't name", () => {
     for (const status of [400, 404, 409]) {
       const refused = new UnifiHttpError(status, "POST", "/v1/sites/s/firewall/policies", "bad");
-      expect(explainSyncFailure(refused)).toBe(refused.message);
-      expect(explainSyncFailure(refused)).toMatch(new RegExp(`HTTP ${status}`));
+      expect(syncFailure(refused)).toBe(refused.message);
+      expect(syncFailure(refused)).toMatch(new RegExp(`HTTP ${status}`));
     }
   });
 
   it("words a console reached through UniFi's cloud for the cloud, never the home network or its certificate", () => {
     for (const error of [networkFailure("EHOSTUNREACH"), new UnifiTimeoutError("GET", "/v1/sites")]) {
-      expect(explainSyncFailure(error, true)).toBe(SYNC_FAILURE.cloudUnreachable);
+      expect(syncFailure(error, true)).toBe(SYNC_FAILURE.cloudUnreachable);
     }
     const certificate = networkFailure("SELF_SIGNED_CERT_IN_CHAIN");
-    expect(explainSyncFailure(certificate, true)).toBe(certificate.message);
-    expect(explainSyncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""), true)).toBe(SYNC_FAILURE.keyRejected);
+    expect(syncFailure(certificate, true)).toBe(certificate.message);
+    expect(syncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""), true)).toBe(SYNC_FAILURE.keyRejected);
     const connector = new UnifiHttpError(502, "GET", "/v1/sites", "console offline");
-    expect(explainSyncFailure(connector, true)).toBe(connector.message);
+    expect(syncFailure(connector, true)).toBe(connector.message);
   });
 
   it("keeps FamilyFi's own messages as they are", () => {
-    expect(explainSyncFailure(new UnifiConfigError("No External/WAN zone."))).toBe("No External/WAN zone.");
-    expect(explainSyncFailure(new Error("Another sync took over."))).toBe("Another sync took over.");
+    expect(syncFailure(new UnifiConfigError("No External/WAN zone."))).toBe("No External/WAN zone.");
+    expect(syncFailure(new Error("Another sync took over."))).toBe("Another sync took over.");
   });
 });

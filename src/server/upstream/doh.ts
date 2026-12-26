@@ -7,7 +7,9 @@
  * response shape to guess.
  */
 
+import type { Message } from "@/i18n/message";
 import { mapLimited } from "@/lib/concurrency";
+import { errorText } from "../message-error";
 import {
   RCODE_NXDOMAIN,
   RCODE_NOERROR,
@@ -28,7 +30,7 @@ export type DomainProbe = {
   answers: string[];
   /** The resolver's own words when it sent an EDE, e.g. "Blocked by …: category:porn". */
   reason?: string;
-  error?: string;
+  error?: Message | string;
 };
 
 export type DohResolver = (domain: string) => Promise<DomainProbe>;
@@ -163,8 +165,7 @@ export function wireResolver(ask: (domain: string, type: number) => Promise<DnsR
         reason: v6.extendedError?.text || undefined,
       };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return { domain, blocked: null, rcode: null, answers: [], error: message };
+      return { domain, blocked: null, rcode: null, answers: [], error: errorText(error) };
     }
   };
 }
