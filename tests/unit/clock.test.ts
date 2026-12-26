@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { formatClock, nextClockOnDays, zonedFormat, zonedParts, zonedWallTimeToUtc } from "@/lib/clock";
 import { nextWindowStart, windowEndsAt } from "@/lib/rule-windows";
 

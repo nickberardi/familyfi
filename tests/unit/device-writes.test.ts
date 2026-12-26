@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { choosePairedAppDevice, deleteDevice, notPairedAppDevice, renameDevice, setQuarantineEnforced } from "@/lib/device-writes";
 import { applyMutationResult, asMutationPayload } from "@/lib/household-state";
 import { assignDevices } from "@/lib/group-writes";

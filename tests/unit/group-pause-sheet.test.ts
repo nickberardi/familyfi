@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { groupPauseSheet } from "@/lib/group-pause-sheet";
 import { householdTimezone } from "@/lib/household-state";
 import { pauseSheetBody, pauseSheetCustom, pauseSheetOptions, pauseSheetTitle, withCustomChoices } from "@/lib/pause-sheet";

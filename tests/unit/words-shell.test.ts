@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { tableFor } from "@/i18n/tables";
-import { createWords, ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords, type Words } from "@/i18n/words";
 import { alertActions, alertFallbackText, alertKindLabels, alertsCardCopy, alertSoundCopy, alertText, meAlertFallbackText } from "@/lib/alert-copy";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
 import { ApiMismatchError, apiCompatCopy } from "@/lib/api-compat";

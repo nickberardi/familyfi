@@ -41,7 +41,7 @@ import type { ConnectionRoute } from "@/lib/types";
 import { instanceFingerprint } from "@/server/connection";
 import { encodePairingCode } from "@/server/pairing-code";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 
 const LAN: ConnectionRoute = {
   id: "r-lan",

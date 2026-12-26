@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { base64UrlDecode, base64UrlEncode } from "@/lib/base64url";
 import {
   EDGE_CREDENTIAL_INVALID,

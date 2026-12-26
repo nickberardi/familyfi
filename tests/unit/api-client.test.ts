@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { ApiError, apiErrorNotice, apiErrorOf, errorNotice, TransportError, waitForChange, type ApiRequest } from "@/lib/api-client";
 
 describe("waitForChange", () => {

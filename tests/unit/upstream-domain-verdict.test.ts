@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { domainVerdict, domainVerdictStyle, verdictDetailText, type UpstreamCheckRow, type UpstreamDomainRow } from "@/lib/upstream";
 
 function domain(overrides: Partial<UpstreamDomainRow> = {}): Pick<UpstreamDomainRow, "domain" | "removed"> {

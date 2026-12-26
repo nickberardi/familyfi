@@ -8,7 +8,8 @@
  * never that it is wrong.
  */
 import { compareNames, listText } from "@/i18n/format";
-import { ENGLISH, type PlainKey, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { PlainKey, Words } from "@/i18n/words";
 import { waitForChange, type ApiRequest } from "./api-client";
 import { countriesSummary } from "./countries";
 import { groupHref } from "./device-detail";

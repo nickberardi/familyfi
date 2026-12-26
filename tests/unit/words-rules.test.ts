@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tableFor } from "@/i18n/tables";
-import { createWords, ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords, type Words } from "@/i18n/words";
 import { appControlsName, groupShortcuts, homeShortcutsCopy, siriShortcutsCopy } from "@/lib/app-controls";
 import { resumeAnswer } from "@/lib/block-switch";
 import { cardMarks, categoryRuleWhen, categorySheet, categorySlotStates, moreMarkLabels, type CategorySheetState } from "@/lib/category-marks";

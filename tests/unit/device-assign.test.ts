@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { assignDevicesCopy, byDeviceName, groupNeedingDevices, deviceName, networkLabel } from "@/lib/device-assign";
 import type { Device, Group } from "@/lib/types";
 

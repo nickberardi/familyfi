@@ -1,7 +1,7 @@
 "use client";
 
 import { useWords } from "@/i18n/WordsProvider";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 

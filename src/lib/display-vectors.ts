@@ -3,7 +3,8 @@
  * the modules whose every export needs a vector, and one vector's replay. familyfi's unit test and
  * the Expo app (in Node and on device, where the JavaScript engine's Intl differs) share it.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { Words } from "@/i18n/words";
 import * as apiCompat from "./api-compat";
 import * as blockSwitchModule from "./block-switch";
 import * as groupActionsModule from "./group-actions";

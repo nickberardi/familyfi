@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 
 import { askSheetChoices, askSheetCustom, groupAskLine } from "@/lib/group-ask";
 import { answerAsk, runGroupCardAction } from "@/lib/group-writes";

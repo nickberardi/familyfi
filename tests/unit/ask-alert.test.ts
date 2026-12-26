@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { askCard } from "@/lib/ask-alert";
 
 import vectors from "../fixtures/ask-card-vectors.json";

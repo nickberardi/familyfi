@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { alertActions, alertFallbackText, alertKindLabels, alertsCardCopy, alertText, meAlertFallbackText } from "@/lib/alert-copy";
 import { ALERT_KINDS, isAlertKind } from "@/lib/alert-kinds";
 

@@ -23,7 +23,8 @@ import enTv from "@/i18n/en/tv.json";
 import enWatch from "@/i18n/en/watch.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
-import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
 const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };

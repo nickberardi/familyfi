@@ -17,7 +17,7 @@ import {
   waysHeading,
   type ConnectionReader,
 } from "@/lib/connection-ways";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { routeLookupCopy } from "@/lib/settings-copy";
 import type { ConnectionRoute, SyncStatus } from "@/lib/types";
 

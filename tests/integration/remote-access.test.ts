@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { PUT as setTunnelRoute } from "@/app/api/v1/connection/tunnel/route";
 import { encryptSecret } from "@/server/crypto";

@@ -1,4 +1,5 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { Words } from "@/i18n/words";
 import { apiErrorOf, TransportError, type ApiRequest } from "./api-client";
 import { candidateRoutes, edgeHeaders, isEdgeUnavailable, type EndpointCredential } from "./companion-trust";
 import type { ConnectionRoute } from "./types";

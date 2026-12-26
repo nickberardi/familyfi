@@ -1,4 +1,5 @@
-import { ENGLISH, type PlainKey } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { PlainKey } from "@/i18n/words";
 
 /**
  * The short code a TV shows to pair FamilyFi Me (client type `me-tv`), as a parent scans or types it.

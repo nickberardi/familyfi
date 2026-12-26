@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { navBadge, navBadgeTone, navGroupBadge, navItems, SETUP_NAV_ITEM, type NavCounts } from "@/lib/nav";
 import { liveSetupDone, setupCopy, setupRows, setupStepsLeft, setupStepsNow, setupStepView, type SetupInputs } from "@/lib/setup-steps";
 

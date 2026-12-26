@@ -1,28 +1,10 @@
 /**
  * A key and its values to text, in one language.
  *
- * English is the only language imported here, so the browser's code never carries the others;
- * `tables.ts` loads them.
+ * No language's text is imported here, so the browser's code carries none: the page is sent the text
+ * it needs (`areas.ts`). `tables.ts` loads every language on the server; `english.ts` holds English alone.
  */
 import { createInstance } from "i18next";
-import alerts from "./en/alerts.json";
-import child from "./en/child.json";
-import connect from "./en/connect.json";
-import countries from "./en/countries.json";
-import devices from "./en/devices.json";
-import groups from "./en/groups.json";
-import lengths from "./en/lengths.json";
-import me from "./en/me.json";
-import phone from "./en/phone.json";
-import rules from "./en/rules.json";
-import settings from "./en/settings.json";
-import setup from "./en/setup.json";
-import shell from "./en/shell.json";
-import siri from "./en/siri.json";
-import time from "./en/time.json";
-import tv from "./en/tv.json";
-import waits from "./en/waits.json";
-import watch from "./en/watch.json";
 import type { EntryValues } from "./values";
 
 /** Text by area, then key. */
@@ -30,7 +12,8 @@ export type Table = Record<string, Record<string, string>>;
 
 /** An entry by area and key. A count's forms (`hours_one`, `hours_other`) are one key, `hours`. */
 export type WordKey = keyof EntryValues;
-type Area = WordKey extends `${infer Name}.${string}` ? Name : never;
+/** A file of `en`: `groups`. */
+export type Area = WordKey extends `${infer Name}.${string}` ? Name : never;
 /** An entry that takes no values: the kind to keep in a list or pass to a function. */
 export type PlainKey = { [Key in WordKey]: keyof EntryValues[Key] extends never ? Key : never }[WordKey];
 /** What `t` takes after the key. For a key that may be one of several, the values all of them need. */
@@ -73,5 +56,3 @@ export function createWords(locale: string, table: Table, hour12 = true): Words 
   };
   return { locale, hour12, t: t as Words["t"] };
 }
-
-export const ENGLISH: Words = createWords("en", { alerts, child, connect, countries, devices, groups, lengths, me, phone, rules, settings, setup, shell, siri, time, tv, waits, watch } satisfies Record<Area, Table[string]>);

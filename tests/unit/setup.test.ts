@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import type { ApiRequest } from "@/lib/api-client";
 import {
   SCHEDULE_SUGGESTIONS,

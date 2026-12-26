@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { formatTvCode, normalizeTvCode, TV_CODE_ALPHABET, TV_CODE_INVALID, tvCodeLink } from "@/lib/tv-code";
 import { openOnTv, sealForTv, tvKeyPair } from "@/lib/tv-pairing";
 

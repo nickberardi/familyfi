@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { EXCLUDED, MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
 
 const file = JSON.parse(readFileSync(path.resolve(__dirname, "../fixtures/display-vectors.json"), "utf8")) as VectorFile;

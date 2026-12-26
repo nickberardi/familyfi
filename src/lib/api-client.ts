@@ -1,4 +1,5 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { Words } from "@/i18n/words";
 
 /**
  * What every client's `/api/v1` transport shares: the request shape the shared store and writes

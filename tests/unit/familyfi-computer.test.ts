@@ -1,6 +1,6 @@
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { checkupCopy, runChecks, type CheckupInputs } from "@/lib/checkup";
 import { familyfiCandidates, filterDevices, matchesDeviceSearch, quarantineTurnOnCopy } from "@/lib/device-list";
 import { installedHostMac, policyNamesMac } from "@/server/familyfi-computer";

@@ -5,7 +5,7 @@
  * stale view never sends or queues a write.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { ApiError, apiErrorOf, TransportError, type ApiRequest } from "@/lib/api-client";
 import {
   applyGroupPause,

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ENGLISH, type Table } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { Table } from "@/i18n/words";
 import { FILES } from "@/i18n/tables";
 
 import { androidStrings, render, xcstrings } from "../../scripts/i18n/render.mjs";

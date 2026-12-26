@@ -1,4 +1,5 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { Words } from "@/i18n/words";
 import type { ClientType } from "./client-type";
 import { compareSemver, parseSemver } from "./semver";
 

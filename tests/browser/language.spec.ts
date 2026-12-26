@@ -1,5 +1,5 @@
 import { SESSION_COOKIE } from "@/lib/constants";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { asksCardCopy } from "@/lib/settings-copy";
 
 import { expect, test, type Page } from "./fixtures";
