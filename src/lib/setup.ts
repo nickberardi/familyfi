@@ -2,10 +2,11 @@
  * First-time setup: the six steps a new household walks through, and the writes each one sends. Every write is an existing API call (the gateway, groups, accounts and rules), so
  * setup is a guided path over Settings and Rules, not a separate store.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { PlainKey, Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { CURATED_CATEGORY_SLOTS } from "./rules";
 import { daysLabel, windowTimes } from "./display";
+import { knownName, type KnownName } from "./known-names";
 import { newPasswordOk } from "./settings-copy";
 import type { Account, Group, UnifiNetwork, UnifiSettings } from "./types";
 
@@ -13,33 +14,35 @@ export type FamilyRole = NonNullable<Group["familyRole"]>;
 
 export const SETUP_STEP_COUNT = 6;
 
-/** Steps 0–5 are the work; step 6 is the summary. */
-export const SETUP_LEDES = [
-  "Welcome. Let’s set up your household.",
-  "Point FamilyFi at your UniFi gateway.",
-  "Choose what FamilyFi watches.",
-  "Who lives here?",
-  "Make the login you’ll use.",
-  "Start with a few common schedules.",
-  "Your household is ready.",
-] as const;
+/** Each step's line beside it. Steps 0–5 are the work; step 6 is the summary. */
+export const SETUP_LEDES: readonly PlainKey[] = [
+  "setup.ledeSignIn",
+  "setup.ledeGateway",
+  "setup.ledeNetworks",
+  "setup.ledeHousehold",
+  "setup.ledeLogin",
+  "setup.ledeSchedules",
+  "setup.ledeReady",
+];
 
 /** A person on the household step. `id` is set once their family group exists, so a retry never adds them twice. */
 export type SetupMember = { id?: string; name: string; role: FamilyRole; savedRole?: FamilyRole };
 
 type Window = { days: number[]; start: string; end: string };
 type SuggestedRule = {
-  /** What code knows the rule by; its name is what a family reads. */
-  id: "childrensBedtime" | "teensBedtime" | "homework" | "dinner" | "schoolMornings";
-  name: string;
+  /** What code knows the rule by, as `knownName` does. */
+  id: Extract<KnownName, "childrensBedtime" | "teensBedtime" | "homework" | "dinner" | "schoolMornings">;
+  /** The entry it is named by. The rule is saved under that name, in the language setup is shown in. */
+  name: PlainKey;
   roles: FamilyRole[];
   window: Window;
 };
 
 export type ScheduleSuggestion = {
   id: string;
-  name: string;
-  what: string;
+  /** Entries in the language files. */
+  name: PlainKey;
+  what: PlainKey;
   kind: "internet" | "category";
   targetIds: number[];
   rules: SuggestedRule[];
@@ -62,55 +65,55 @@ function categoryIds(...slots: string[]): number[] {
 export const SCHEDULE_SUGGESTIONS: readonly ScheduleSuggestion[] = [
   {
     id: "bedtime",
-    name: "Bedtime",
-    what: "Internet off on their devices",
+    name: "setup.suggestBedtime",
+    what: "setup.suggestInternetOff",
     kind: "internet",
     targetIds: [],
     rules: [
-      { id: "childrensBedtime", name: "Children’s bedtime", roles: ["child"], window: { days: EVERY_DAY, start: "20:30", end: "07:00" } },
-      { id: "teensBedtime", name: "Teens’ bedtime", roles: ["teen"], window: { days: EVERY_DAY, start: "22:00", end: "06:30" } },
+      { id: "childrensBedtime", name: "setup.ruleChildrensBedtime", roles: ["child"], window: { days: EVERY_DAY, start: "20:30", end: "07:00" } },
+      { id: "teensBedtime", name: "setup.ruleTeensBedtime", roles: ["teen"], window: { days: EVERY_DAY, start: "22:00", end: "06:30" } },
     ],
     on: true,
   },
   {
     id: "homework",
-    name: "Homework",
-    what: "Games, video and social blocked",
+    name: "setup.suggestHomework",
+    what: "setup.suggestHomeworkBlocks",
     kind: "category",
     targetIds: categoryIds("gaming", "video", "social"),
-    rules: [{ id: "homework", name: "Homework", roles: ["teen", "child"], window: { days: SCHOOL_DAYS, start: "16:00", end: "18:00" } }],
+    rules: [{ id: "homework", name: "setup.ruleHomework", roles: ["teen", "child"], window: { days: SCHOOL_DAYS, start: "16:00", end: "18:00" } }],
     on: true,
   },
   {
     id: "dinner",
-    name: "Dinner",
-    what: "Internet off on their devices",
+    name: "setup.suggestDinner",
+    what: "setup.suggestInternetOff",
     kind: "internet",
     targetIds: [],
-    rules: [{ id: "dinner", name: "Dinner", roles: ["teen", "child"], window: { days: EVERY_DAY, start: "18:00", end: "19:00" } }],
+    rules: [{ id: "dinner", name: "setup.ruleDinner", roles: ["teen", "child"], window: { days: EVERY_DAY, start: "18:00", end: "19:00" } }],
     on: false,
   },
   {
     id: "mornings",
-    name: "School mornings",
-    what: "Games and video blocked",
+    name: "setup.suggestMornings",
+    what: "setup.suggestMorningsBlocks",
     kind: "category",
     targetIds: categoryIds("gaming", "video"),
-    rules: [{ id: "schoolMornings", name: "School mornings", roles: ["child"], window: { days: SCHOOL_DAYS, start: "07:00", end: "08:00" } }],
+    rules: [{ id: "schoolMornings", name: "setup.ruleSchoolMornings", roles: ["child"], window: { days: SCHOOL_DAYS, start: "07:00", end: "08:00" } }],
     on: false,
   },
 ];
 
-const ROLE_PLURAL: Record<FamilyRole, string> = { adult: "Adults", teen: "Teens", child: "Children" };
+const ROLE_TIMES = { adult: "setup.timesAdults", teen: "setup.timesTeens", child: "setup.timesChildren" } as const satisfies Record<FamilyRole, string>;
 
 /** "Every day · Children 8:30 PM–7 AM · Teens 10 PM–6:30 AM", or "Mon–Fri · 4 PM–6 PM" for one window. */
-export function suggestionTimes(suggestion: ScheduleSuggestion, words: Words = ENGLISH): string {
+export function suggestionTimes(suggestion: ScheduleSuggestion, words: Words): string {
   const days = daysLabel(suggestion.rules[0]?.window.days ?? [], words);
   if (suggestion.rules.length === 1) {
     const { start, end } = suggestion.rules[0].window;
     return `${days} · ${windowTimes(start, end, words)}`;
   }
-  const parts = suggestion.rules.map((rule) => `${ROLE_PLURAL[rule.roles[0]]} ${windowTimes(rule.window.start, rule.window.end, words)}`);
+  const parts = suggestion.rules.map((rule) => words.t(ROLE_TIMES[rule.roles[0]], { times: windowTimes(rule.window.start, rule.window.end, words) }));
   return [days, ...parts].join(" · ");
 }
 
@@ -119,10 +122,10 @@ function membersFor(members: readonly SetupMember[], roles: readonly FamilyRole[
 }
 
 /** Who a suggestion would cover, as the row says it. */
-export function suggestionAppliesTo(suggestion: ScheduleSuggestion, members: readonly SetupMember[]): string {
+export function suggestionAppliesTo(suggestion: ScheduleSuggestion, members: readonly SetupMember[], { t }: Words): string {
   const roles = suggestion.rules.flatMap((rule) => rule.roles);
   const names = membersFor(members, roles).map((member) => member.name);
-  return names.length ? `For ${names.join(", ")}` : "No one this applies to yet";
+  return names.length ? t("setup.appliesTo", { names: names.join(", ") }) : t("setup.appliesToNoOne");
 }
 
 export function suggestionApplies(suggestion: ScheduleSuggestion, members: readonly SetupMember[]): boolean {
@@ -143,13 +146,13 @@ export type RuleCreate = {
  * The `POST /api/v1/rules` bodies for one suggestion: one rule per window that has someone to
  * cover, over the family groups of the roles it names. Members must already have their group ids.
  */
-export function suggestionRules(suggestion: ScheduleSuggestion, members: readonly SetupMember[]): RuleCreate[] {
+export function suggestionRules(suggestion: ScheduleSuggestion, members: readonly SetupMember[], words: Words): RuleCreate[] {
   return suggestion.rules.flatMap((rule) => {
     const groupIds = membersFor(members, rule.roles).flatMap((member) => (member.id ? [member.id] : []));
     if (!groupIds.length) return [];
     return [
       {
-        name: rule.name,
+        name: words.t(rule.name),
         kind: suggestion.kind,
         scope: "group" as const,
         groupIds,
@@ -203,19 +206,19 @@ export type SetupFields = {
 export type SetupLogin = { groupId: string | null; username: string; password: string; confirm: string };
 
 /** Why a step cannot continue yet, or null when it can. */
-export function setupStepError(step: number, fields: SetupFields): string | null {
-  if (step === 0 && !fields.wrote) return "Confirm you’ve saved the admin password.";
+export function setupStepError(step: number, fields: SetupFields, { t }: Words): string | null {
+  if (step === 0 && !fields.wrote) return t("setup.errorPassword");
   if (step === 1 && !fields.connected && !fields.savedKey) {
-    if (!fields.host.trim()) return "Enter your gateway’s IP address or hostname.";
-    if (!fields.apiKey.trim()) return "Paste an API key to continue.";
+    if (!fields.host.trim()) return t("setup.errorHost");
+    if (!fields.apiKey.trim()) return t("setup.errorKey");
   }
-  if (step === 2 && fields.selectedNetworks.length === 0) return "Pick at least one network.";
-  if (step === 3 && !fields.members.some((member) => member.role === "adult")) return "Add at least one adult.";
+  if (step === 2 && fields.selectedNetworks.length === 0) return t("setup.errorNetworks");
+  if (step === 3 && !fields.members.some((member) => member.role === "adult")) return t("setup.errorAdult");
   if (step === 4 && fields.login?.groupId) {
     const { username, password, confirm } = fields.login;
-    if (username.trim().length < 2) return "Enter a username of at least 2 characters.";
+    if (username.trim().length < 2) return t("setup.errorUsername");
     if (!newPasswordOk(password, confirm)) {
-      return password.length < 8 ? "Use at least 8 characters for the password." : "The two passwords must match.";
+      return password.length < 8 ? t("setup.errorPasswordShort") : t("setup.errorPasswordMatch");
     }
   }
   return null;
@@ -225,19 +228,19 @@ export function setupStepError(step: number, fields: SetupFields): string | null
  * The button that moves a step on. `login` is the login step's state: a login to make, skipped by
  * someone setting FamilyFi up for another family, made but not yet signed in with, or made and signed in.
  */
-export function setupCta(step: number, connected: boolean, login: "create" | "skip" | "retry" | "made" = "create"): string {
-  if (step === 1 && !connected) return "Test connection";
-  if (step === 4 && login === "retry") return "Sign in";
-  if (step === 4 && login !== "made") return login === "skip" ? "Skip for now" : "Create login";
-  if (step === 5) return "Finish setup";
-  if (step === 6) return "Open FamilyFi";
-  return "Continue";
+export function setupCta(step: number, connected: boolean, login: "create" | "skip" | "retry" | "made" | undefined, { t }: Words): string {
+  if (step === 1 && !connected) return t("setup.ctaTest");
+  if (step === 4 && login === "retry") return t("setup.ctaSignIn");
+  if (step === 4 && login !== "made") return login === "skip" ? t("setup.ctaSkip") : t("setup.ctaCreateLogin");
+  if (step === 5) return t("setup.ctaFinish");
+  if (step === 6) return t("setup.ctaOpen");
+  return t("setup.ctaContinue");
 }
 
-export function setupFoot(step: number): string {
+export function setupFoot(step: number, { t }: Words): string {
   return step === 5
-    ? "You can change times, add rules and assign devices any time in Rules."
-    : "You can change all of this later in Settings.";
+    ? t("setup.footSchedules")
+    : t("setup.foot");
 }
 
 /**
@@ -259,6 +262,7 @@ export async function saveSetupLogin(
   login: SetupLogin & { groupId: string },
   displayName: string,
   made: string | null,
+  words: Words,
 ): Promise<{ made: string | null; error: string | null }> {
   let username = made;
   try {
@@ -271,12 +275,12 @@ export async function saveSetupLogin(
     }
     return { made: username, error: await signIn(username, login.password) };
   } catch (error) {
-    return { made: username, error: failure(error) };
+    return { made: username, error: failure(error, words) };
   }
 }
 
-function failure(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong.";
+function failure(error: unknown, { t }: Words): string {
+  return error instanceof Error ? error.message : t("setup.somethingWrong");
 }
 
 /**
@@ -284,7 +288,7 @@ function failure(error: unknown): string {
  * the first failure; everyone saved before it comes back with their id, so trying again never adds
  * them twice.
  */
-export async function saveMembers(request: ApiRequest, members: readonly SetupMember[]): Promise<{ members: SetupMember[]; error: string | null }> {
+export async function saveMembers(request: ApiRequest, members: readonly SetupMember[], words: Words): Promise<{ members: SetupMember[]; error: string | null }> {
   const next = [...members];
   try {
     for (const [index, member] of next.entries()) {
@@ -301,13 +305,14 @@ export async function saveMembers(request: ApiRequest, members: readonly SetupMe
     }
     return { members: next, error: null };
   } catch (error) {
-    return { members: next, error: failure(error) };
+    return { members: next, error: failure(error, words) };
   }
 }
 
-/** The suggested rule of this name, or null when no suggestion has it. */
+/** The suggested rule saved under this name, or null when no suggestion has it. */
 export function suggestedRuleId(name: string): SuggestedRule["id"] | null {
-  return SCHEDULE_SUGGESTIONS.flatMap((suggestion) => suggestion.rules).find((rule) => rule.name === name)?.id ?? null;
+  const known = knownName(name);
+  return SCHEDULE_SUGGESTIONS.flatMap((suggestion) => suggestion.rules).find((rule) => rule.id === known)?.id ?? null;
 }
 
 type CreatedRule = { id: string; groupIds: readonly string[] };
@@ -325,13 +330,14 @@ export async function saveSchedules(
   suggestions: readonly ScheduleSuggestion[],
   members: readonly SetupMember[],
   created: CreatedRules,
+  words: Words,
 ): Promise<{ created: CreatedRules; error: string | null }> {
   const next: Partial<Record<SuggestedRule["id"], CreatedRule>> = { ...created };
   try {
     for (const suggestion of suggestions) {
       for (const rule of suggestion.rules) {
         // None when no one has the roles this rule covers.
-        for (const body of suggestionRules({ ...suggestion, rules: [rule] }, members)) {
+        for (const body of suggestionRules({ ...suggestion, rules: [rule] }, members, words)) {
           const made = next[rule.id];
           if (!made) {
             const result = await request<{ rule: { id: string } }>("/api/v1/rules", { method: "POST", body });
@@ -347,7 +353,7 @@ export async function saveSchedules(
     }
     return { created: next, error: null };
   } catch (error) {
-    return { created: next, error: failure(error) };
+    return { created: next, error: failure(error, words) };
   }
 }
 

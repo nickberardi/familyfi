@@ -3,6 +3,7 @@
 import { useRef, useState, type ComponentProps } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { SIGN_IN_NOTE } from "@/lib/sign-in";
 
 import { Alert } from "./Alert";
@@ -18,7 +19,7 @@ export function SignInForm({
   onSubmit,
   initialUsername = "",
   initialPassword = "",
-  note = SIGN_IN_NOTE,
+  note,
   surface = "card",
   buttonStyle,
   buttonLabelStyle,
@@ -27,7 +28,7 @@ export function SignInForm({
   initialUsername?: string;
   /** Only the public demo fills this in, with the login it shows every visitor. */
   initialPassword?: string;
-  /** The line under the button; the demo, where passwords are locked, passes null. */
+  /** The line under the button; how passwords are reset without it, and none for null, as the demo passes, where they are locked. */
   note?: string | null;
   /** `card` on a page (the web); `plain` sits the fields straight on a ground, filled with `field` (a phone's setup). */
   surface?: "card" | "plain";
@@ -36,6 +37,8 @@ export function SignInForm({
   buttonLabelStyle?: ComponentProps<typeof Button>["labelStyle"];
 }) {
   const ui = useUI();
+  const { t } = useWords();
+  const shownNote = note === undefined ? t(SIGN_IN_NOTE) : note;
   const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState(initialPassword);
   const [error, setError] = useState("");
@@ -65,9 +68,9 @@ export function SignInForm({
   return (
     <View style={surface === "card" ? [styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("line") }] : styles.plain}>
       <View style={styles.field}>
-        <Text style={label}>Username</Text>
+        <Text style={label}>{t("shell.signInUsername")}</Text>
         <TextInput
-          aria-label="Username"
+          aria-label={t("shell.signInUsername")}
           testID="sign-in-username"
           style={input("username")}
           value={username}
@@ -88,17 +91,17 @@ export function SignInForm({
         />
       </View>
       <View style={styles.field}>
-        <Text style={label}>Password</Text>
+        <Text style={label}>{t("shell.signInPassword")}</Text>
         <TextInput
           ref={passwordField}
-          aria-label="Password"
+          aria-label={t("shell.signInPassword")}
           testID="sign-in-password"
           style={input("password")}
           value={password}
           onChangeText={setPassword}
           onFocus={() => setFocused("password")}
           onBlur={() => setFocused(null)}
-          placeholder="Your password"
+          placeholder={t("shell.signInPasswordPlaceholder")}
           placeholderTextColor={ui.color("muted")}
           secureTextEntry
           autoComplete="current-password"
@@ -115,8 +118,8 @@ export function SignInForm({
           {error}
         </Alert>
       ) : null}
-      <Button label={pending ? "Signing in…" : "Sign in"} disabled={pending} onPress={() => void submit()} testID="sign-in-submit" style={buttonStyle} labelStyle={buttonLabelStyle} />
-      {note ? <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("muted") }}>{note}</Text> : null}
+      <Button label={pending ? t("shell.signingIn") : t("shell.signIn")} disabled={pending} onPress={() => void submit()} testID="sign-in-submit" style={buttonStyle} labelStyle={buttonLabelStyle} />
+      {shownNote ? <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("muted") }}>{shownNote}</Text> : null}
     </View>
   );
 }

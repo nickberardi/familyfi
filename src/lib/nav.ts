@@ -1,3 +1,4 @@
+import type { PlainKey, Words } from "@/i18n/words";
 import { unassignedBadgeCount } from "./device-list";
 import type { IconName } from "./icons";
 import { familyNeedsDevices, syncFailed } from "./sync-copy";
@@ -5,13 +6,14 @@ import type { Device, SyncStatus } from "./types";
 
 export type NavItem = {
   href: string;
-  label: string;
+  /** Its entry in the language files. */
+  label: PlainKey;
   icon: IconName;
   /** A page only the web has: Pair Agent and the API reference. */
   webOnly?: true;
 };
 export type NavGroupId = "household" | "network" | "pairing" | "system";
-export type NavGroup = { id: NavGroupId; title: string; items: readonly NavItem[] };
+export type NavGroup = { id: NavGroupId; title: PlainKey; items: readonly NavItem[] };
 
 /** FamilyFi's source, where the navigation's footer stars the project and reports an issue. */
 export const SOURCE_URL = "https://github.com/nickberardi/familyfi";
@@ -20,11 +22,13 @@ export const SOURCE_URL = "https://github.com/nickberardi/familyfi";
  * The line at the foot of the navigation, on the web's rail and the app's More and sidebar: the
  * version, then links to star the project and to report an issue on GitHub.
  */
-export const NAV_FOOTER_COPY = {
-  star: "Star us",
-  report: "Report issue",
-  reportUrl: `${SOURCE_URL}/issues/new`,
-} as const;
+export function navFooterCopy({ t }: Words) {
+  return {
+    star: t("shell.starUs"),
+    report: t("shell.reportIssue"),
+    reportUrl: `${SOURCE_URL}/issues/new`,
+  } as const;
+}
 
 /**
  * Every destination, in the groups the web's navigation lists them. The native app shows the ones
@@ -34,40 +38,40 @@ export const NAV_FOOTER_COPY = {
 export const NAV: readonly NavGroup[] = [
   {
     id: "household",
-    title: "Household",
+    title: "shell.navHousehold",
     items: [
-      { href: "/family", label: "Family", icon: "users-three" },
-      { href: "/things", label: "Things", icon: "house-line" },
+      { href: "/family", label: "shell.navFamily", icon: "users-three" },
+      { href: "/things", label: "shell.navThings", icon: "house-line" },
     ],
   },
   {
     id: "network",
-    title: "Network",
+    title: "shell.navNetwork",
     items: [
-      { href: "/devices", label: "Devices", icon: "device-mobile" },
-      { href: "/rules", label: "Rules", icon: "list-checks" },
-      { href: "/categories", label: "Categories", icon: "squares-four" },
-      { href: "/checkup", label: "Checkup", icon: "shield-check" },
+      { href: "/devices", label: "shell.navDevices", icon: "device-mobile" },
+      { href: "/rules", label: "shell.navRules", icon: "list-checks" },
+      { href: "/categories", label: "shell.navCategories", icon: "squares-four" },
+      { href: "/checkup", label: "shell.navCheckup", icon: "shield-check" },
     ],
   },
   {
     id: "pairing",
-    title: "Pairing",
+    title: "shell.navPairing",
     items: [
-      { href: "/pair", label: "Pair Device", icon: "qr-code" },
+      { href: "/pair", label: "shell.navPairDevice", icon: "qr-code" },
       // The app has no Pair Agent: agents connect from the web app at home, and its Pair Device lists them.
-      { href: "/pair-agent", label: "Pair Agent", icon: "robot", webOnly: true },
-      { href: "/pair-me", label: "Pair FamilyFi Me", icon: "user-plus" },
+      { href: "/pair-agent", label: "shell.navPairAgent", icon: "robot", webOnly: true },
+      { href: "/pair-me", label: "shell.navPairMe", icon: "user-plus" },
     ],
   },
   {
     id: "system",
-    title: "System",
+    title: "shell.navSystem",
     items: [
-      { href: "/sync", label: "Sync", icon: "arrows-clockwise" },
-      { href: "/settings", label: "Settings", icon: "gear" },
-      { href: "/diagnostics", label: "Diagnostics", icon: "gauge" },
-      { href: "/reference", label: "API", icon: "code", webOnly: true },
+      { href: "/sync", label: "shell.navSync", icon: "arrows-clockwise" },
+      { href: "/settings", label: "shell.navSettings", icon: "gear" },
+      { href: "/diagnostics", label: "shell.navDiagnostics", icon: "gauge" },
+      { href: "/reference", label: "shell.navApi", icon: "code", webOnly: true },
     ],
   },
 ];
@@ -77,7 +81,7 @@ export const NAV: readonly NavGroup[] = [
  * while the household has steps left, and is the page FamilyFi opens on then. It is not in `NAV`, so
  * the app's More never lists it. `/setup` is first-time setup, before the household has a gateway.
  */
-export const SETUP_NAV_ITEM: NavItem = { href: "/finish-setup", label: "Setup", icon: "flag-checkered" };
+export const SETUP_NAV_ITEM: NavItem = { href: "/finish-setup", label: "shell.navSetup", icon: "flag-checkered" };
 
 /** What the navigation counts beside its destinations. */
 export type NavCounts = {

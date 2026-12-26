@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import type { Words } from "@/i18n/words";
+import { useWords } from "@/i18n/WordsProvider";
 import { SIGN_IN_UNREACHABLE, SIGN_IN_UNREADABLE, signInError } from "@/lib/sign-in";
 import { SignInForm as SharedSignInForm } from "@/ui/SignInForm";
 
 /** Signs this browser in with a cookie session; returns what to show when it could not, else null. */
-export async function browserSignIn(username: string, password: string): Promise<string | null> {
+export async function browserSignIn(username: string, password: string, words: Words): Promise<string | null> {
   let response: Response;
   try {
     response = await fetch("/api/v1/auth/login", {
@@ -15,15 +17,15 @@ export async function browserSignIn(username: string, password: string): Promise
       body: JSON.stringify({ username, password, client: "browser" }),
     });
   } catch {
-    return SIGN_IN_UNREACHABLE;
+    return words.t(SIGN_IN_UNREACHABLE);
   }
   let body: unknown;
   try {
     body = await response.json();
   } catch {
-    return SIGN_IN_UNREADABLE;
+    return words.t(SIGN_IN_UNREADABLE);
   }
-  return signInError({ ok: response.ok, body });
+  return signInError({ ok: response.ok, body }, words);
 }
 
 /**
@@ -32,9 +34,10 @@ export async function browserSignIn(username: string, password: string): Promise
  */
 export function SignInForm({ demoLogin }: { demoLogin?: { username: string; password: string } }) {
   const router = useRouter();
+  const words = useWords();
 
   async function signIn(username: string, password: string): Promise<string | null> {
-    const error = await browserSignIn(username, password);
+    const error = await browserSignIn(username, password, words);
     if (error) return error;
     // Home sends a household with no gateway yet to first-time setup, and everyone else to Family.
     router.replace("/");

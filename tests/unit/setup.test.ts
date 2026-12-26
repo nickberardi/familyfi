@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import type { ApiRequest } from "@/lib/api-client";
 import {
   SCHEDULE_SUGGESTIONS,
@@ -49,34 +50,34 @@ const fields = {
 
 describe("setup steps", () => {
   it("holds each step until its answer is in", () => {
-    expect(setupStepError(0, { ...fields, wrote: false })).toMatch(/admin password/);
-    expect(setupStepError(1, { ...fields, connected: false, host: " " })).toMatch(/IP address or hostname/);
-    expect(setupStepError(1, { ...fields, connected: false, apiKey: "" })).toMatch(/API key/);
+    expect(setupStepError(0, { ...fields, wrote: false }, ENGLISH)).toMatch(/admin password/);
+    expect(setupStepError(1, { ...fields, connected: false, host: " " }, ENGLISH)).toMatch(/IP address or hostname/);
+    expect(setupStepError(1, { ...fields, connected: false, apiKey: "" }, ENGLISH)).toMatch(/API key/);
     // A saved key is tested as it is, with no new one pasted (a cloud console has no host).
-    expect(setupStepError(1, { ...fields, connected: false, savedKey: true, host: "", apiKey: "" })).toBeNull();
-    expect(setupStepError(2, { ...fields, selectedNetworks: [] })).toBe("Pick at least one network.");
-    expect(setupStepError(3, { ...fields, members: household.filter((member) => member.role !== "adult") })).toBe("Add at least one adult.");
-    for (const step of [0, 1, 2, 3, 4, 5]) expect(setupStepError(step, fields)).toBeNull();
+    expect(setupStepError(1, { ...fields, connected: false, savedKey: true, host: "", apiKey: "" }, ENGLISH)).toBeNull();
+    expect(setupStepError(2, { ...fields, selectedNetworks: [] }, ENGLISH)).toBe("Pick at least one network.");
+    expect(setupStepError(3, { ...fields, members: household.filter((member) => member.role !== "adult") }, ENGLISH)).toBe("Add at least one adult.");
+    for (const step of [0, 1, 2, 3, 4, 5]) expect(setupStepError(step, fields, ENGLISH)).toBeNull();
   });
 
   it("holds the login step until the login is whole, and lets someone setting up for others skip it", () => {
     const login = { groupId: "g-nick", username: "nick", password: "long-enough", confirm: "long-enough" };
-    expect(setupStepError(4, { ...fields, login })).toBeNull();
-    expect(setupStepError(4, { ...fields, login: { ...login, username: " n " } })).toMatch(/username/);
-    expect(setupStepError(4, { ...fields, login: { ...login, password: "short", confirm: "short" } })).toMatch(/8 characters/);
-    expect(setupStepError(4, { ...fields, login: { ...login, confirm: "different" } })).toBe("The two passwords must match.");
-    expect(setupStepError(4, { ...fields, login: { groupId: null, username: "", password: "", confirm: "" } })).toBeNull();
+    expect(setupStepError(4, { ...fields, login }, ENGLISH)).toBeNull();
+    expect(setupStepError(4, { ...fields, login: { ...login, username: " n " } }, ENGLISH)).toMatch(/username/);
+    expect(setupStepError(4, { ...fields, login: { ...login, password: "short", confirm: "short" } }, ENGLISH)).toMatch(/8 characters/);
+    expect(setupStepError(4, { ...fields, login: { ...login, confirm: "different" } }, ENGLISH)).toBe("The two passwords must match.");
+    expect(setupStepError(4, { ...fields, login: { groupId: null, username: "", password: "", confirm: "" } }, ENGLISH)).toBeNull();
   });
 
   it("tests the gateway before it moves on, and names the last steps", () => {
-    expect(setupCta(1, false)).toBe("Test connection");
-    expect(setupCta(1, true)).toBe("Continue");
-    expect(setupCta(4, true)).toBe("Create login");
-    expect(setupCta(4, true, "skip")).toBe("Skip for now");
-    expect(setupCta(4, true, "retry")).toBe("Sign in");
-    expect(setupCta(4, true, "made")).toBe("Continue");
-    expect(setupCta(5, true)).toBe("Finish setup");
-    expect(setupCta(6, true)).toBe("Open FamilyFi");
+    expect(setupCta(1, false, undefined, ENGLISH)).toBe("Test connection");
+    expect(setupCta(1, true, undefined, ENGLISH)).toBe("Continue");
+    expect(setupCta(4, true, undefined, ENGLISH)).toBe("Create login");
+    expect(setupCta(4, true, "skip", ENGLISH)).toBe("Skip for now");
+    expect(setupCta(4, true, "retry", ENGLISH)).toBe("Sign in");
+    expect(setupCta(4, true, "made", ENGLISH)).toBe("Continue");
+    expect(setupCta(5, true, undefined, ENGLISH)).toBe("Finish setup");
+    expect(setupCta(6, true, undefined, ENGLISH)).toBe("Open FamilyFi");
   });
 
   it("asks for a login only while no adult has an admin login of their own", () => {
@@ -103,7 +104,7 @@ describe("network selection", () => {
 
 describe("suggested schedules", () => {
   it("makes one bedtime rule per role, each over that role's groups and overnight window", () => {
-    expect(suggestionRules(suggestion("bedtime"), household)).toEqual([
+    expect(suggestionRules(suggestion("bedtime"), household, ENGLISH)).toEqual([
       {
         name: "Children’s bedtime",
         kind: "internet",
@@ -126,28 +127,28 @@ describe("suggested schedules", () => {
   });
 
   it("blocks games, video and social on school days for homework", () => {
-    const [rule] = suggestionRules(suggestion("homework"), household);
+    const [rule] = suggestionRules(suggestion("homework"), household, ENGLISH);
     expect(rule).toMatchObject({ kind: "category", targetIds: [8, 4, 24], groupIds: ["g-ava", "g-leo", "g-mia"] });
     expect(rule.windows).toEqual([{ name: "", days: [1, 2, 3, 4, 5], start: "16:00", end: "18:00" }]);
   });
 
   it("leaves out a window nobody it names would be covered by", () => {
     const adultsAndTeen = household.filter((member) => member.role !== "child");
-    expect(suggestionRules(suggestion("bedtime"), adultsAndTeen).map((rule) => rule.name)).toEqual(["Teens’ bedtime"]);
-    expect(suggestionRules(suggestion("mornings"), adultsAndTeen)).toEqual([]);
+    expect(suggestionRules(suggestion("bedtime"), adultsAndTeen, ENGLISH).map((rule) => rule.name)).toEqual(["Teens’ bedtime"]);
+    expect(suggestionRules(suggestion("mornings"), adultsAndTeen, ENGLISH)).toEqual([]);
     expect(suggestionApplies(suggestion("mornings"), adultsAndTeen)).toBe(false);
-    expect(suggestionAppliesTo(suggestion("mornings"), adultsAndTeen)).toBe("No one this applies to yet");
+    expect(suggestionAppliesTo(suggestion("mornings"), adultsAndTeen, ENGLISH)).toBe("No one this applies to yet");
   });
 
   it("covers only people whose group exists", () => {
     const unsaved: SetupMember[] = [{ name: "Leo", role: "child" }];
-    expect(suggestionRules(suggestion("mornings"), unsaved)).toEqual([]);
+    expect(suggestionRules(suggestion("mornings"), unsaved, ENGLISH)).toEqual([]);
   });
 
   it("says when and for whom in household time words", () => {
-    expect(suggestionTimes(suggestion("bedtime"))).toBe("Every day · Children 8:30 PM–7 AM · Teens 10 PM–6:30 AM");
-    expect(suggestionTimes(suggestion("homework"))).toBe("Mon–Fri · 4 PM–6 PM");
-    expect(suggestionAppliesTo(suggestion("homework"), household)).toBe("For Ava, Leo, Mia");
+    expect(suggestionTimes(suggestion("bedtime"), ENGLISH)).toBe("Every day · Children 8:30 PM–7 AM · Teens 10 PM–6:30 AM");
+    expect(suggestionTimes(suggestion("homework"), ENGLISH)).toBe("Mon–Fri · 4 PM–6 PM");
+    expect(suggestionAppliesTo(suggestion("homework"), household, ENGLISH)).toBe("For Ava, Leo, Mia");
   });
 });
 
@@ -171,7 +172,7 @@ describe("saving the login", () => {
   it("makes an admin login for the adult and signs this browser in with it", async () => {
     const { request, calls } = fakeApi(() => ({ account: { username: "nick" } }));
     const signIns: string[][] = [];
-    const result = await saveSetupLogin(request, async (...args) => (signIns.push(args), null), login, "Nick", null);
+    const result = await saveSetupLogin(request, async (...args) => (signIns.push(args), null), login, "Nick", null, ENGLISH);
     expect(calls).toEqual([
       { path: "/api/v1/accounts", method: "POST", body: { username: "nick", displayName: "Nick", password: "long-enough", groupId: "g-nick", isAdmin: true } },
     ]);
@@ -181,16 +182,16 @@ describe("saving the login", () => {
 
   it("keeps a login it made when signing in fails, so trying again only signs in", async () => {
     const { request, calls } = fakeApi(() => ({ account: { username: "nick" } }));
-    const failed = await saveSetupLogin(request, async () => "FamilyFi didn’t answer.", login, "Nick", null);
+    const failed = await saveSetupLogin(request, async () => "FamilyFi didn’t answer.", login, "Nick", null, ENGLISH);
     expect(failed).toEqual({ made: "nick", error: "FamilyFi didn’t answer." });
-    const retried = await saveSetupLogin(request, async () => null, login, "Nick", failed.made);
+    const retried = await saveSetupLogin(request, async () => null, login, "Nick", failed.made, ENGLISH);
     expect(calls).toHaveLength(1);
     expect(retried).toEqual({ made: "nick", error: null });
   });
 
   it("says why the server refused the login, and made nothing", async () => {
     const { request } = fakeApi(() => ({}), 0);
-    expect(await saveSetupLogin(request, async () => null, login, "Nick", null)).toEqual({ made: null, error: "The server said no." });
+    expect(await saveSetupLogin(request, async () => null, login, "Nick", null, ENGLISH)).toEqual({ made: null, error: "The server said no." });
   });
 });
 
@@ -201,7 +202,7 @@ describe("saving the household", () => {
       { id: "g-nick", name: "Nick", role: "adult", savedRole: "adult" },
       { id: "g-ava", name: "Ava", role: "child", savedRole: "teen" },
       { name: "Leo", role: "child" },
-    ]);
+    ], ENGLISH);
     expect(calls).toEqual([
       { path: "/api/v1/groups/g-ava", method: "PUT", body: { familyRole: "child" } },
       { path: "/api/v1/groups", method: "POST", body: { kind: "family", name: "Leo", familyRole: "child" } },
@@ -222,12 +223,12 @@ describe("saving the household", () => {
       { name: "Leo", role: "child" },
       { name: "Mia", role: "child" },
     ];
-    const failed = await saveMembers(first.request, people);
+    const failed = await saveMembers(first.request, people, ENGLISH);
     expect(failed.error).toBe("The server said no.");
     expect(failed.members).toEqual([{ id: "g-0", name: "Leo", role: "child", savedRole: "child" }, { name: "Mia", role: "child" }]);
 
     const second = fakeApi(() => ({ group: { id: "g-mia" } }));
-    const retried = await saveMembers(second.request, failed.members);
+    const retried = await saveMembers(second.request, failed.members, ENGLISH);
     expect(second.calls.map((call) => (call.body as { name: string }).name)).toEqual(["Mia"]);
     expect(retried.error).toBeNull();
   });
@@ -238,12 +239,12 @@ describe("saving schedules", () => {
 
   it("makes each rule once, even when the first try failed part-way", async () => {
     const first = fakeApi((_, index) => ({ rule: { id: `r-${index}` } }), 1);
-    const failed = await saveSchedules(first.request, [bedtime], household, {});
+    const failed = await saveSchedules(first.request, [bedtime], household, {}, ENGLISH);
     expect(failed.error).toBe("The server said no.");
     expect(Object.keys(failed.created)).toEqual(["childrensBedtime"]);
 
     const second = fakeApi(() => ({ rule: { id: "r-teens" } }));
-    const retried = await saveSchedules(second.request, [bedtime], household, failed.created);
+    const retried = await saveSchedules(second.request, [bedtime], household, failed.created, ENGLISH);
     expect(second.calls.map((call) => (call.body as { name: string }).name)).toEqual(["Teens’ bedtime"]);
     expect(retried).toEqual({
       error: null,
@@ -257,7 +258,7 @@ describe("saving schedules", () => {
   it("adds whoever joined before the retry to a rule it made, keeping who the rule already covers", async () => {
     const created = { childrensBedtime: { id: "r-kids", groupIds: ["g-tv", "g-leo"] }, teensBedtime: { id: "r-teens", groupIds: ["g-ava", "g-nick"] } };
     const { request, calls } = fakeApi(() => ({}));
-    await saveSchedules(request, [bedtime], household, created);
+    await saveSchedules(request, [bedtime], household, created, ENGLISH);
     expect(calls).toEqual([{ path: "/api/v1/rules/r-kids", method: "PATCH", body: { groupIds: ["g-tv", "g-leo", "g-mia"] } }]);
   });
 });
