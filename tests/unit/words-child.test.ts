@@ -37,7 +37,9 @@ import {
 } from "@/lib/companion-setup";
 import { headsUpBlocks, headsUpNotices, headsUpTimeline, headsUpWords } from "@/lib/heads-up";
 import { houseAddedNotice, houseAddedTitle, houseLocationCopy, houseName, housesCopy } from "@/lib/house-copy";
-import { countsText, deleteProfileConfirm, noAppsYet, profileSummary, profileWhen, screenTimeCopy } from "@/lib/screen-time-profiles";
+import type { RoutinePattern } from "@/lib/routine-pattern";
+import { routineCardView, routineStillOnLine } from "@/lib/routine-status";
+import { addProfileWebsite, countsText, deleteProfileConfirm, noAppsYet, profileSettingsProblem, profileSummary, profileWhen, screenTimeCopy, settingsDevice } from "@/lib/screen-time-profiles";
 import { watchCopy, watchGroupsLine } from "@/lib/watch";
 import { meWatchAppCopy, watchAppCopy, watchNoun, watchPhoneNoun } from "@/lib/watch-app-copy";
 import { MARKED, outsideMarks, strings, unmarked } from "../helpers/marked-words";
@@ -55,6 +57,37 @@ const wordsWith = (child: Record<string, string>) => createWords("en", { ...tabl
 
 const me = (patch: Partial<GroupDay> = {}): GroupDay => ({ group: { id: "g1", name: "Emma" }, timezone: NY, pause: null, allowance: null, windows: [], alwaysOn: [], ...patch });
 const bedtime = { ruleId: "r1", ruleName: "Nights", name: "Bedtime", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00", allowed: null };
+
+/** Emma's routine at EVENING: every rule named is on, but for those lifted. */
+const routine = (on: string[], lifted: string[] = []): RoutinePattern => ({
+  routines: [...on, ...lifted].map((name) => ({ ruleId: name, name, always: true, windows: [], effect: { kind: "profile", profileId: "p" } })),
+  overrides: lifted.map((ruleId) => ({ kind: "lift", ruleId, until: null })),
+  profiles: {},
+  always: null,
+});
+
+type Phone = Parameters<typeof routineCardView>[0]["phones"][number];
+
+const phone = (patch: Partial<NonNullable<Phone["routineReport"]>> = {}, more: Partial<Phone> = {}): Phone => ({
+  id: "one",
+  displayName: "Emma’s iPhone",
+  routineSentAt: null,
+  routineReport: { appliedAt: "2026-11-16T21:29:00Z", refused: [], unmatched: [], authorization: "child", notices: "allowed", ...patch },
+  ...more,
+});
+
+/** The Screen Time card's own view of these phones, at EVENING. */
+const card = (phones: Phone[], words = ENGLISH, pattern = routine(["Bedtime"]), alertsOff = false) =>
+  routineCardView({ child: "Emma", phones, pattern, now: EVENING, timeZone: NY, alertsOff, words });
+
+const DRAFT = { name: "Homework", mode: "block" as const, ruleIds: [], pick: null, settings: {} };
+/** One phone in each state the card speaks of. */
+const ROUTINE_PHONES: Phone[][] = [
+  [phone()],
+  [phone({}, { routineSentAt: "2026-11-17T00:30:00Z" })],
+  [phone({ authorization: "individual", refused: ["Bedtime"] })],
+  ...["2026-11-15T21:29:00Z", "2026-11-11T21:29:00Z", "2026-10-12T20:29:00Z"].map((appliedAt) => [phone({ appliedAt, notices: "denied" as const })]),
+];
 
 /** What each screen says of a day, in one voice. */
 function told(subject: DaySubject, now: number, voice: keyof typeof VOICES, words = ENGLISH) {
@@ -224,7 +257,7 @@ describe("the child area's text", () => {
     const screenTime = screenTimeCopy(words);
     const some = { apps: 2, categories: 1, websites: 1 };
     const called = (copy: Record<string, unknown>): unknown[] =>
-      Object.entries(copy).map(([key, value]) => (typeof value === "function" ? value(key === "summary" ? some : "Sam") : value && typeof value === "object" ? called(value as Record<string, unknown>) : value));
+      Object.entries(copy).map(([key, value]) => (typeof value === "function" ? value(...(key === "summary" ? [some] : ["Sam", "Homework", key === "stillOn" ? 2 : "Dinner"])) : value && typeof value === "object" ? called(value as Record<string, unknown>) : value));
     return [
       DAYS.map(([subject, now]) =>
         (Object.keys(VOICES) as (keyof typeof VOICES)[]).map((voice) => {
@@ -246,6 +279,9 @@ describe("the child area's text", () => {
       [noAppsYet(words), profileSummary({ mode: "block", counts: some }, words), profileSummary({ mode: "allowOnly", counts: some }, words)],
       [profileWhen({ ruleIds: [] }, [], words), profileWhen({ ruleIds: ["a"] }, [{ id: "a", name: "Dinner" }], words)],
       strings(deleteProfileConfirm({ name: "Homework", ruleIds: [] }, "Sam", [], words)),
+      [[], ["Sam’s iPhone"], ["a", "b"]].map((phones) => settingsDevice("Sam", phones, words)),
+      [addProfileWebsite(DRAFT, "nope", words).error, profileSettingsProblem({ webFilter: { kind: "only", domains: [] } }, words)],
+      ROUTINE_PHONES.flatMap((phones) => [false, true].map((off) => card(phones, words, routine(["Bedtime", "Dinner"], ["Homework"]), off))).map(({ alerts, lines }) => [alerts.map(({ title, body }) => [title, body]), lines.map(({ text }) => text)]),
       (["apple", "wear"] as const).map((platform) => [watchNoun(platform, words), watchPhoneNoun(platform, words), watchAppCopy(platform, words), meWatchAppCopy(platform, words), watchCopy(platform, words)]),
       [watchGroupsLine([], false, words), watchGroupsLine([], true, words), watchGroupsLine(["A", "B", "C", "D", "E"], false, words)],
       housesCopy(words),
@@ -262,11 +298,19 @@ describe("the child area's text", () => {
 
   it("comes from the language files, but for names and the joins between whole sentences", () => {
     expect(strings(everything(MARKED)).map(unmarked)).toEqual(strings(everything()));
-    const names = ["Bedtime", "Grounded"];
+    const names = ["Bedtime", "Grounded", "Sam’s iPhone"];
     // Two whole sentences share a space, two facts a middle dot.
     const loose = strings(everything(MARKED)).filter((text) => ![...names, "", " ", " · "].includes(outsideMarks(text)));
     // The stray full stop `thingNote` has always begun with just before a window.
     expect([...new Set(loose.map(outsideMarks))]).toEqual([". "]);
+  });
+
+  it("keeps a block's name out of what is shown", () => {
+    const [ending] = headsUpBlocks(me({ pause: { by: null, until: "2026-11-17T01:30:00Z" } }), EVENING);
+    expect(ending).toMatchObject({ name: "Blocked", pause: true });
+    const words = wordsWith({ dayPaused: "Gesperrt" });
+    expect(JSON.stringify(headsUpNotices([ending!], EVENING, NY, "apps", undefined, words))).not.toContain("Blocked");
+    expect(headsUpTimeline([ending!], EVENING, NY, false, words).map(({ title, line }) => [title, line]).flat().join(" ")).not.toContain("Blocked");
   });
 
   it("must be told the language", () => {
@@ -294,5 +338,53 @@ describe("the child area's text", () => {
       setupSteps();
     };
     expect(forgotten).toBeTypeOf("function");
+  });
+});
+
+describe("a child's routine and Screen Time settings", () => {
+  it("says what is still on, by how many rules", () => {
+    const line = (on: string[], lifted: string[]) => routineStillOnLine(routine(on, lifted), EVENING, NY, ENGLISH);
+    expect(line(["Bedtime"], ["Homework"])).toBe("Homework paused. Bedtime is still on.");
+    expect(line(["Bedtime", "Dinner"], ["Homework"])).toBe("Homework paused. Bedtime and Dinner are still on.");
+    expect(line(["Bedtime", "Dinner", "Games"], ["Homework", "School"])).toBe("Homework and School paused. Bedtime, Dinner and Games are still on.");
+    // Two rules of one name are one name, so one is still on.
+    expect(line(["Bedtime", "Bedtime"], ["Homework"])).toBe("Homework paused. Bedtime is still on.");
+    expect(line([], ["Homework"])).toBeNull();
+    for (const name of ODD) expect(line([name], ["Homework"])).toBe(`Homework paused. ${name} is still on.`);
+  });
+
+  it("says when a phone last got the rules: today, yesterday, a weekday, a date", () => {
+    const last = (appliedAt: string) => card([phone({ appliedAt, notices: "denied" })]).lines[0]?.text;
+    const said = (when: string) => `Notifications from FamilyFi Me are off on Emma’s iPhone. It last got the rules ${when}, and gets changes when Emma opens the app.`;
+    expect(last("2026-11-16T21:29:00Z")).toBe(said("at 4:29 PM"));
+    expect(last("2026-11-15T21:29:00Z")).toBe(said("yesterday at 4:29 PM"));
+    expect(last("2026-11-11T21:29:00Z")).toBe(said("on Wednesday at 4:29 PM"));
+    expect(last("2026-10-12T20:29:00Z")).toBe(said("on October 12 at 4:29 PM"));
+    expect(card([phone()], ENGLISH, routine(["Bedtime"]), true).lines[0]?.text).toBe(
+      "Alerts are off in Settings. Emma’s iPhone last got the rules at 4:29 PM, and gets changes when Emma opens FamilyFi Me.",
+    );
+  });
+
+  it("puts a phone's and a child's name in as they are typed", () => {
+    for (const name of ODD) {
+      const copy = screenTimeCopy(ENGLISH);
+      expect(copy.routine.refusedTitle(name, name)).toBe(`${name} didn’t start on ${name}`);
+      expect(copy.routine.unmatched(name)).toBe(`Doesn’t match ${name}’s phone. Choose apps again.`);
+      expect(copy.profile.settings.note(settingsDevice(name, [], ENGLISH), name)).toBe(`These also change on ${name}’s device while ${name} is on, and go back when it ends.`);
+      expect(copy.profile.websites.note(name)).toBe(`Safari and apps that show the web follow this while ${name} is on.`);
+      expect(addProfileWebsite(DRAFT, name, ENGLISH).error).toBe(`“${name}” is not a website domain.`);
+    }
+  });
+
+  it("names no profile while it has no name", () => {
+    const { settings, websites } = screenTimeCopy(ENGLISH).profile;
+    expect(settings.note("Emma’s devices", "")).toBe("These also change on Emma’s devices while this profile is on, and go back when it ends.");
+    expect(websites.note("")).toBe("Safari and apps that show the web follow this while this profile is on.");
+  });
+
+  it("answers the server's two website errors as before", () => {
+    const { websites } = screenTimeCopy(ENGLISH).profile;
+    expect(websites.needed).toBe("Add at least one website.");
+    expect(websites.tooMany).toBe("A profile can have up to 50 websites. Remove one to add another.");
   });
 });

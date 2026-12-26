@@ -79,6 +79,7 @@
   "src/lib/pause-ending.ts",
   "src/lib/pause-sheet.ts",
   "src/lib/policy-names.ts",
+  "src/lib/routine-status.ts",
   "src/lib/rule-actions.ts",
   "src/lib/rule-catalog.ts",
   "src/lib/rule-editor.ts",

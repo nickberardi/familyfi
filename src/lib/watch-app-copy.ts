@@ -115,12 +115,12 @@ export function meWatchAppCopy(platform: WatchPlatform, words: Words) {
     /** Its line under that name, on Apple Watch; Wear OS's gallery shows a name only. */
     nextChangeAbout: t("child.meWatchNextChangeAbout"),
     /** Apple Watch's complication for the person's own day or one shared Thing: its name and line in the gallery. */
-    spot: "You or a Thing",
-    spotAbout: "Whether you or a shared Thing is blocked.",
+    spot: t("child.meWatchSpot"),
+    spotAbout: t("child.meWatchSpotAbout"),
     /** That complication's name for the person's own day, beside the Things' names. */
-    spotMe: "Me",
+    spotMe: t("child.meWatchSpotMe"),
     /** On Apple Watch, beside the time to a block, and beside the time left on what a parent changed. */
-    startsIn: "Starts in",
-    timeLeft: "Time left",
+    startsIn: t("child.meWatchStartsIn"),
+    timeLeft: t("child.meWatchTimeLeft"),
   };
 }
