@@ -114,9 +114,9 @@ export const RUNNERS: Record<string, (input: Input, words: Words) => unknown> = 
   askDeclineOption: (i, words) => groupAsk.askDeclineOption(i.timeZone, at(i.now), i.waitMinutes, words),
   askSheetChoices: (i, words) => groupAsk.askSheetChoices(i.ask, i.rules as Rule[], i.timeZone, at(i.now), i.waitMinutes, i.group, i.ahead, words),
   askSheetCustomOption: (i, words) => pauseSheet.askSheetCustomOption(i.custom, i.timeZone, at(i.now), words),
-  watchNoun: (i) => watchApp.watchNoun(i.platform),
-  watchPhoneNoun: (i) => watchApp.watchPhoneNoun(i.platform),
-  watchAppCopy: (i) => watchApp.watchAppCopy(i.platform),
+  watchNoun: (i, words) => watchApp.watchNoun(i.platform, words),
+  watchPhoneNoun: (i, words) => watchApp.watchPhoneNoun(i.platform, words),
+  watchAppCopy: (i, words) => watchApp.watchAppCopy(i.platform, words),
   watchShownHouse: (i) => watchApp.watchShownHouse(i.houseIds, i.phoneHouseId, i.choice),
   // The system's Block switches (a Quick Settings tile, a Control Center control) port these.
   blockSwitch: (i, words) => blockSwitchModule.blockSwitch(i.group as Group, i.rules as Rule[], i.timeZone, at(i.now), words),

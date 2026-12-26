@@ -58,7 +58,7 @@ function boxKey(
 export function sealForTv(tvPublicKey: string, text: string): string {
   const tvPublic = base64UrlDecode(tvPublicKey);
   if (!tvPublic || tvPublic.length !== 32)
-    throw new TvCodeError("That isn't a TV's key.");
+    throw new TvCodeError("That isn't a TV's key."); // not shown: the server answers with its own
   const senderSecret = x25519.utils.randomSecretKey();
   const senderPublic = x25519.getPublicKey(senderSecret);
   const key = boxKey(
@@ -88,7 +88,7 @@ export function openOnTv(secretKey: Uint8Array, sealed: string): string {
     frame.length < 1 + 32 + NONCE_BYTES + 16 ||
     frame[0] !== SEALED_VERSION
   )
-    throw new TvCodeError("That isn't a pairing code for this TV.");
+    throw new TvCodeError("That isn't a pairing code for this TV."); // not shown: the TV shows a new code
   const senderPublic = frame.subarray(1, 33);
   const nonce = frame.subarray(33, 33 + NONCE_BYTES);
   const key = boxKey(
@@ -151,7 +151,7 @@ export async function requestTvCode(
     typeof body.pollToken !== "string" ||
     typeof body.expiresAt !== "string"
   )
-    throw new TvLookupError("No code from the lookup service.");
+    throw new TvLookupError("No code from the lookup service."); // not shown: the TV says it is offline
   return {
     code: body.code,
     pollToken: body.pollToken,

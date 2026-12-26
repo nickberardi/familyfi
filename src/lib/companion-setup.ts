@@ -2,53 +2,55 @@
  * What a phone's setup says, step by step, in the web's own names for where a code comes from
  * (Pair Device → Pair a device), and the household details a person checks before trusting it. Each client lays the steps out natively.
  */
+import type { Words } from "@/i18n/words";
 import type { PendingEnrollment } from "./companion-pairing";
 
 /** The three steps the setup header's progress shows, in order. Trusting the household signs the phone in. */
 export const SETUP_PROGRESS = ["welcome", "code", "confirm"] as const;
 export type SetupProgressStep = (typeof SETUP_PROGRESS)[number];
 
-export const SETUP_STEPS = {
-  welcome: {
-    title: "Connect to FamilyFi",
-    body: "FamilyFi already runs on the Pi in your house. This device is a control surface for it — nothing moves off the household.",
-  },
-  scan: {
-    title: "Scan the pairing code",
-    body: "On a computer at home, open FamilyFi → Pair Device → Pair a device. The code is single-use and expires in five minutes.",
-  },
-  paste: {
-    title: "Paste the pairing code",
-    body: "In FamilyFi on the web, open Pair a device, copy the pairing code, and paste it here. It is single-use and expires in five minutes.",
-  },
-  confirm: {
-    title: "Is this your household?",
-    body: "Check the household details before trusting this server. Your one-time key is not used until you confirm; trusting it signs this device in.",
-  },
-} as const;
+export function setupSteps({ t }: Words) {
+  return {
+    welcome: { title: t("child.setupWelcome"), body: t("child.setupWelcomeBody") },
+    scan: { title: t("child.setupScan"), body: t("child.setupScanBody") },
+    paste: { title: t("child.setupPaste"), body: t("child.setupPasteBody") },
+    confirm: { title: t("child.setupConfirm"), body: t("child.setupConfirmBody") },
+  } as const;
+}
 
 /** The setup steps' actions. */
-export const SETUP_ACTIONS = {
-  scan: "Scan pairing code",
-  paste: "Paste pairing code",
-  pasteInstead: "Paste the code instead",
-  pair: "Pair this device",
-  pasteFromClipboard: "Paste",
-  back: "Back",
-  scanAgain: "Scan again",
-  openSettings: "Open Settings",
-  trust: "Trust this instance",
-  reject: "Not my household — start over",
-  reveal: "Reveal",
-  hide: "Hide",
-} as const;
+export function setupActions({ t }: Words) {
+  return {
+    scan: t("child.setupActionScan"),
+    paste: t("child.setupActionPaste"),
+    pasteInstead: t("child.setupActionPasteInstead"),
+    pair: t("child.setupActionPair"),
+    pasteFromClipboard: t("child.setupActionPasteFromClipboard"),
+    back: t("child.setupActionBack"),
+    scanAgain: t("child.setupActionScanAgain"),
+    openSettings: t("child.openSettings"),
+    trust: t("child.setupActionTrust"),
+    reject: t("child.setupActionReject"),
+    reveal: t("child.setupActionReveal"),
+    hide: t("child.setupActionHide"),
+  } as const;
+}
 
-export const SCAN_NOTE =
-  "The code carries a short-lived pairing key and the server identity. It never carries a UniFi API key or an administrator password.";
-export const PAIRING_CODE_LABEL = "Pairing code";
-export const SCAN_VERIFYING = "Code found — verifying the instance…";
-export const CAMERA_OFF = "Camera access is off for FamilyFi. Allow it in Settings, or paste the code instead.";
-export const SCAN_UNAVAILABLE = "Camera scanning isn't available on this device";
+export function scanNote({ t }: Words): string {
+  return t("child.setupScanNote");
+}
+export function pairingCodeLabel({ t }: Words): string {
+  return t("child.setupCodeLabel");
+}
+export function scanVerifying({ t }: Words): string {
+  return t("child.setupVerifying");
+}
+export function cameraOff({ t }: Words): string {
+  return t("child.setupCameraOff");
+}
+export function scanUnavailable({ t }: Words): string {
+  return t("child.setupScanUnavailable");
+}
 
 export type PendingRow = { id: string; label: string; value: string; mono: boolean; secret?: boolean };
 
@@ -56,23 +58,23 @@ export type PendingRow = { id: string; label: string; value: string; mono: boole
  * The details of a verified household, to check before trusting it, in two groups:
  * what the pairing code said (the one-time key hidden until revealed) and what the household proved.
  */
-export function pendingHouseholdSections({ code, identity }: PendingEnrollment): { title: string; rows: PendingRow[] }[] {
+export function pendingHouseholdSections({ code, identity }: PendingEnrollment, { t }: Words): { title: string; rows: PendingRow[] }[] {
   const { endpoint } = code;
   return [
     {
-      title: "Found in pairing code",
+      title: t("child.householdFromCode"),
       rows: [
-        { id: "server-address", label: "Server address", value: endpoint.url, mono: true },
-        { id: "one-time-pairing-key", label: "One-time pairing key", value: `${code.pairingId}.${code.token}`, mono: true, secret: true },
+        { id: "server-address", label: t("child.householdAddress"), value: endpoint.url, mono: true },
+        { id: "one-time-pairing-key", label: t("child.householdKey"), value: `${code.pairingId}.${code.token}`, mono: true, secret: true },
       ],
     },
     {
-      title: "Verified household",
+      title: t("child.householdVerified"),
       rows: [
-        { id: "household", label: "Household", value: identity.householdName, mono: false },
-        { id: "instance", label: "Instance", value: identity.instanceId, mono: true },
-        { id: "key-fingerprint", label: "Key fingerprint", value: identity.keyFingerprint, mono: true },
-        ...(endpoint.trustMode === "pinned" && endpoint.spkiSha256 ? [{ id: "certificate", label: "Certificate", value: endpoint.spkiSha256, mono: true }] : []),
+        { id: "household", label: t("child.householdName"), value: identity.householdName, mono: false },
+        { id: "instance", label: t("child.householdInstance"), value: identity.instanceId, mono: true },
+        { id: "key-fingerprint", label: t("child.householdFingerprint"), value: identity.keyFingerprint, mono: true },
+        ...(endpoint.trustMode === "pinned" && endpoint.spkiSha256 ? [{ id: "certificate", label: t("child.householdCertificate"), value: endpoint.spkiSha256, mono: true }] : []),
       ],
     },
   ];
@@ -82,31 +84,32 @@ export function pendingHouseholdSections({ code, identity }: PendingEnrollment):
 export const HIDDEN_KEY = "••••••••••••";
 
 /** What trusting the household means: pinning its own certificate, or ordinary HTTPS. */
-export function trustExplanation({ code }: PendingEnrollment): string {
+export function trustExplanation({ code }: PendingEnrollment, { t }: Words): string {
   return code.endpoint.trustMode === "pinned"
-    ? "FamilyFi issues its own certificate. Trusting it pins this fingerprint — if it changes later, the app stops and asks you, rather than trusting anything that answers the address."
-    : "This route uses ordinary HTTPS validation. The fingerprint above identifies the household itself, not the certificate.";
+    ? t("child.householdTrustPinned")
+    : t("child.householdTrustSystem");
 }
 
 /** What matched: the identity and the pinned certificate, or the identity and the system's HTTPS check. */
-export function pendingHouseholdNote({ code }: PendingEnrollment): string {
+export function pendingHouseholdNote({ code }: PendingEnrollment, { t }: Words): string {
   return code.endpoint.trustMode === "pinned"
-    ? "The server identity and certificate matched the pairing code."
-    : "The server identity matched the pairing code, and its certificate passed HTTPS validation.";
+    ? t("child.householdMatchedPinned")
+    : t("child.householdMatchedSystem");
 }
 
 /**
  * Unpairing a paired phone, from its Connection screen (whose words are in `connection-ways`). Pairing
  * is the sign-in, so unpairing replaces signing out and forgetting.
  */
-export const CONNECTION_COPY = {
-  title: "Connection",
-  unpair: "Unpair this device",
-  /** The Connection page's button, which asks first. */
-  unpairAction: "Unpair this device…",
-  unpairTitle: "Unpair this device?",
-  unpairBody:
-    "This device stops working with this household, and so do the Watches it set up. To use FamilyFi again, pair with a new code from FamilyFi on the web.",
-  unpairConfirm: "Unpair",
-  cancel: "Cancel",
-} as const;
+export function connectionCopy({ t }: Words) {
+  return {
+    title: t("child.unpairPage"),
+    unpair: t("child.unpair"),
+    /** The Connection page's button, which asks first. */
+    unpairAction: t("child.unpairAction"),
+    unpairTitle: t("child.unpairTitle"),
+    unpairBody: t("child.unpairBody"),
+    unpairConfirm: t("child.unpairConfirm"),
+    cancel: t("child.cancel"),
+  } as const;
+}

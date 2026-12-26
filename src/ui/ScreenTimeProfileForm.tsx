@@ -9,13 +9,14 @@ import type { Rule } from "@/lib/rules";
 import {
   MAX_PROFILE_NAME,
   PROFILE_SETTINGS,
-  SCREEN_TIME_COPY,
   addProfileWebsite,
   countsText,
   draftCounts,
+  noAppsYet,
   picked,
   profileWebsites,
   removeProfileWebsite,
+  screenTimeCopy,
   setProfileWebFilter,
   settingsDevice,
   toggleProfileRule,
@@ -36,7 +37,6 @@ import { Tick } from "./Tick";
 import { PRESS_OPACITY, useUI } from "./UIContext";
 import { useLargeText } from "./use-large-text";
 
-const COPY = SCREEN_TIME_COPY.profile;
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
 /**
@@ -74,6 +74,7 @@ export function ScreenTimeProfileForm({
   disabled?: boolean;
 }) {
   const words = useWords();
+  const copy = screenTimeCopy(words).profile;
   const ui = useUI();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const counts = draftCounts(draft, saved);
@@ -85,13 +86,13 @@ export function ScreenTimeProfileForm({
         </Alert>
       ) : null}
 
-      <EditorSection title={COPY.name.title} note={COPY.name.note(childName)}>
-        <RuleNameField label={COPY.name.label}>
+      <EditorSection title={copy.name.title} note={copy.name.note(childName)}>
+        <RuleNameField label={copy.name.label}>
           <ui.TextField
-            label={COPY.name.label}
+            label={copy.name.label}
             value={draft.name}
             onChange={(name) => edit((current) => ({ ...current, name }))}
-            placeholder={COPY.name.placeholder}
+            placeholder={copy.name.placeholder}
             maxLength={MAX_PROFILE_NAME}
             disabled={disabled}
             testID="profile-name"
@@ -99,13 +100,13 @@ export function ScreenTimeProfileForm({
         </RuleNameField>
       </EditorSection>
 
-      <EditorSection title={COPY.mode.title} note={draft.mode === "block" ? COPY.mode.blockNote : COPY.mode.allowOnlyNote}>
+      <EditorSection title={copy.mode.title} note={draft.mode === "block" ? copy.mode.blockNote : copy.mode.allowOnlyNote}>
         <ui.Segmented
-          name={COPY.mode.title}
+          name={copy.mode.title}
           value={draft.mode}
           segments={[
-            { value: "block", label: COPY.mode.block },
-            { value: "allowOnly", label: COPY.mode.allowOnly },
+            { value: "block", label: copy.mode.block },
+            { value: "allowOnly", label: copy.mode.allowOnly },
           ]}
           onChange={(mode) => edit((current) => ({ ...current, mode: mode as ProfileDraft["mode"] }))}
           disabled={disabled}
@@ -113,19 +114,19 @@ export function ScreenTimeProfileForm({
         />
       </EditorSection>
 
-      <EditorSection title={COPY.apps.title} note={pickApps ? COPY.apps.noteApple(childName) : COPY.apps.noteElsewhere(childName)}>
+      <EditorSection title={copy.apps.title} note={pickApps ? copy.apps.noteApple(childName) : copy.apps.noteElsewhere(childName)}>
         <PickedApps
           counts={counts}
-          none={pickApps ? COPY.apps.noneApple : saved ? COPY.apps.noneElsewhere : COPY.apps.noneNew}
-          elsewhere={pickApps ? undefined : COPY.apps.elsewhere}
+          none={pickApps ? copy.apps.noneApple : saved ? copy.apps.noneElsewhere : copy.apps.noneNew}
+          elsewhere={pickApps ? undefined : copy.apps.elsewhere}
         />
         {pickApps ? (
           <Button
-            label={picked(counts) ? COPY.apps.change : COPY.apps.choose}
+            label={picked(counts) ? copy.apps.change : copy.apps.choose}
             kind={picked(counts) ? "secondary" : "primary"}
             disabled={disabled}
             onPress={() => {
-              void pickApps(COPY.apps.pickerTitle(draft.name.trim()), draft.pick?.selection ?? saved?.selection ?? null).then((pick) => {
+              void pickApps(copy.apps.pickerTitle(draft.name.trim()), draft.pick?.selection ?? saved?.selection ?? null).then((pick) => {
                 if (pick) edit((current) => ({ ...current, pick }));
               });
             }}
@@ -134,14 +135,14 @@ export function ScreenTimeProfileForm({
         ) : null}
       </EditorSection>
 
-      <EditorSection title={COPY.when.title} note={COPY.when.note(childName)}>
-        {rules.length === 0 ? <Text style={[text, { color: ui.color("ink-2") }]}>{COPY.when.none(childName)}</Text> : null}
+      <EditorSection title={copy.when.title} note={copy.when.note(childName)}>
+        {rules.length === 0 ? <Text style={[text, { color: ui.color("ink-2") }]}>{copy.when.none(childName)}</Text> : null}
         <View>
           {rules.map((rule, index) => {
             const on = draft.ruleIds.includes(rule.id);
             const other = on ? undefined : others.find((profile) => profile.ruleIds.includes(rule.id));
             const when = ruleWhenLines(rule, words)
-              .map((line) => (line.days ? `${line.days}, ${line.times}` : line.times))
+              .map((line) => (line.days ? words.t("child.profileRuleDays", { days: line.days, times: line.times }) : line.times))
               .join(" · ");
             return (
               <Pressable
@@ -158,7 +159,7 @@ export function ScreenTimeProfileForm({
                 <View style={styles.words}>
                   <Text style={[text, styles.strong, { color: ui.color("ink") }]}>{rule.name}</Text>
                   <Text style={[text, { color: ui.color("ink-2") }]}>{when}</Text>
-                  {other ? <Text style={[text, { color: ui.color("ink-3") }]}>{COPY.when.onOther(other.name)}</Text> : null}
+                  {other ? <Text style={[text, { color: ui.color("ink-3") }]}>{copy.when.onOther(other.name)}</Text> : null}
                 </View>
               </Pressable>
             );
@@ -166,20 +167,20 @@ export function ScreenTimeProfileForm({
         </View>
       </EditorSection>
 
-      <EditorSection title={COPY.settings.title} note={COPY.settings.note(settingsDevice(childName, phones), draft.name.trim())}>
+      <EditorSection title={copy.settings.title} note={copy.settings.note(settingsDevice(childName, phones, words), draft.name.trim())}>
         <View>
           {PROFILE_SETTINGS.map((setting, index) => (
             <View key={setting} style={[styles.setting, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ui.color("hairline") }]}>
               <View style={styles.words}>
-                <Text style={[text, styles.strong, { color: ui.color("ink") }]}>{COPY.settings[setting].label}</Text>
-                <Text style={[text, { color: ui.color("ink-2") }]}>{COPY.settings[setting].note}</Text>
+                <Text style={[text, styles.strong, { color: ui.color("ink") }]}>{copy.settings[setting].label}</Text>
+                <Text style={[text, { color: ui.color("ink-2") }]}>{copy.settings[setting].note}</Text>
               </View>
               <ui.Toggle
-                label={COPY.settings[setting].label}
+                label={copy.settings[setting].label}
                 on={draft.settings[setting] === true}
                 onToggle={() => edit((current) => toggleProfileSetting(current, setting))}
-                onLabel={COPY.settings.blocked}
-                offLabel={COPY.settings.allowed}
+                onLabel={copy.settings.blocked}
+                offLabel={copy.settings.allowed}
                 showState
                 disabled={disabled}
                 testID={`profile-setting-${setting}`}
@@ -189,14 +190,14 @@ export function ScreenTimeProfileForm({
         </View>
       </EditorSection>
 
-      <EditorSection title={COPY.websites.title} note={COPY.websites.note(draft.name.trim())}>
+      <EditorSection title={copy.websites.title} note={copy.websites.note(draft.name.trim())}>
         <ui.Segmented
-          name={COPY.websites.title}
+          name={copy.websites.title}
           value={webFilterChoice(draft.settings)}
           segments={[
-            { value: "off", label: COPY.websites.off },
-            { value: "adult", label: COPY.websites.adult },
-            { value: "only", label: COPY.websites.only },
+            { value: "off", label: copy.websites.off },
+            { value: "adult", label: copy.websites.adult },
+            { value: "only", label: copy.websites.only },
           ]}
           onChange={(choice) => edit((current) => setProfileWebFilter(current, choice as WebFilterChoice))}
           disabled={disabled}
@@ -205,7 +206,7 @@ export function ScreenTimeProfileForm({
         {webFilterChoice(draft.settings) === "only" ? <ProfileWebsites draft={draft} edit={edit} disabled={disabled} /> : null}
       </EditorSection>
 
-      <Text style={[text, { color: ui.color("ink-3") }]}>{COPY.quiet(childName)}</Text>
+      <Text style={[text, { color: ui.color("ink-3") }]}>{copy.quiet(childName)}</Text>
       {onDelete ? (
         // "Delete…" at the foot of an edit page: light red, full width (docs/design.md).
         <Pressable
@@ -216,7 +217,7 @@ export function ScreenTimeProfileForm({
           testID="profile-delete"
           style={({ pressed }) => [styles.delete, { backgroundColor: ui.color("danger-fill") }, pressed && { opacity: PRESS_OPACITY }, disabled && { opacity: 0.4 }]}
         >
-          <Text style={[text, styles.strong, { color: ui.color("danger") }]}>{COPY.delete}</Text>
+          <Text style={[text, styles.strong, { color: ui.color("danger") }]}>{copy.delete}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -225,6 +226,8 @@ export function ScreenTimeProfileForm({
 
 /** "Only these": the websites that open, each with its remove button, and a field to add another. */
 function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit: (next: (draft: ProfileDraft) => ProfileDraft) => void; disabled: boolean }) {
+  const words = useWords();
+  const copy = screenTimeCopy(words).profile.websites;
   const ui = useUI();
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
@@ -240,15 +243,15 @@ function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit:
   ) : null;
   function add() {
     if (!typed.trim()) return;
-    const added = addProfileWebsite(draft, typed);
+    const added = addProfileWebsite(draft, typed, words);
     setError(added.error ?? "");
     if (added.error) return;
-    edit((current) => addProfileWebsite(current, typed).draft);
+    edit((current) => addProfileWebsite(current, typed, words).draft);
     setTyped("");
   }
   return (
     <View style={styles.websites}>
-      <Text style={[text, { color: ui.color("ink-2") }]}>{COPY.websites.onlyNote}</Text>
+      <Text style={[text, { color: ui.color("ink-2") }]}>{copy.onlyNote}</Text>
       {websites.length ? (
         <View role="list" testID="profile-websites">
           {websites.map((domain, index) => (
@@ -261,7 +264,7 @@ function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit:
               <Text style={[styles.words, { fontFamily: MONO, fontSize: 14, lineHeight: 20, color: ui.color("ink") }]}>{domain}</Text>
               <Pressable
                 role="button"
-                aria-label={COPY.websites.remove(domain)}
+                aria-label={copy.remove(domain)}
                 aria-disabled={disabled}
                 disabled={disabled}
                 onPress={() => edit((current) => removeProfileWebsite(current, domain))}
@@ -276,35 +279,36 @@ function ProfileWebsites({ draft, edit, disabled }: { draft: ProfileDraft; edit:
       <View style={stacked ? styles.addStack : styles.addRow}>
         <View style={stacked ? null : styles.words}>
           <ui.TextField
-            label={COPY.websites.label}
+            label={copy.label}
             value={typed}
             onChange={(next) => {
               setTyped(next);
               setError("");
             }}
             onSubmit={add}
-            placeholder={COPY.websites.placeholder}
+            placeholder={copy.placeholder}
             mono
             disabled={disabled}
             testID="profile-website-field"
           />
         </View>
         {stacked ? errorLine : null}
-        <Button label={COPY.websites.add} kind="secondary" size="md" disabled={disabled || !typed.trim()} onPress={add} testID="profile-website-add" />
+        <Button label={copy.add} kind="secondary" size="md" disabled={disabled || !typed.trim()} onPress={add} testID="profile-website-add" />
       </View>
       {!stacked ? errorLine : null}
-      <Text style={[text, { color: ui.color("ink-3") }]}>{COPY.websites.hint}</Text>
+      <Text style={[text, { color: ui.color("ink-3") }]}>{copy.hint}</Text>
     </View>
   );
 }
 
 /** How much a pick holds, or that it holds nothing yet; Apple hides which apps they are. */
 export function PickedApps({ counts, none, elsewhere }: { counts: ScreenTimeCounts; none: string; elsewhere?: string }) {
+  const words = useWords();
   const ui = useUI();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   if (!picked(counts)) {
     return (
-      <Alert tone="warning" title={COPY.apps.noneTitle} role="status" testID="profile-no-apps">
+      <Alert tone="warning" title={noAppsYet(words)} role="status" testID="profile-no-apps">
         {none}
       </Alert>
     );
@@ -312,7 +316,7 @@ export function PickedApps({ counts, none, elsewhere }: { counts: ScreenTimeCoun
   return (
     <View>
       <Text style={[text, styles.strong, { color: ui.color("ink") }]} testID="profile-counts">
-        {countsText(counts)}
+        {countsText(counts, words)}
       </Text>
       {elsewhere ? <Text style={[text, { color: ui.color("ink-3") }]}>{elsewhere}</Text> : null}
     </View>

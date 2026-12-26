@@ -8,7 +8,7 @@ import { tableFor } from "@/i18n/tables";
 import { createWords, ENGLISH, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 import { askCard } from "@/lib/ask-alert";
-import { askNote, PHONE_VOICE, tellDay, thingNote, thingTile, topAnswer } from "@/lib/child-day";
+import { askNote, phoneVoice, tellDay, thingNote, thingTile, topAnswer } from "@/lib/child-day";
 import { formatClock, zonedFormat, zonedParts } from "@/lib/clock";
 import { byDeviceName } from "@/lib/device-assign";
 import { daysLabel, formatHhmm, relativeDayLabel, windowTimes } from "@/lib/display";
@@ -17,6 +17,8 @@ import { headsUpNotices, headsUpTimeline } from "@/lib/heads-up";
 import { customPauseLabel } from "@/lib/pause-sheet";
 import { formatLogWhen } from "@/lib/sync-copy";
 import { probeScheduleWhen, resolverScheduleLine } from "@/lib/upstream";
+
+const PHONE_VOICE = phoneVoice(ENGLISH);
 
 const table = tableFor("en");
 const day24 = createWords("en", table, false);
@@ -95,7 +97,7 @@ describe("clock times", () => {
     const windows = [{ label: "Homework", from: 15 * 60, to: 18 * 60 }, { label: "Bedtime", from: 21 * 60, to: 31 * 60 }];
     for (const hour of [1, 9, 16, 19, 22]) {
       const day = { windows, ...(hour === 9 ? { pause: { by: "Dad", from: 8 * 60, to: 10 * 60 } } : {}) };
-      const told = (words?: Words) => {
+      const told = (words = ENGLISH) => {
         const story = tellDay(day, hour * 60, PHONE_VOICE, undefined, words);
         return JSON.stringify([story, topAnswer(story, words), thingTile(story, words), thingNote(story, words), askNote(story, words)]);
       };

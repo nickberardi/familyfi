@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { PendingEnrollment } from "@/lib/companion-pairing";
 import {
   HIDDEN_KEY,
-  SETUP_ACTIONS,
   pendingHouseholdNote,
   pendingHouseholdSections,
+  setupActions,
   trustExplanation,
   type PendingRow,
 } from "@/lib/companion-setup";
@@ -22,10 +23,11 @@ import { PRESS_OPACITY } from "./UIContext";
  * app and FamilyFi Me; each draws its own Trust and Not my household actions under it.
  */
 export function SetupHousehold({ pending }: { pending: PendingEnrollment }) {
+  const words = useWords();
   const [revealed, setRevealed] = useState(false);
   return (
     <>
-      {pendingHouseholdSections(pending).map((section) => (
+      {pendingHouseholdSections(pending, words).map((section) => (
         <View key={section.title} style={styles.well}>
           <Text style={styles.label}>{section.title}</Text>
           {section.rows.map((row) => (
@@ -38,8 +40,8 @@ export function SetupHousehold({ pending }: { pending: PendingEnrollment }) {
           ))}
         </View>
       ))}
-      <Text style={styles.note}>{pendingHouseholdNote(pending)}</Text>
-      <Text style={styles.note}>{trustExplanation(pending)}</Text>
+      <Text style={styles.note}>{pendingHouseholdNote(pending, words)}</Text>
+      <Text style={styles.note}>{trustExplanation(pending, words)}</Text>
     </>
   );
 }
@@ -54,6 +56,7 @@ function Row({
   revealed: boolean;
   onToggle: () => void;
 }) {
+  const actions = setupActions(useWords());
   const value = (
     <View style={styles.rowText}>
       <Text style={styles.label}>{row.label}</Text>
@@ -79,7 +82,7 @@ function Row({
         testID="setup-reveal-key"
       >
         <Text style={styles.revealText}>
-          {revealed ? SETUP_ACTIONS.hide : SETUP_ACTIONS.reveal}
+          {revealed ? actions.hide : actions.reveal}
         </Text>
       </Pressable>
     </View>

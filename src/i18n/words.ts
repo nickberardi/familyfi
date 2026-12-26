@@ -5,6 +5,7 @@
  * `tables.ts` loads them.
  */
 import { createInstance } from "i18next";
+import child from "./en/child.json";
 import countries from "./en/countries.json";
 import devices from "./en/devices.json";
 import groups from "./en/groups.json";
@@ -63,4 +64,4 @@ export function createWords(locale: string, table: Table, hour12 = true): Words 
   return { locale, hour12, t: t as Words["t"] };
 }
 
-export const ENGLISH: Words = createWords("en", { countries, devices, groups, lengths, rules, time, waits } satisfies Record<Area, Table[string]>);
+export const ENGLISH: Words = createWords("en", { child, countries, devices, groups, lengths, rules, time, waits } satisfies Record<Area, Table[string]>);

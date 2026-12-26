@@ -1,8 +1,10 @@
+import { listText } from "@/i18n/format";
+import type { PlainKey, Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { verifyManifest, type EndpointManifest } from "./companion-trust";
 import type { ConnectionProfile } from "./companion-pairing";
 import type { Group, PairedPhone, Session } from "./types";
-import { watchNoun, watchPhoneNoun, type WatchPlatform } from "./watch-app-copy";
+import type { WatchPlatform } from "./watch-app-copy";
 
 /**
  * A paired phone's watches (an iPhone's Apple Watches, an Android phone's Wear OS watches): which groups each shows, how the phone enrolls one, and what the phone
@@ -87,14 +89,13 @@ export function moveWatchGroup(ids: readonly string[], id: string, to: number): 
 }
 
 /** The line under a Watch on the phone's list: the groups it shows, the first three by name. */
-export function watchGroupsLine(names: readonly string[], forgotten: boolean): string {
-  if (forgotten) return "Choose its groups again";
-  if (names.length === 0) return "No groups chosen yet";
+export function watchGroupsLine(names: readonly string[], forgotten: boolean, words: Words): string {
+  const { t } = words;
+  if (forgotten) return t("child.watchShowsForgotten");
+  if (names.length === 0) return t("child.watchShowsNone");
   const shown = names.slice(0, 3);
   const more = names.length - shown.length;
-  const items = more > 0 ? [...shown, `${more} more`] : shown;
-  const list = items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-  return `Shows ${list}`;
+  return t("child.watchShows", { groups: listText(more > 0 ? [...shown, t("time.listMore", { count: more })] : shown, words) });
 }
 
 /** The saved ids that still name a group, each once, at most `WATCH_MAX_GROUPS`. */
@@ -204,9 +205,9 @@ export type WatchHouseSelection = WatchHouse & { selection: WatchSelection };
  * at, so the watch can say so (`watchShownHouse`); the main house until the phone shows one.
  */
 export function watchHouses<T extends WatchHouse>(houses: readonly T[], current: string | null, main: string | null): WatchHouses<T> {
-  if (houses.length === 0) throw new Error("A watch is set up at one house at least.");
+  if (houses.length === 0) throw new Error("A watch is set up at one house at least."); // not shown: a mistake in the app
   const ids = houses.map((house) => house.houseId);
-  if (new Set(ids).size !== ids.length) throw new Error("A watch is set up once at each house.");
+  if (new Set(ids).size !== ids.length) throw new Error("A watch is set up once at each house."); // not shown: a mistake in the app
   const ordered = [...houses.filter((house) => house.houseId === main), ...houses.filter((house) => house.houseId !== main)];
   return { v: 2, current: current ?? main ?? ordered[0]!.houseId, main, houses: ordered };
 }
@@ -217,7 +218,7 @@ export function watchHousesProvisioning(
   current: string | null,
   main: string | null,
 ): WatchHouses<WatchHouseProvisioning> {
-  if (new Set(houses.map((house) => house.provisioning.watchId)).size > 1) throw new Error("Each house's provisioning is for the same watch.");
+  if (new Set(houses.map((house) => house.provisioning.watchId)).size > 1) throw new Error("Each house's provisioning is for the same watch."); // not shown: a mistake in the app
   return watchHouses(houses, current, main);
 }
 
@@ -238,56 +239,53 @@ export function renameWatch(request: ApiRequest, watch: Pick<PairedPhone, "id">,
 }
 
 /** The phone's Watch screen's words, for the platform of the watches it sets up. */
-export function watchCopy(platform: WatchPlatform) {
-  const watch = watchNoun(platform);
-  const phone = watchPhoneNoun(platform);
+export function watchCopy(platform: WatchPlatform, words: Words) {
+  const { t } = words;
   const apple = platform === "apple";
+  // Each platform's sentence names its own watch and phone.
+  const on = (appleKey: PlainKey, wearKey: PlainKey) => t(apple ? appleKey : wearKey);
   return {
-    title: "Watch",
-    section: `Set up a ${watch}`,
-    intro: apple
-      ? "Open FamilyFi on the Apple Watch this iPhone is using, then tap Set up Watch here. Keep both apps open until setup finishes."
-      : "Open FamilyFi on the Wear OS watch connected to this phone, then tap Set up watch here. Keep both apps open until setup finishes.",
-    setUp: `Set up ${watch}`,
-    settingUp: "Setting up…",
-    ready: `This ${watch} is set up. It signs in on its own and stays signed in while it is used.`,
-    unavailable: `Open FamilyFi on the ${apple ? "paired" : "connected"} ${watch} and keep the ${phone} nearby.`,
-    storeFailed: `The ${watch} could not store its session. Try setup again.`,
-    noWatch: apple ? "No Apple Watch is paired with this iPhone." : "No Wear OS watch is connected to this phone.",
+    title: t("child.watchTitle"),
+    section: on("child.watchSectionApple", "child.watchSectionWear"),
+    intro: on("child.watchIntroApple", "child.watchIntroWear"),
+    setUp: on("child.watchSetUpApple", "child.watchSetUpWear"),
+    settingUp: t("child.watchSettingUp"),
+    ready: on("child.watchReadyApple", "child.watchReadyWear"),
+    unavailable: on("child.watchUnavailableApple", "child.watchUnavailableWear"),
+    storeFailed: on("child.watchStoreFailedApple", "child.watchStoreFailedWear"),
+    noWatch: on("child.watchNoWatchApple", "child.watchNoWatchWear"),
     // An Apple Watch installs FamilyFi with the iPhone app; a Wear OS watch installs it from Google Play.
-    notInstalled: apple
-      ? "Install FamilyFi on the Apple Watch from the Watch app on this iPhone, then open it."
-      : "FamilyFi isn't on this watch yet. Install it from Google Play on the watch, then open it.",
-    install: apple ? null : "Install on watch",
-    installSent: apple ? null : "Continue on the watch to install FamilyFi.",
-    watches: `Your ${watch}es`,
-    watchesSub: `Set up from this ${phone}. Tap one to choose the groups it shows.`,
-    none: `No ${watch} is set up from this ${phone} yet.`,
-    groups: `Groups on this ${watch}`,
-    groupsSub: "Up to eight, in this order. Drag to reorder.",
-    groupsNone: "None chosen yet. Choose up to eight.",
+    notInstalled: on("child.watchNotInstalledApple", "child.watchNotInstalledWear"),
+    install: apple ? null : t("child.watchInstallWear"),
+    installSent: apple ? null : t("child.watchInstallSentWear"),
+    watches: on("child.watchWatchesApple", "child.watchWatchesWear"),
+    watchesSub: on("child.watchWatchesSubApple", "child.watchWatchesSubWear"),
+    none: on("child.watchNoneApple", "child.watchNoneWear"),
+    groups: on("child.watchGroupsApple", "child.watchGroupsWear"),
+    groupsSub: t("child.watchGroupsSub"),
+    groupsNone: t("child.watchGroupsNone"),
     // The phone no longer has this watch's groups: choosing them again sends them, with no new setup.
-    forgotten: `This ${phone} no longer remembers which groups this ${watch} shows. Choose them again and FamilyFi sends them to the ${watch}.`,
-    available: "More groups",
-    full: `Eight is the most a ${watch} shows. Untick one to add another.`,
-    moveUp: "Move up",
-    moveDown: "Move down",
-    gone: `This ${watch} is no longer set up from this ${phone}.`,
-    rename: "Rename",
-    renameTitle: `Rename this ${watch}`,
-    renameBody: "The name FamilyFi lists it by, here and on the web.",
-    renameConfirm: "Save",
-    removeWatch: `Remove ${watch}…`,
-    removeTitle: `Remove this ${watch}?`,
-    removeBody: "It stops working with this household. To use FamilyFi on it again, set it up from this phone.",
-    removeConfirm: `Remove ${watch}`,
-    cancel: "Cancel",
-    tryAgain: "Try again",
+    forgotten: on("child.watchForgottenApple", "child.watchForgottenWear"),
+    available: t("child.watchMoreGroups"),
+    full: on("child.watchFullApple", "child.watchFullWear"),
+    moveUp: t("child.watchMoveUp"),
+    moveDown: t("child.watchMoveDown"),
+    gone: on("child.watchGoneApple", "child.watchGoneWear"),
+    rename: t("child.watchRename"),
+    renameTitle: on("child.watchRenameTitleApple", "child.watchRenameTitleWear"),
+    renameBody: t("child.watchRenameBody"),
+    renameConfirm: t("child.watchRenameConfirm"),
+    removeWatch: on("child.watchRemoveApple", "child.watchRemoveWear"),
+    removeTitle: on("child.watchRemoveTitleApple", "child.watchRemoveTitleWear"),
+    removeBody: t("child.watchRemoveBody"),
+    removeConfirm: on("child.watchRemoveConfirmApple", "child.watchRemoveConfirmWear"),
+    cancel: t("child.cancel"),
+    tryAgain: t("child.tryAgain"),
     // With more than one house: the watch is set up at each, while this phone shows that house.
-    houses: `Houses on this ${watch}`,
-    housesIntro: `Set up the ${watch} at each house while this ${phone} shows that house. The ${watch} shows the same house as this ${phone} unless you choose another on the ${watch}.`,
-    houseSetUp: "Ready",
-    houseNotSetUp: "Not set up yet",
-    tablet: apple ? "Set up and manage a Watch from the iPhone it is paired with." : "Set up and manage a watch from the phone it is connected to.",
+    houses: on("child.watchHousesApple", "child.watchHousesWear"),
+    housesIntro: on("child.watchHousesIntroApple", "child.watchHousesIntroWear"),
+    houseSetUp: t("child.watchHouseSetUp"),
+    houseNotSetUp: t("child.watchHouseNotSetUp"),
+    tablet: on("child.watchTabletApple", "child.watchTabletWear"),
   } as const;
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { askConfirm } from "@/components/ui/ConfirmHost";
+import { useWords } from "@/i18n/WordsProvider";
 import { request } from "@/lib/api";
 import { asPhoneGroup } from "@/lib/device-overrides";
 import { childPhonesOf, revokeConfirm, revokePhone } from "@/lib/pair-device";
@@ -25,6 +26,7 @@ import { useScreenTime } from "@/ui/use-screen-time";
  */
 export function GroupChildPhones({ group, rules, members, timezone, alertsOff }: { group: Group; rules: Rule[]; members: Device[]; timezone: string; alertsOff: boolean }) {
   const router = useRouter();
+  const words = useWords();
   const { screenTime, status: screenTimeStatus, load: loadScreenTime } = useScreenTime(request, group.id);
   const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
   const [pairing, setPairing] = useState(false);
@@ -36,7 +38,7 @@ export function GroupChildPhones({ group, rules, members, timezone, alertsOff }:
     const device = members.find((member) => member.overrides && member.mac === phone.networkMac);
     return device && screenTime ? { ...phone, pattern: routinePatternOf({ ...asPhoneGroup(device, group, rules, now), screenTime, now }) } : phone;
   });
-  const routine = screenTime ? routineCardView({ child: group.name, phones: phonesNow, pattern: routinePatternOf({ group, rules, screenTime, now }), now, timeZone: timezone, alertsOff }) : null;
+  const routine = screenTime ? routineCardView({ child: group.name, phones: phonesNow, pattern: routinePatternOf({ group, rules, screenTime, now }), now, timeZone: timezone, alertsOff, words }) : null;
   return (
     <>
       {/* A change that failed; a failed load is the card's own. */}

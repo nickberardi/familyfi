@@ -1,5 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { MANIFEST_SIGNATURE_INVALID } from "@/lib/companion-trust";
 import type { PairedPhone } from "@/lib/types";
 import {
@@ -120,11 +121,11 @@ describe("watch", () => {
   });
 
   it("names a Watch's groups on the phone's list, or says to choose them", () => {
-    expect(watchGroupsLine(["Betsy"], false)).toBe("Shows Betsy");
-    expect(watchGroupsLine(["Betsy", "Cassie", "TV"], false)).toBe("Shows Betsy, Cassie and TV");
-    expect(watchGroupsLine(["A", "B", "C", "D", "E"], false)).toBe("Shows A, B, C and 2 more");
-    expect(watchGroupsLine([], false)).toBe("No groups chosen yet");
-    expect(watchGroupsLine(["Betsy"], true)).toBe("Choose its groups again");
+    expect(watchGroupsLine(["Betsy"], false, ENGLISH)).toBe("Shows Betsy");
+    expect(watchGroupsLine(["Betsy", "Cassie", "TV"], false, ENGLISH)).toBe("Shows Betsy, Cassie and TV");
+    expect(watchGroupsLine(["A", "B", "C", "D", "E"], false, ENGLISH)).toBe("Shows A, B, C and 2 more");
+    expect(watchGroupsLine([], false, ENGLISH)).toBe("No groups chosen yet");
+    expect(watchGroupsLine(["Betsy"], true, ENGLISH)).toBe("Choose its groups again");
   });
 
   it("invites and claims the Watch in one call, with its id lowercased", async () => {
@@ -162,8 +163,8 @@ describe("watch", () => {
   });
 
   it("words the Watch screen for the phone's platform", () => {
-    const apple = watchCopy("apple");
-    const wear = watchCopy("wear");
+    const apple = watchCopy("apple", ENGLISH);
+    const wear = watchCopy("wear", ENGLISH);
     expect([apple.setUp, apple.noWatch, apple.install]).toEqual(["Set up Watch", "No Apple Watch is paired with this iPhone.", null]);
     expect([wear.setUp, wear.noWatch, wear.install]).toEqual(["Set up watch", "No Wear OS watch is connected to this phone.", "Install on watch"]);
     // Every word is the same set of keys on both platforms, and only Wear OS names Google Play.

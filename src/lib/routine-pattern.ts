@@ -1,4 +1,4 @@
-import { PHONE_VOICE, type GroupDayInput } from "./child-day";
+import { PAUSE_NAME, type GroupDayInput } from "./child-day";
 import { groupLift, rulePaused, type Rule, type RulePause } from "./rules";
 import { isWindowActive, windowEndsAt, type RuleWindowSpec } from "./rule-windows";
 import { picked, type ScreenTime, type ScreenTimeProfile, type ScreenTimeProfileMode } from "./screen-time-profiles";
@@ -132,7 +132,7 @@ export function routineStateAt(pattern: RoutinePattern, now: Date, timeZone: str
   const current = withoutExpired(pattern, now).overrides;
   const lifted = new Set(current.flatMap((override) => (override.kind === "lift" ? [override.ruleId] : [])));
   const pause = current.find((override) => override.kind === "pause" && (override.from === null || Date.parse(override.from) <= now.getTime()));
-  const on: RoutineOn[] = pause ? [{ kind: "pause", name: PHONE_VOICE.pauseWord, until: pause.until }] : [];
+  const on: RoutineOn[] = pause ? [{ kind: "pause", name: PAUSE_NAME, until: pause.until }] : [];
   let covered = Boolean(pause);
   const profiles = new Set<string>();
 

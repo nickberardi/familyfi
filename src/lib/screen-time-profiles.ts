@@ -1,3 +1,5 @@
+import { listText } from "@/i18n/format";
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import type { RoutineSettings } from "./routine-pattern";
 import { normalizeDomain, type Rule } from "./rules";
@@ -52,27 +54,26 @@ export function picked(counts: ScreenTimeCounts): boolean {
   return counts.apps + counts.categories + counts.websites > 0;
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 /** "6 apps, 2 categories and 1 website"; the empty string for a pick that holds nothing. */
-export function countsText(counts: ScreenTimeCounts): string {
+export function countsText(counts: ScreenTimeCounts, words: Words): string {
+  const { t } = words;
   const parts = [
-    counts.apps ? plural(counts.apps, "app", "apps") : "",
-    counts.categories ? plural(counts.categories, "category", "categories") : "",
-    counts.websites ? plural(counts.websites, "website", "websites") : "",
+    counts.apps ? t("child.pickApps", { count: counts.apps }) : "",
+    counts.categories ? t("child.pickCategories", { count: counts.categories }) : "",
+    counts.websites ? t("child.pickWebsites", { count: counts.websites }) : "",
   ].filter(Boolean);
-  if (parts.length <= 1) return parts[0] ?? "";
-  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return listText(parts, words);
 }
 
-export const NO_APPS_YET = "No apps chosen yet";
+export function noAppsYet({ t }: Words): string {
+  return t("child.pickNone");
+}
 
 /** A profile's first line on the card: "Blocks 6 apps and 2 categories", "Allows only 4 apps". */
-export function profileSummary(profile: Pick<ScreenTimeProfile, "mode" | "counts">): string {
-  if (!picked(profile.counts)) return NO_APPS_YET;
-  return `${profile.mode === "block" ? "Blocks" : "Allows only"} ${countsText(profile.counts)}`;
+export function profileSummary(profile: Pick<ScreenTimeProfile, "mode" | "counts">, words: Words): string {
+  if (!picked(profile.counts)) return noAppsYet(words);
+  const summary = { picked: countsText(profile.counts, words) };
+  return profile.mode === "block" ? words.t("child.profileBlocks", summary) : words.t("child.profileAllowsOnly", summary);
 }
 
 /** Where a group's Screen Time is read; `withPicks` adds Apple's picks, for the picker and FamilyFi Me. */
@@ -113,10 +114,10 @@ export function screenTimeDevice(phones: { clientType: string; protection?: stri
  * names of the child's FamilyFi Me iPhones and iPads, as their Screen Time card finds them
  * (`childPhonesOf`), counting those that have told their Screen Time permission (Android never does).
  */
-export function settingsDevice(child: string, phones: readonly string[]): string {
-  const words = SCREEN_TIME_COPY.profile.settings;
+export function settingsDevice(child: string, phones: readonly string[], words: Words): string {
+  const { childDevice, childDevices } = screenTimeCopy(words).profile.settings;
   if (phones.length === 1) return phones[0]!;
-  return phones.length ? words.childDevices(child) : words.childDevice(child);
+  return phones.length ? childDevices(child) : childDevice(child);
 }
 
 /** A profile as its page edits it. `pick` is a new pick from Apple's picker, not yet saved. */
@@ -175,12 +176,12 @@ function withWebsites(draft: ProfileDraft, domains: string[]): ProfileDraft {
 }
 
 /** Adds a typed website to "Only these", normalised as a website rule's are; an error when it is not one, or one too many. */
-export function addProfileWebsite(draft: ProfileDraft, raw: string): { draft: ProfileDraft; error?: string } {
+export function addProfileWebsite(draft: ProfileDraft, raw: string, words: Words): { draft: ProfileDraft; error?: string } {
   const domain = normalizeDomain(raw);
   if (!domain) return { draft, error: `“${raw.trim()}” is not a website domain.` };
   const websites = profileWebsites(draft.settings);
   if (websites.includes(domain)) return { draft };
-  if (websites.length >= MAX_PROFILE_WEBSITES) return { draft, error: SCREEN_TIME_COPY.profile.websites.tooMany };
+  if (websites.length >= MAX_PROFILE_WEBSITES) return { draft, error: screenTimeCopy(words).profile.websites.tooMany };
   return { draft: withWebsites(draft, [...websites, domain]) };
 }
 
@@ -189,8 +190,8 @@ export function removeProfileWebsite(draft: ProfileDraft, domain: string): Profi
 }
 
 /** Why a draft's settings can't be saved, or null: "Only these" needs a website. */
-export function profileSettingsProblem(settings: RoutineSettings): string | null {
-  return settings.webFilter?.kind === "only" && settings.webFilter.domains.length === 0 ? SCREEN_TIME_COPY.profile.websites.needed : null;
+export function profileSettingsProblem(settings: RoutineSettings, words: Words): string | null {
+  return settings.webFilter?.kind === "only" && settings.webFilter.domains.length === 0 ? screenTimeCopy(words).profile.websites.needed : null;
 }
 
 function settingsKey(settings: RoutineSettings): string {
@@ -214,8 +215,8 @@ export function draftCounts(draft: ProfileDraft, saved: ScreenTimeProfile | null
 }
 
 /** Saves a profile's page: a new profile is created with its pick; a saved one takes what changed. */
-export async function saveProfile(request: ApiRequest, groupId: string, draft: ProfileDraft, saved: ScreenTimeProfile | null): Promise<void> {
-  const problem = profileSettingsProblem(draft.settings);
+export async function saveProfile(request: ApiRequest, groupId: string, draft: ProfileDraft, saved: ScreenTimeProfile | null, words: Words): Promise<void> {
+  const problem = profileSettingsProblem(draft.settings, words);
   if (problem) throw new Error(problem);
   const base = `/api/v1/groups/${encodeURIComponent(groupId)}/screen-time/profiles`;
   if (saved) {
@@ -237,137 +238,145 @@ export function saveAlwaysAllowed(request: ApiRequest, groupId: string, pick: Sc
   return request(`/api/v1/groups/${encodeURIComponent(groupId)}/screen-time/always-allowed`, { method: "PUT", body: pick });
 }
 
-/** "On during Homework time", "On during Bedtime and Dinner", or that no rule turns it on. */
-export function profileWhen(profile: Pick<ScreenTimeProfile, "ruleIds">, rules: Pick<Rule, "id" | "name">[]): string {
-  const names = profile.ruleIds.map((id) => rules.find((rule) => rule.id === id)?.name).filter((name): name is string => Boolean(name));
-  if (names.length === 0) return SCREEN_TIME_COPY.noRule;
-  return `On during ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`}`;
+/** The names of the rules a profile follows, in its own order; one the household no longer has is left out. */
+function ruleNames(profile: Pick<ScreenTimeProfile, "ruleIds">, rules: Pick<Rule, "id" | "name">[]): string[] {
+  return profile.ruleIds.map((id) => rules.find((rule) => rule.id === id)?.name).filter((name): name is string => Boolean(name));
 }
 
-export const SCREEN_TIME_COPY = {
-  title: "Screen Time",
-  line: (name: string) => `Profiles turn apps off on ${name}’s iPhone or iPad while a rule is on, at home and away.`,
-  newProfile: "New profile",
-  profiles: "Profiles",
-  empty: "No profiles yet. A profile is a set of apps to turn off, or the only apps to leave on, while a rule like Bedtime is on.",
-  noRule: "No rule turns it on yet",
-  notPaired: (name: string) => `Pair FamilyFi Me on ${name}’s iPhone or iPad first. Profiles turn apps off on that device while a rule is on, at home and away.`,
-  offTitle: (name: string) => `Screen Time is off on ${name}’s device`,
-  offBody: "Allow FamilyFi Me in Screen Time on that device so it can block apps. Profiles do nothing until then.",
-  loading: "Loading…",
-  loadFailed: "Couldn’t load Screen Time.",
-  tryAgain: "Try again",
-  /** What reached the child's phone of their routine (`src/lib/routine-status.ts`); approved by Nick, 2026-12-20. */
-  routine: {
-    applied: (phone: string, rules: string, time: string) => `On ${phone}: ${rules} on since ${time}`,
-    pending: (phone: string, time: string, child: string) => `Sent to ${phone} at ${time}. It confirms when ${child} next opens FamilyFi Me.`,
-    refusedTitle: (rule: string, phone: string) => `${rule} didn’t start on ${phone}`,
-    refusedBody: "Screen Time on that phone turned it down. Choose its apps again; if it still doesn’t start, choose fewer.",
-    unmatched: (child: string) => `Doesn’t match ${child}’s phone. Choose apps again.`,
-    ownDeviceTitle: (phone: string) => `${phone} isn’t in your Family Sharing`,
-    ownDeviceBody: (child: string) =>
-      `FamilyFi Me was allowed in Screen Time as ${child}’s own device, so the apps you choose don’t reach it. Add ${child} to Family Sharing as a child, then allow FamilyFi Me again on that phone.`,
-    /** `when`: "at 4:29 PM", "yesterday at 4:29 PM". This and `alertsOff` approved by Nick, 2026-12-25. */
-    noNotices: (phone: string, when: string, child: string) =>
-      `Notifications from FamilyFi Me are off on ${phone}. It last got the rules ${when}, and gets changes when ${child} opens the app.`,
-    alertsOff: (phone: string, when: string, child: string) => `Alerts are off in Settings. ${phone} last got the rules ${when}, and gets changes when ${child} opens FamilyFi Me.`,
-    stillOn: (lifted: string, on: string, several: boolean) => `${lifted} paused. ${on} ${several ? "are" : "is"} still on.`,
-  },
-  alwaysAllowed: {
-    title: "Always allowed",
-    sub: (name: string) => `Screen Time for ${name}`,
-    summary: (counts: ScreenTimeCounts | null) => (counts && picked(counts) ? `${countsText(counts)} ${countsTotal(counts) === 1 ? "stays" : "stay"} on whatever is blocked` : NO_APPS_YET),
-    note: (name: string) => `These stay on whenever FamilyFi turns apps off on ${name}’s device: during a profile, a rule that blocks internet, or a block.`,
-    hint: (name: string) => `The phone and messages apps are good ones to choose, so ${name} can always reach you. FamilyFi Me always stays on.`,
-    onApple: (name: string) => `To change them, open Always allowed in FamilyFi on an iPhone or iPad. Apple shows ${name}’s apps only there.`,
-    chooseOnApple: (name: string) => `To choose them, open Always allowed in FamilyFi on an iPhone or iPad. Apple shows ${name}’s apps only there.`,
-    saved: "Always allowed apps saved.",
-  },
-  profile: {
-    sub: (name: string) => `Screen Time profile for ${name}`,
-    newTitle: "New profile",
-    save: "Save",
-    create: "Create profile",
-    unsaved: "Unsaved changes",
-    name: { title: "Name", note: (name: string) => `${name} sees this name when the profile is on.`, label: "Name", placeholder: "Homework" },
-    mode: {
-      title: "What it does",
-      block: "Block chosen apps",
-      allowOnly: "Allow only chosen apps",
-      blockNote: "The apps, categories and websites you choose are off while this profile is on. Everything else stays on.",
-      allowOnlyNote: "Only the apps, categories and websites you choose stay on while this profile is on. Everything else is off.",
+/** "On during Homework time", "On during Bedtime and Dinner", or that no rule turns it on. */
+export function profileWhen(profile: Pick<ScreenTimeProfile, "ruleIds">, rules: Pick<Rule, "id" | "name">[], words: Words): string {
+  const names = ruleNames(profile, rules);
+  return names.length === 0 ? words.t("child.profileNoRule") : words.t("child.profileOnDuring", { rules: listText(names, words) });
+}
+
+export function screenTimeCopy(words: Words) {
+  const { t } = words;
+  return {
+    title: t("child.screenTimeTitle"),
+    line: (name: string) => t("child.screenTimeLine", { name }),
+    newProfile: t("child.screenTimeNew"),
+    profiles: t("child.screenTimeProfiles"),
+    empty: t("child.screenTimeEmpty"),
+    noRule: t("child.profileNoRule"),
+    notPaired: (name: string) => t("child.screenTimeNotPaired", { name }),
+    offTitle: (name: string) => t("child.screenTimeOff", { name }),
+    offBody: t("child.screenTimeOffBody"),
+    loading: t("child.screenTimeLoading"),
+    loadFailed: t("child.screenTimeLoadFailed"),
+    tryAgain: t("child.tryAgain"),
+    /** What reached the child's phone of their routine (`src/lib/routine-status.ts`); approved by Nick, 2026-12-20. */
+    routine: {
+      applied: (phone: string, rules: string, time: string) => `On ${phone}: ${rules} on since ${time}`,
+      pending: (phone: string, time: string, child: string) => `Sent to ${phone} at ${time}. It confirms when ${child} next opens FamilyFi Me.`,
+      refusedTitle: (rule: string, phone: string) => `${rule} didn’t start on ${phone}`,
+      refusedBody: "Screen Time on that phone turned it down. Choose its apps again; if it still doesn’t start, choose fewer.",
+      unmatched: (child: string) => `Doesn’t match ${child}’s phone. Choose apps again.`,
+      ownDeviceTitle: (phone: string) => `${phone} isn’t in your Family Sharing`,
+      ownDeviceBody: (child: string) =>
+        `FamilyFi Me was allowed in Screen Time as ${child}’s own device, so the apps you choose don’t reach it. Add ${child} to Family Sharing as a child, then allow FamilyFi Me again on that phone.`,
+      /** `when`: "at 4:29 PM", "yesterday at 4:29 PM". This and `alertsOff` approved by Nick, 2026-12-25. */
+      noNotices: (phone: string, when: string, child: string) =>
+        `Notifications from FamilyFi Me are off on ${phone}. It last got the rules ${when}, and gets changes when ${child} opens the app.`,
+      alertsOff: (phone: string, when: string, child: string) => `Alerts are off in Settings. ${phone} last got the rules ${when}, and gets changes when ${child} opens FamilyFi Me.`,
+      stillOn: (lifted: string, on: string, several: boolean) => `${lifted} paused. ${on} ${several ? "are" : "is"} still on.`,
     },
-    apps: {
-      title: "Apps and websites",
-      noteApple: (name: string) => `Chosen in Apple’s own list of the apps on ${name}’s devices.`,
-      noteElsewhere: (name: string) => `Apple shows ${name}’s apps only on an iPhone or iPad, so this page shows a count.`,
-      choose: "Choose apps",
-      change: "Change apps",
-      noneTitle: NO_APPS_YET,
-      noneApple: "This profile does nothing until you choose its apps.",
-      noneElsewhere: "Open this profile in FamilyFi on an iPhone or iPad to choose its apps. Until then it does nothing.",
-      noneNew: "Create the profile, then open it in FamilyFi on an iPhone or iPad to choose its apps. Until then it does nothing.",
-      elsewhere: "To change them, open this profile in FamilyFi on an iPhone or iPad.",
-      pickerTitle: (profile: string) => (profile ? `Apps for ${profile}` : "Choose apps"),
+    alwaysAllowed: {
+      title: t("child.alwaysAllowedTitle"),
+      sub: (name: string) => t("child.alwaysAllowedSub", { name }),
+      summary: (counts: ScreenTimeCounts | null) =>
+        counts && picked(counts) ? t("child.alwaysAllowedStays", { count: countsTotal(counts), picked: countsText(counts, words) }) : noAppsYet(words),
+      note: (name: string) => t("child.alwaysAllowedNote", { name }),
+      hint: (name: string) => t("child.alwaysAllowedHint", { name }),
+      onApple: (name: string) => t("child.alwaysAllowedChange", { name }),
+      chooseOnApple: (name: string) => t("child.alwaysAllowedChoose", { name }),
+      saved: t("child.alwaysAllowedSaved"),
     },
-    when: {
-      title: "When it’s on",
-      note: (name: string) => `While a rule you choose is on for ${name}, this profile is on too, at home and away. A rule follows one profile for ${name}.`,
-      none: (name: string) => `No rule covers ${name} yet. Add a rule for them, then choose it here.`,
-      onOther: (profile: string) => `On the ${profile} profile`,
+    profile: {
+      sub: (name: string) => t("child.profileSub", { name }),
+      newTitle: t("child.profileNewTitle"),
+      save: t("child.profileSave"),
+      create: t("child.profileCreate"),
+      unsaved: t("child.profileUnsaved"),
+      name: { title: t("child.profileName"), note: (name: string) => t("child.profileNameNote", { name }), label: t("child.profileName"), placeholder: t("child.profileNameExample") },
+      mode: {
+        title: t("child.profileMode"),
+        block: t("child.profileModeBlock"),
+        allowOnly: t("child.profileModeAllowOnly"),
+        blockNote: t("child.profileModeBlockNote"),
+        allowOnlyNote: t("child.profileModeAllowOnlyNote"),
+      },
+      apps: {
+        title: t("child.profileApps"),
+        noteApple: (name: string) => t("child.profileAppsApple", { name }),
+        noteElsewhere: (name: string) => t("child.profileAppsElsewhere", { name }),
+        choose: t("child.profileAppsChoose"),
+        change: t("child.profileAppsChange"),
+        noneTitle: noAppsYet(words),
+        noneApple: t("child.profileAppsNoneApple"),
+        noneElsewhere: t("child.profileAppsNoneElsewhere"),
+        noneNew: t("child.profileAppsNoneNew"),
+        elsewhere: t("child.profileAppsChangeElsewhere"),
+        pickerTitle: (profile: string) => (profile ? t("child.profilePickerFor", { profile }) : t("child.profileAppsChoose")),
+      },
+      when: {
+        title: t("child.profileWhen"),
+        note: (name: string) => t("child.profileWhenNote", { name }),
+        none: (name: string) => t("child.profileWhenNone", { name }),
+        onOther: (profile: string) => t("child.profileOnOther", { profile }),
+      },
+      /** Settings while the profile is on, and its web filter; approved by Nick, 2026-12-20. */
+      settings: {
+        title: "While it’s on",
+        /** `device`: `settingsDevice`. */
+        note: (device: string, profile: string) => `These also change on ${device} while ${profile || "this profile"} is on, and go back when it ends.`,
+        /** No FamilyFi Me phone paired, and two or more. */
+        childDevice: (child: string) => `${child}’s device`,
+        childDevices: (child: string) => `${child}’s devices`,
+        blocked: "Blocked",
+        allowed: "Allowed",
+        denyAppInstallation: { label: "Installing apps", note: "New apps can’t be installed." },
+        denyMultiplayerGaming: { label: "Multiplayer games", note: "Game Center games with other players are off." },
+        denyAddingFriends: { label: "Adding friends", note: "New Game Center friends can’t be added." },
+        denySiri: { label: "Siri", note: "Siri is off." },
+      },
+      websites: {
+        title: "Websites",
+        note: (profile: string) => `Safari and apps that show the web follow this while ${profile || "this profile"} is on.`,
+        off: "Off",
+        adult: "Limit adult sites",
+        only: "Only these",
+        onlyNote: "Only the websites below open. Everything else is off.",
+        label: "Add a website",
+        placeholder: "example.com",
+        add: "Add",
+        remove: (domain: string) => `Remove ${domain}`,
+        hint: "Type the address without https://. A website covers its pages and its subdomains.",
+        /** The website rule's words. */
+        needed: "Add at least one website.",
+        tooMany: `A profile can have up to ${MAX_PROFILE_WEBSITES} websites. Remove one to add another.`,
+      },
+      quiet: (name: string) => t("child.profileQuiet", { name }),
+      delete: t("child.profileDelete"),
+      nameNeeded: t("child.profileNameNeeded"),
+      saveFailed: t("child.profileSaveFailed"),
+      notFoundTitle: t("child.profileNotFound"),
+      notFoundLine: t("child.profileNotFoundLine"),
     },
-    /** Settings while the profile is on, and its web filter; approved by Nick, 2026-12-20. */
-    settings: {
-      title: "While it’s on",
-      /** `device`: `settingsDevice`. */
-      note: (device: string, profile: string) => `These also change on ${device} while ${profile || "this profile"} is on, and go back when it ends.`,
-      /** No FamilyFi Me phone paired, and two or more. */
-      childDevice: (child: string) => `${child}’s device`,
-      childDevices: (child: string) => `${child}’s devices`,
-      blocked: "Blocked",
-      allowed: "Allowed",
-      denyAppInstallation: { label: "Installing apps", note: "New apps can’t be installed." },
-      denyMultiplayerGaming: { label: "Multiplayer games", note: "Game Center games with other players are off." },
-      denyAddingFriends: { label: "Adding friends", note: "New Game Center friends can’t be added." },
-      denySiri: { label: "Siri", note: "Siri is off." },
-    },
-    websites: {
-      title: "Websites",
-      note: (profile: string) => `Safari and apps that show the web follow this while ${profile || "this profile"} is on.`,
-      off: "Off",
-      adult: "Limit adult sites",
-      only: "Only these",
-      onlyNote: "Only the websites below open. Everything else is off.",
-      label: "Add a website",
-      placeholder: "example.com",
-      add: "Add",
-      remove: (domain: string) => `Remove ${domain}`,
-      hint: "Type the address without https://. A website covers its pages and its subdomains.",
-      /** The website rule's words. */
-      needed: "Add at least one website.",
-      tooMany: `A profile can have up to ${MAX_PROFILE_WEBSITES} websites. Remove one to add another.`,
-    },
-    quiet: (name: string) => `Nothing changes on your gateway. ${name}’s device picks this up the next time it reaches FamilyFi.`,
-    delete: "Delete profile…",
-    nameNeeded: "Give the profile a name.",
-    saveFailed: "Couldn’t save the profile.",
-    notFoundTitle: "Profile not found",
-    notFoundLine: "It may have been deleted.",
-  },
-} as const;
+  } as const;
+}
 
 function countsTotal(counts: ScreenTimeCounts): number {
   return counts.apps + counts.categories + counts.websites;
 }
 
 /** Asking before a profile is deleted: what stops, then what stays. */
-export function deleteProfileConfirm(profile: Pick<ScreenTimeProfile, "name" | "ruleIds">, childName: string, rules: Pick<Rule, "id" | "name">[]) {
-  const names = profile.ruleIds.map((id) => rules.find((rule) => rule.id === id)?.name).filter(Boolean);
-  const during = names.length === 1 ? ` during ${names[0]}` : "";
+export function deleteProfileConfirm(profile: Pick<ScreenTimeProfile, "name" | "ruleIds">, childName: string, rules: Pick<Rule, "id" | "name">[], { t }: Words) {
+  const [rule, ...more] = ruleNames(profile, rules);
+  const name = childName;
   return {
-    title: `Delete “${profile.name}”?`,
-    message: `${childName}’s device stops turning these apps off${during}.${names.length === 0 ? "" : ` ${names.length === 1 ? "The rule stays and still blocks" : "Its rules stay and still block"} at home.`}`,
-    confirmLabel: "Delete profile",
+    title: t("child.profileDeleteTitle", { profile: profile.name }),
+    message: !rule ? t("child.profileDeleteNoRules", { name }) : more.length ? t("child.profileDeleteRules", { name }) : t("child.profileDeleteOneRule", { name, rule }),
+    confirmLabel: t("child.profileDeleteConfirm"),
     destructive: true,
   };
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { API_VERSION } from "@/lib/api-compat";
 import {
   MAX_PROFILE_WEBSITES,
-  NO_APPS_YET,
-  SCREEN_TIME_COPY,
+  noAppsYet,
+  screenTimeCopy,
   blankProfileDraft,
   countsText,
   deleteProfileConfirm,
@@ -26,6 +27,9 @@ import {
   type ScreenTimeProfile,
 } from "@/lib/screen-time-profiles";
 
+const NO_APPS_YET = noAppsYet(ENGLISH);
+const SCREEN_TIME_COPY = screenTimeCopy(ENGLISH);
+
 const homework: ScreenTimeProfile = { id: "p1", name: "Homework", mode: "block", counts: { apps: 6, categories: 0, websites: 0 }, ruleIds: ["r2", "r1"], settings: {} };
 const rules = [
   { id: "r1", name: "Homework time" },
@@ -34,16 +38,16 @@ const rules = [
 
 describe("Screen Time profiles", () => {
   it("says how much a pick holds, leaving out what it has none of", () => {
-    expect(countsText({ apps: 6, categories: 2, websites: 1 })).toBe("6 apps, 2 categories and 1 website");
-    expect(countsText({ apps: 1, categories: 1, websites: 0 })).toBe("1 app and 1 category");
-    expect(countsText({ apps: 0, categories: 0, websites: 3 })).toBe("3 websites");
-    expect(countsText({ apps: 0, categories: 0, websites: 0 })).toBe("");
+    expect(countsText({ apps: 6, categories: 2, websites: 1 }, ENGLISH)).toBe("6 apps, 2 categories and 1 website");
+    expect(countsText({ apps: 1, categories: 1, websites: 0 }, ENGLISH)).toBe("1 app and 1 category");
+    expect(countsText({ apps: 0, categories: 0, websites: 3 }, ENGLISH)).toBe("3 websites");
+    expect(countsText({ apps: 0, categories: 0, websites: 0 }, ENGLISH)).toBe("");
   });
 
   it("summarises a profile by what it does, or says it has no apps yet", () => {
-    expect(profileSummary({ mode: "block", counts: { apps: 6, categories: 2, websites: 0 } })).toBe("Blocks 6 apps and 2 categories");
-    expect(profileSummary({ mode: "allowOnly", counts: { apps: 4, categories: 0, websites: 0 } })).toBe("Allows only 4 apps");
-    expect(profileSummary({ mode: "block", counts: { apps: 0, categories: 0, websites: 0 } })).toBe(NO_APPS_YET);
+    expect(profileSummary({ mode: "block", counts: { apps: 6, categories: 2, websites: 0 } }, ENGLISH)).toBe("Blocks 6 apps and 2 categories");
+    expect(profileSummary({ mode: "allowOnly", counts: { apps: 4, categories: 0, websites: 0 } }, ENGLISH)).toBe("Allows only 4 apps");
+    expect(profileSummary({ mode: "block", counts: { apps: 0, categories: 0, websites: 0 } }, ENGLISH)).toBe(NO_APPS_YET);
     expect(picked({ apps: 0, categories: 0, websites: 1 })).toBe(true);
   });
 
@@ -71,9 +75,9 @@ describe("Screen Time profiles", () => {
   });
 
   it("says when a profile is on, by its rules' names", () => {
-    expect(profileWhen(homework, rules)).toBe("On during Dinner and Homework time");
-    expect(profileWhen({ ruleIds: ["r1"] }, rules)).toBe("On during Homework time");
-    expect(profileWhen({ ruleIds: [] }, rules)).toBe(SCREEN_TIME_COPY.noRule);
+    expect(profileWhen(homework, rules, ENGLISH)).toBe("On during Dinner and Homework time");
+    expect(profileWhen({ ruleIds: ["r1"] }, rules, ENGLISH)).toBe("On during Homework time");
+    expect(profileWhen({ ruleIds: [] }, rules, ENGLISH)).toBe(SCREEN_TIME_COPY.noRule);
   });
 
   it("sends only what a draft changes, and nothing when it changes nothing", () => {
@@ -92,7 +96,7 @@ describe("Screen Time profiles", () => {
       return { id: "new" };
     }) as never;
     const pick = { selection: "abc", counts: { apps: 2, categories: 0, websites: 0 } };
-    await saveProfile(request, "kid", { ...blankProfileDraft(), name: "Bedtime", ruleIds: ["r1"], pick }, null);
+    await saveProfile(request, "kid", { ...blankProfileDraft(), name: "Bedtime", ruleIds: ["r1"], pick }, null, ENGLISH);
     expect(calls).toEqual([{ path: "/api/v1/groups/kid/screen-time/profiles", method: "POST", body: { name: "Bedtime", mode: "block", ruleIds: ["r1"], ...pick } }]);
   });
 
@@ -103,7 +107,7 @@ describe("Screen Time profiles", () => {
       return { id: "new" };
     }) as never;
     const draft = toggleProfileSetting({ ...blankProfileDraft(), name: "School" }, "denySiri");
-    await saveProfile(request, "kid", draft, null);
+    await saveProfile(request, "kid", draft, null, ENGLISH);
     expect(calls[0]!.body).toEqual({ name: "School", mode: "block", ruleIds: [], settings: { denySiri: true } });
   });
 
@@ -118,7 +122,7 @@ describe("Screen Time profiles", () => {
     expect(webFilterChoice(draft.settings)).toBe("off");
     const adult = setProfileWebFilter(draft, "adult");
     expect(adult.settings).toEqual({ webFilter: { kind: "adult" } });
-    const only = addProfileWebsite(setProfileWebFilter(adult, "only"), "khanacademy.org").draft;
+    const only = addProfileWebsite(setProfileWebFilter(adult, "only"), "khanacademy.org", ENGLISH).draft;
     expect(webFilterChoice(only.settings)).toBe("only");
     expect(only.settings).toEqual({ webFilter: { kind: "only", domains: ["khanacademy.org"] } });
     expect(setProfileWebFilter(only, "off").settings).toEqual({});
@@ -127,28 +131,28 @@ describe("Screen Time profiles", () => {
 
   it("adds a website as the website rule does: normalised, once, and refused when it is not one", () => {
     const only = setProfileWebFilter(blankProfileDraft(), "only");
-    const added = addProfileWebsite(only, " https://www.KhanAcademy.org/math ");
+    const added = addProfileWebsite(only, " https://www.KhanAcademy.org/math ", ENGLISH);
     expect(added.error).toBeUndefined();
     expect(added.draft.settings.webFilter).toEqual({ kind: "only", domains: ["www.khanacademy.org"] });
-    expect(addProfileWebsite(added.draft, "www.khanacademy.org").draft).toBe(added.draft);
-    expect(addProfileWebsite(only, "not a site")).toEqual({ draft: only, error: "“not a site” is not a website domain." });
+    expect(addProfileWebsite(added.draft, "www.khanacademy.org", ENGLISH).draft).toBe(added.draft);
+    expect(addProfileWebsite(only, "not a site", ENGLISH)).toEqual({ draft: only, error: "“not a site” is not a website domain." });
     expect(removeProfileWebsite(added.draft, "www.khanacademy.org").settings.webFilter).toEqual({ kind: "only", domains: [] });
   });
 
   it("stops at Apple's 50 websites", () => {
     let draft = setProfileWebFilter(blankProfileDraft(), "only");
-    for (let index = 0; index < MAX_PROFILE_WEBSITES; index++) draft = addProfileWebsite(draft, `site${index}.example`).draft;
-    const over = addProfileWebsite(draft, "one-more.example");
+    for (let index = 0; index < MAX_PROFILE_WEBSITES; index++) draft = addProfileWebsite(draft, `site${index}.example`, ENGLISH).draft;
+    const over = addProfileWebsite(draft, "one-more.example", ENGLISH);
     expect(over.draft).toBe(draft);
     expect(over.error).toBe("A profile can have up to 50 websites. Remove one to add another.");
   });
 
   it("the settings' note names the child's one FamilyFi Me phone, else the child's device or devices", () => {
-    const note = (phones: string[]) => SCREEN_TIME_COPY.profile.settings.note(settingsDevice("Sam", phones), "Homework");
+    const note = (phones: string[]) => SCREEN_TIME_COPY.profile.settings.note(settingsDevice("Sam", phones, ENGLISH), "Homework");
     expect(note(["Sam’s iPhone"])).toBe("These also change on Sam’s iPhone while Homework is on, and go back when it ends.");
     expect(note([])).toBe("These also change on Sam’s device while Homework is on, and go back when it ends.");
     expect(note(["Sam’s iPhone", "Sam’s iPad"])).toBe("These also change on Sam’s devices while Homework is on, and go back when it ends.");
-    expect(SCREEN_TIME_COPY.profile.settings.note(settingsDevice("Sam", []), "")).toBe("These also change on Sam’s device while this profile is on, and go back when it ends.");
+    expect(SCREEN_TIME_COPY.profile.settings.note(settingsDevice("Sam", [], ENGLISH), "")).toBe("These also change on Sam’s device while this profile is on, and go back when it ends.");
   });
 
   it("reads a profile from a server before settings, which has none, as all off", () => {
@@ -173,17 +177,17 @@ describe("Screen Time profiles", () => {
     expect(profileChanges(profileDraft({ ...homework, settings: { denySiri: true, webFilter: { kind: "adult" } } }), { ...homework, settings: { webFilter: { kind: "adult" }, denySiri: true } })).toBeNull();
     const calls: unknown[] = [];
     const request = (async (...args: unknown[]) => calls.push(args)) as never;
-    await expect(saveProfile(request, "kid", setProfileWebFilter(draft, "only"), homework)).rejects.toThrow("Add at least one website.");
+    await expect(saveProfile(request, "kid", setProfileWebFilter(draft, "only"), homework, ENGLISH)).rejects.toThrow("Add at least one website.");
     expect(calls).toEqual([]);
   });
 
   it("asks before deleting with what stops first, then what stays", () => {
-    expect(deleteProfileConfirm({ name: "Homework", ruleIds: ["r1"] }, "Sam", rules)).toMatchObject({
+    expect(deleteProfileConfirm({ name: "Homework", ruleIds: ["r1"] }, "Sam", rules, ENGLISH)).toMatchObject({
       title: "Delete “Homework”?",
       message: "Sam’s device stops turning these apps off during Homework time. The rule stays and still blocks at home.",
       confirmLabel: "Delete profile",
     });
-    expect(deleteProfileConfirm(homework, "Sam", rules).message).toBe("Sam’s device stops turning these apps off. Its rules stay and still block at home.");
-    expect(deleteProfileConfirm({ name: "Homework", ruleIds: [] }, "Sam", rules).message).toBe("Sam’s device stops turning these apps off.");
+    expect(deleteProfileConfirm(homework, "Sam", rules, ENGLISH).message).toBe("Sam’s device stops turning these apps off. Its rules stay and still block at home.");
+    expect(deleteProfileConfirm({ name: "Homework", ruleIds: [] }, "Sam", rules, ENGLISH).message).toBe("Sam’s device stops turning these apps off.");
   });
 });
