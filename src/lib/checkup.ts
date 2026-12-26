@@ -855,7 +855,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
       const servers = namesList(networks[0]?.dnsServers ?? [], undefined, words);
       return {
         icon: "network",
-        title: t("settings.checkupDnsTitle", { network }),
+        title: t("settings.checkupDnsTitle", { network: networks[0]?.name ?? "" }),
         seen: t("settings.checkupDnsSeen", { network, servers }),
         why: t("settings.checkupDnsWhy", { servers }),
         fix: [t("settings.checkupDnsFix", { network })],
