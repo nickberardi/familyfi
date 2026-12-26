@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Toast } from "@/ui/Toast";
 import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -9,8 +10,8 @@ import { DeviceDetailModal } from "@/components/DeviceDetailModal";
 import { Icon } from "@/components/ui/Icon";
 import { Shield, Tagline, Wordmark } from "@/components/ui/Logo";
 import { api, request } from "@/lib/api";
-import { setupRows, setupStepsLeft } from "@/lib/setup-steps";
-import { NAV, NAV_FOOTER_COPY, SOURCE_URL, collapsedNavGroups, navBadge, navBadgeTone, navCounts, navGroupBadge, navItems } from "@/lib/nav";
+import { liveSetupDone, setupStepsLeft, setupStepsNow } from "@/lib/setup-steps";
+import { NAV, navFooterCopy, SOURCE_URL, collapsedNavGroups, navBadge, navBadgeTone, navCounts, navGroupBadge, navItems } from "@/lib/nav";
 import { reconcileNow } from "@/lib/sync-writes";
 import { AccountCard } from "@/ui/StatusCards";
 import { SidebarStatus } from "@/components/SidebarStatus";
@@ -43,13 +44,14 @@ export function useNavDrawer(): { toggle: () => void } {
  * width a phone leaves for it.
  */
 function NavBrand({ compact, onAbout }: { compact?: boolean; onAbout: () => void }) {
+  const about = useWords().t("shell.aboutFamilyFi");
   return (
     <div className="flex flex-none flex-col items-center px-2.5 pt-0.5">
       <button
         type="button"
         onClick={onAbout}
-        aria-label="About FamilyFi"
-        title="About FamilyFi"
+        aria-label={about}
+        title={about}
         className="flex flex-col items-center gap-2.5 rounded-lg border-0 bg-transparent p-0"
       >
         <Shield size={compact ? 44 : 56} />
@@ -151,6 +153,7 @@ function NavGroups({
   idPrefix: string;
 }) {
   const counts = { unassignedCount, familyNeedsDevices, syncFailed, checkupProblems, setupSteps };
+  const { t } = useWords();
   const [collapsed, setCollapsed] = useCollapsedSections();
   // Arriving on a page opens its section. An effect rather than render, since it writes storage the
   // other list (rail or drawer) also reads.
@@ -180,8 +183,8 @@ function NavGroups({
               }
               className="flex w-full items-center gap-1.5 rounded-[7px] border-0 bg-transparent px-2.5 pb-1.5 text-left text-[14px] font-semibold tracking-wide text-[var(--ff-muted)] uppercase"
             >
-              <span className="min-w-0 flex-1">{group.title}</span>
-              {closed && total ? <NavBadge count={total} tone={tone} label={`${total} need attention`} /> : null}
+              <span className="min-w-0 flex-1">{t(group.title)}</span>
+              {closed && total ? <NavBadge count={total} tone={tone} label={t("shell.navNeedAttention", { count: total })} /> : null}
               <Icon name={closed ? "caret-right" : "caret-down"} size={14} />
             </button>
             <div id={id} hidden={closed} className="flex flex-col gap-px">
@@ -201,7 +204,7 @@ function NavGroups({
                     }}
                   >
                     <Icon name={item.icon} size={16} />
-                    <span className="min-w-0 flex-1">{item.label}</span>
+                    <span className="min-w-0 flex-1">{t(item.label)}</span>
                     {badge ? <NavBadge count={badge} tone={navBadgeTone(item.href)} /> : null}
                   </Link>
                 );
@@ -223,32 +226,28 @@ function NavGroups({
  * nothing clips it), so a longer version keeps it on one line, and it still wraps past that.
  */
 function SidebarFooter({ onAbout }: { onAbout: () => void }) {
+  const words = useWords();
+  const { t } = words;
+  const copy = navFooterCopy(words);
   const link = "rounded-[4px] border-0 bg-transparent p-0 text-[var(--ff-muted)] hover:text-[var(--ff-ink)] hover:underline";
   return (
     <div className="-mx-3 flex flex-none flex-wrap items-center justify-center gap-x-1.5 text-[11px] leading-4 text-[var(--ff-muted)]">
       {/* The spoken name starts with the visible version, so voice control can say what it sees. */}
-      <button type="button" onClick={onAbout} aria-label={`${appVersionLabel()}, About FamilyFi`} title="About" className={link}>
+      <button type="button" onClick={onAbout} aria-label={t("shell.aboutVersion", { version: appVersionLabel() })} title={t("shell.about")} className={link}>
         {appVersionLabel()}
       </button>
       <span aria-hidden="true">·</span>
       <a href={SOURCE_URL} target="_blank" rel="noreferrer" className={`flex items-center gap-1 ${link}`}>
         <Icon name="github-logo" size={11} />
-        {NAV_FOOTER_COPY.star}
+        {copy.star}
       </a>
       <span aria-hidden="true">·</span>
-      <a href={NAV_FOOTER_COPY.reportUrl} target="_blank" rel="noreferrer" className={link}>
-        {NAV_FOOTER_COPY.report}
+      <a href={copy.reportUrl} target="_blank" rel="noreferrer" className={link}>
+        {copy.report}
       </a>
     </div>
   );
 }
-
-const CONNECTION_COPY = {
-  stale: "Can't reach FamilyFi. What you see may be out of date.",
-  unloaded: "Couldn't load your household",
-  retry: "Try again",
-  updates: "Check for updates",
-};
 
 /**
  * Pages that work without the household, and so never wait for it: Settings, where an update that
@@ -258,13 +257,14 @@ const OWN_DATA_PAGES = ["/settings", "/reference"];
 
 /** Says the household shown may be out of date, until a refresh reaches FamilyFi again. */
 function StaleBanner({ onRetry }: { onRetry: () => void }) {
+  const { t } = useWords();
   return (
     <div
       role="status"
       data-testid="stale-banner"
       className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-[var(--ff-danger-fill)] px-4 py-2 text-center text-[14px] leading-5 text-[var(--ff-ink)]"
     >
-      <span>{CONNECTION_COPY.stale}</span>
+      <span>{t("shell.stale")}</span>
       <RetryButton onRetry={onRetry} />
     </div>
   );
@@ -272,22 +272,24 @@ function StaleBanner({ onRetry }: { onRetry: () => void }) {
 
 /** In place of a page when the household has never loaded: nothing to show, and why. */
 function LoadFailed({ error, onRetry }: { error: string; onRetry: () => void }) {
+  const { t } = useWords();
   return (
     <div role="alert" data-testid="load-failed" className="flex flex-col items-center gap-1 px-6 py-16 text-center text-[14px] leading-5">
-      <p className="m-0 text-[16px] font-semibold text-[var(--ff-ink)]">{CONNECTION_COPY.unloaded}</p>
+      <p className="m-0 text-[16px] font-semibold text-[var(--ff-ink)]">{t("shell.unloaded")}</p>
       {error ? <p className="m-0 text-[var(--ff-muted)]">{error}</p> : null}
       <RetryButton onRetry={onRetry} />
       <Link href="/settings?tab=maintenance" className="text-[var(--ff-muted)] underline-offset-2 hover:underline">
-        {CONNECTION_COPY.updates}
+        {t("shell.checkForUpdates")}
       </Link>
     </div>
   );
 }
 
 function RetryButton({ onRetry }: { onRetry: () => void }) {
+  const { t } = useWords();
   return (
     <button type="button" onClick={onRetry} className="font-semibold text-[var(--ff-danger)] underline-offset-2 hover:underline">
-      {CONNECTION_COPY.retry}
+      {t("shell.tryAgain")}
     </button>
   );
 }
@@ -295,6 +297,7 @@ function RetryButton({ onRetry }: { onRetry: () => void }) {
 export function AppShell({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useWords();
   const { session, devices, sync, groups, rules, accounts, household, store, mutate, loading, stale, signedOut, error, errorLink, notice, noticeAction, busy, dismissFeedback, reload } = useAppData();
   const [navOpen, setNavOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -311,7 +314,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
     if (navOpen) setNavOpen(false);
   }
   const { unassignedCount, familyNeedsDevices, syncFailed, checkupProblems } = navCounts(devices, sync);
-  const setupSteps = household ? setupStepsLeft(setupRows({ setup: household.setup, household, devices, groups, rules, accounts })) : 0;
+  const setupSteps = household ? setupStepsLeft(setupStepsNow(household.setup, liveSetupDone({ household, devices, groups, rules, accounts }))) : 0;
 
   const navDrawer = useMemo(() => ({ toggle: () => setNavOpen((open) => !open) }), []);
 
@@ -361,7 +364,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
           </div>
         </aside>
         {/* The page scrolls here, so it takes focus: a keyboard user can scroll content with no controls in it. */}
-        <div className="ff-main flex min-w-0 flex-col" tabIndex={0} role="region" aria-label="Page content">
+        <div className="ff-main flex min-w-0 flex-col" tabIndex={0} role="region" aria-label={t("shell.pageContent")}>
           <div
             className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-4 md:left-[232px] md:top-4"
             aria-live="polite"
@@ -389,14 +392,14 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
           ) : stale && !signedOut ? (
             <LoadFailed error={error} onRetry={() => void reload()} />
           ) : (
-            <p className="px-6 py-4 text-[14px] text-[var(--ff-muted)]">Loading household…</p>
+            <p className="px-6 py-4 text-[14px] text-[var(--ff-muted)]">{t("shell.loadingHousehold")}</p>
           )}
         </div>
         {navOpen ? (
           <>
             <button
               type="button"
-              aria-label="Close navigation"
+              aria-label={t("shell.navClose")}
               onClick={() => setNavOpen(false)}
               className="fixed inset-0 z-[70] border-0 p-0 md:hidden"
               style={{ background: "var(--ff-scrim)" }}
@@ -404,7 +407,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Navigation"
+              aria-label={t("shell.nav")}
               className="fixed inset-y-0 left-0 z-[71] flex w-[min(78%,280px)] flex-col gap-5 overflow-y-auto p-3 md:hidden"
               style={{ background: "var(--ff-rail)", boxShadow: "var(--ff-shadow-sheet)" }}
             >

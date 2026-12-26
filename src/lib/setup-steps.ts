@@ -1,4 +1,5 @@
-import { ENGLISH } from "@/i18n/words";
+import { listText } from "@/i18n/format";
+import type { Words } from "@/i18n/words";
 import { privateAddressDevices, protectionTitle, recommendedRules } from "./checkup";
 import { pairConnectLink } from "./pair-device";
 import { unassignedBadgeCount } from "./device-list";
@@ -82,18 +83,23 @@ export function setupStepsLeft(steps: { state: SetupStepState }[]): number {
 }
 
 /** The Setup page's words. */
-export const SETUP_COPY = {
-  title: "Setup",
-  sub: "What’s left to set up",
-  card: "Next steps",
-  count: (done: number, of: number) => `${done} of ${of} done`,
-  intro: "Setup goes away once each step is done or skipped.",
-  skip: "Skip",
-  skipped: "Skipped",
-  /** The fold's line: the steps done, then any skipped. */
-  doneCount: (done: number, skipped: number) => [done ? `${done} done` : "", skipped ? `${skipped} skipped` : ""].filter(Boolean).join(", "),
-  allDone: { title: "Setup is done", body: "FamilyFi opens on Family from now on.", action: "Open Family" },
-} as const;
+export function setupCopy({ t }: Words) {
+  return {
+    title: t("setup.stepsTitle"),
+    sub: t("setup.stepsSub"),
+    card: t("setup.stepsCard"),
+    count: (done: number, total: number) => t("setup.stepsCount", { done, total }),
+    intro: t("setup.stepsIntro"),
+    skip: t("setup.stepsSkip"),
+    /** The skip button's name to a screen reader: which step it skips. */
+    skipNamed: (step: string) => t("setup.stepsSkipNamed", { step }),
+    skipped: t("setup.stepsSkipped"),
+    /** The fold's line: the steps done, then any skipped. */
+    doneCount: (done: number, skipped: number) =>
+      [done ? t("setup.stepsDoneCount", { count: done }) : "", skipped ? t("setup.stepsSkippedCount", { count: skipped }) : ""].filter(Boolean).join(", "),
+    allDone: { title: t("setup.stepsAllDone"), body: t("setup.stepsAllDoneBody"), action: t("setup.stepsOpenFamily") },
+  } as const;
+}
 
 /** What a step reads and where its action goes, from the client's own data. */
 export type SetupStepView = {
@@ -109,74 +115,67 @@ export type SetupStepView = {
 export function setupStepView(
   id: SetupStepId,
   input: Pick<SetupInputs, "household" | "devices" | "groups" | "rules">,
+  words: Words,
 ): SetupStepView {
+  const { t } = words;
   if (id === "timezone") {
     const zone = input.household.consoleTimezone ?? input.household.timezone;
     return {
       icon: "globe-simple",
-      title: "Use your gateway’s time zone",
-      body: `Your UniFi console is on ${zone} and FamilyFi is on ${input.household.timezone}, so rules start at the wrong time.`,
-      done: "Time zone matches your gateway",
-      action: { label: `Use ${zone}`, save: { timezone: zone } },
+      title: t("setup.timezoneTitle"),
+      body: t("setup.timezoneBody", { console: zone, household: input.household.timezone }),
+      done: t("setup.timezoneDone"),
+      action: { label: t("setup.timezoneAction", { zone }), save: { timezone: zone } },
     };
   }
   if (id === "devices") {
     const count = unassignedBadgeCount(input.devices);
     return {
       icon: "device-mobile",
-      title: "Put devices in groups",
-      body:
-        count > 0
-          ? `${count === 1 ? "1 device isn’t" : `${count} devices aren’t`} in a group yet. Your family’s rules don’t reach ${count === 1 ? "it" : "them"} until ${count === 1 ? "it is" : "they are"}.`
-          : "Your family’s rules reach a device once it’s in a group.",
-      done: "Every device is in a group",
-      action: { label: "Assign devices", href: "/devices?filter=loose" },
+      title: t("setup.devicesTitle"),
+      body: count > 0 ? t("setup.devicesBody", { count }) : t("setup.devicesBodyNone"),
+      done: t("setup.devicesDone"),
+      action: { label: t("setup.devicesAction"), href: "/devices?filter=loose" },
     };
   }
   if (id === "privateAddresses") {
     const count = familyPrivateDevices(input.devices, input.groups).length;
     return {
       icon: "wifi-high",
-      title: "Turn off private Wi-Fi addresses",
-      body:
-        count > 0
-          ? `${count === 1 ? "1 device in your family’s groups uses one" : `${count} devices in your family’s groups use one`}. When the address changes, the device loses its rules.`
-          : "A phone with a private address can lose its rules when the address changes.",
-      done: "No private Wi-Fi addresses in your family’s groups",
-      action: { label: "Show on Devices", href: "/devices?private=1" },
+      title: t("setup.privateTitle"),
+      body: count > 0 ? t("setup.privateBody", { count }) : t("setup.privateBodyNone"),
+      done: t("setup.privateDone"),
+      action: { label: t("setup.privateAction"), href: "/devices?private=1" },
     };
   }
   if (id === "protection") {
     // Built-in rules' ids are their kinds (src/lib/rules.ts), so each is named as Checkup names it.
     const off = recommendedRules(input.rules as Rule[])
       .filter((rule) => !rule.enabled)
-      .map((rule) => protectionTitle({ builtIn: rule.id as Rule["builtIn"] }, ENGLISH));
-    const list = off.length > 1 ? `${off.slice(0, -1).join(", ")} and ${off[off.length - 1]}` : (off[0] ?? "");
+      .map((rule) => protectionTitle({ builtIn: rule.id as Rule["builtIn"] }, words));
     return {
       icon: "shield-check",
-      title: "Turn on recommended protection",
-      body: off.length
-        ? `${list} ${off.length === 1 ? "is" : "are"} off. Checkup turns ${off.length === 1 ? "it" : "them"} on.`
-        : "Checkup turns on the protection FamilyFi recommends.",
-      done: "Recommended protection is on",
-      action: { label: "Open Checkup", href: "/checkup" },
+      title: t("setup.protectionTitle"),
+      body: off.length ? t("setup.protectionBody", { count: off.length, rules: listText(off, words) }) : t("setup.protectionBodyNone"),
+      done: t("setup.protectionDone"),
+      action: { label: t("setup.protectionAction"), href: "/checkup" },
     };
   }
   if (id === "logins") {
     return {
       icon: "user-plus",
-      title: "Add your own login",
-      body: "Sign in as yourself instead of with the recovery admin.",
-      done: "You have your own login",
-      action: { label: "Open Settings", href: "/settings" },
+      title: t("setup.loginsTitle"),
+      body: t("setup.loginsBody"),
+      done: t("setup.loginsDone"),
+      action: { label: t("setup.loginsAction"), href: "/settings" },
     };
   }
   return {
     icon: "qr-code",
-    title: "Pair the FamilyFi app",
-    body: "Block and unblock from your phone, tablet or Mac, and get alerts when you want them.",
-    done: "The FamilyFi app is paired",
-    action: { label: "Pair a device", href: pairConnectLink("device") },
+    title: t("setup.phoneTitle"),
+    body: t("setup.phoneBody"),
+    done: t("setup.phoneDone"),
+    action: { label: t("setup.phoneAction"), href: pairConnectLink("device") },
   };
 }
 
@@ -184,6 +183,6 @@ export function setupStepView(
  * Setup as a client shows it, from its household store: each step the server listed, done at once
  * where the client's own data says so, with its words. Empty while there is nothing to set up.
  */
-export function setupRows(input: Omit<SetupInputs, "appPaired"> & { setup: HouseholdSetup | undefined }): { id: SetupStepId; state: SetupStepState; view: SetupStepView }[] {
-  return setupStepsNow(input.setup, liveSetupDone(input)).map((step) => ({ ...step, view: setupStepView(step.id, input) }));
+export function setupRows(input: Omit<SetupInputs, "appPaired"> & { setup: HouseholdSetup | undefined }, words: Words): { id: SetupStepId; state: SetupStepState; view: SetupStepView }[] {
+  return setupStepsNow(input.setup, liveSetupDone(input)).map((step) => ({ ...step, view: setupStepView(step.id, input, words) }));
 }

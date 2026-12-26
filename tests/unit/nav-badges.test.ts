@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV, NAV_FOOTER_COPY, SOURCE_URL, navBadge, navBadgeTone, navGroupBadge, type NavCounts } from "@/lib/nav";
+import { ENGLISH } from "@/i18n/words";
+import { NAV, navFooterCopy, SOURCE_URL, navBadge, navBadgeTone, navGroupBadge, type NavCounts } from "@/lib/nav";
 
 const none: NavCounts = { unassignedCount: 0, familyNeedsDevices: 0, syncFailed: false, checkupProblems: 0 };
 
@@ -36,8 +37,8 @@ describe("navigation badges", () => {
   });
 
   it("lists the three pairing pages in a Pairing group between Network and System, Pair Agent on the web only", () => {
-    expect(NAV.map((group) => group.title)).toEqual(["Household", "Network", "Pairing", "System"]);
-    const hrefs = (title: string) => NAV.find((group) => group.title === title)?.items.map((item) => item.href);
+    expect(NAV.map((group) => ENGLISH.t(group.title))).toEqual(["Household", "Network", "Pairing", "System"]);
+    const hrefs = (title: string) => NAV.find((group) => ENGLISH.t(group.title) === title)?.items.map((item) => item.href);
     expect(hrefs("Pairing")).toEqual(["/pair", "/pair-agent", "/pair-me"]);
     // The app's More leaves out web-only pages: it has no Pair Agent, and its Pair Device lists agents.
     expect(NAV.flatMap((group) => group.items).filter((item) => item.webOnly).map((item) => item.href)).toEqual(["/pair-agent", "/reference"]);
@@ -45,7 +46,7 @@ describe("navigation badges", () => {
   });
 
   it("names the footer's links and sends Report issue to a new issue on FamilyFi's source", () => {
-    expect(NAV_FOOTER_COPY).toMatchObject({ star: "Star us", report: "Report issue" });
-    expect(NAV_FOOTER_COPY.reportUrl).toBe(`${SOURCE_URL}/issues/new`);
+    expect(navFooterCopy(ENGLISH)).toMatchObject({ star: "Star us", report: "Report issue" });
+    expect(navFooterCopy(ENGLISH).reportUrl).toBe(`${SOURCE_URL}/issues/new`);
   });
 });

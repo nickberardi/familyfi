@@ -53,6 +53,7 @@ const ROW_FIELD = FIELD.replace("mt-1 ", "");
  */
 export function SetupWizard({ initialStep = 0, password }: { initialStep?: number; password: string | null }) {
   const words = useWords();
+  const { t } = words;
   const router = useRouter();
   const { unifi, groups, rules, accounts, error: loadError, reload } = useAppData();
   const [step, setStep] = useState(initialStep);
@@ -98,8 +99,8 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   if (ready && asksLogin === null) setAsksLogin(setupNeedsLogin(accounts));
   if (ready && scheduled === null) {
     // Running setup again never suggests a schedule the household already made.
-    const names = new Set(rules.map((rule) => rule.name));
-    setScheduled(Object.fromEntries(SCHEDULE_SUGGESTIONS.map((item) => [item.id, item.on && !item.rules.some((rule) => names.has(rule.name))])));
+    const made = existingSuggestedRules(rules);
+    setScheduled(Object.fromEntries(SCHEDULE_SUGGESTIONS.map((item) => [item.id, item.on && !item.rules.some((rule) => made[rule.id])])));
   }
 
   const hostValue = host ?? "";
@@ -166,7 +167,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
         setSiteNote(failure.message);
         return;
       }
-      showError(failure instanceof Error ? failure.message : "Something went wrong.", failure instanceof ApiError ? failure.link : undefined);
+      showError(failure instanceof Error ? failure.message : t("setup.somethingWrong"), failure instanceof ApiError ? failure.link : undefined);
     } finally {
       setPending(false);
     }
@@ -200,7 +201,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   }
 
   async function saveHousehold() {
-    const result = await saveMembers(request, people);
+    const result = await saveMembers(request, people, words);
     setMembers(result.members);
     await reload();
     if (result.error) throw new Error(result.error);
@@ -215,8 +216,8 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   async function saveLogin() {
     if (!login?.groupId) return;
     // A login made for someone since set as Child or Teen can't be signed in with here.
-    if (!loginFor) throw new Error("Set them as Adult on the household step, then sign in.");
-    const result = await saveSetupLogin(request, browserSignIn, { ...login, groupId: login.groupId }, loginFor.name, madeLogin);
+    if (!loginFor) throw new Error(t("setup.errorNotAdult"));
+    const result = await saveSetupLogin(request, (username, password) => browserSignIn(username, password, words), { ...login, groupId: login.groupId }, loginFor.name, madeLogin, words);
     setMadeLogin(result.made);
     if (result.error) throw new Error(result.error);
     setSignedInAs(result.made);
@@ -226,7 +227,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
 
   async function saveChosenSchedules() {
     const on = suggestions.filter((entry) => entry.on).map((entry) => entry.item);
-    const result = await saveSchedules(request, on, people, createdRules ?? {});
+    const result = await saveSchedules(request, on, people, createdRules ?? {}, words);
     setCreatedRules(result.created);
     await reload();
     if (result.error) throw new Error(result.error);
@@ -246,7 +247,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       router.replace("/");
       return;
     }
-    const problem = setupStepError(step, {
+    const fields = {
       wrote,
       connected,
       savedKey: usingSaved,
@@ -255,7 +256,8 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       selectedNetworks: chosen,
       members: people,
       login: signedInAs ? undefined : login ?? undefined,
-    });
+    };
+    const problem = setupStepError(step, fields, words);
     if (problem) {
       showError(problem);
       return;
@@ -279,11 +281,14 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
 
   const monitored = networkSelectionBody(unifi, networks, chosen);
   const summary = [
-    { label: "Gateway", value: [hostValue.trim(), probe ? `site ${probe.site.name}` : null].filter(Boolean).join(" · ") },
-    { label: "Networks", value: monitored.manageAllNetworks ? "Every network" : `${monitored.managedNetworkIds.length} watched` },
-    { label: "Household", value: `${people.length} ${people.length === 1 ? "person" : "people"}` },
-    ...(signedInLine ? [{ label: "Signed in as", value: signedInLine }] : []),
-    { label: "Schedules", value: `${suggestions.filter((entry) => entry.on).length} on` },
+    { label: t("setup.readyGateway"), value: [hostValue.trim(), probe ? t("setup.readySite", { site: probe.site.name }) : null].filter(Boolean).join(" · ") },
+    {
+      label: t("setup.readyNetworks"),
+      value: monitored.manageAllNetworks ? t("setup.readyNetworksAll") : t("setup.readyNetworksWatched", { count: monitored.managedNetworkIds.length }),
+    },
+    { label: t("setup.readyHousehold"), value: t("setup.readyPeople", { count: people.length }) },
+    ...(signedInLine ? [{ label: t("setup.readySignedInAs"), value: signedInLine }] : []),
+    { label: t("setup.readySchedules"), value: t("setup.readySchedulesOn", { count: suggestions.filter((entry) => entry.on).length }) },
   ];
 
   return (
@@ -294,7 +299,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       pending={pending}
       // Without the login step, the steps after it count one fewer.
       progress={asksLogin === false ? { at: step > 4 ? step - 1 : step, of: SETUP_STEP_COUNT - 1 } : undefined}
-      cta={setupCta(step, connected, signedInAs ? "made" : madeLogin ? "retry" : login?.groupId ? "create" : "skip")}
+      cta={setupCta(step, connected, signedInAs ? "made" : madeLogin ? "retry" : login?.groupId ? "create" : "skip", words)}
       disabled={!ready}
       onBack={
         step > 0 && step < 6
@@ -320,24 +325,23 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       {step === 1 ? (
         <>
           <h2 id="setup-step-title" className={TITLE}>
-            Connect your gateway
+            {t("setup.gatewayTitle")}
           </h2>
           <p className={BODY}>
-            Create a key in UniFi Network under Settings › Control Plane › Integrations. FamilyFi only adds its own
-            policies; yours are never touched.
+            {t("setup.gatewayBody")}
           </p>
           <label className={LABEL}>
-            Gateway host
+            {t("setup.gatewayHost")}
             <input
               className={FIELD}
               value={hostValue}
               onChange={(event) => changeGateway({ host: event.target.value })}
-              placeholder="e.g. 192.168.1.1"
+              placeholder={t("setup.gatewayHostExample", { address: "192.168.1.1" })}
               autoComplete="off"
             />
           </label>
           <label className={LABEL}>
-            API key
+            {t("setup.gatewayKey")}
             <input
               className={FIELD}
               type="password"
@@ -345,15 +349,15 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
               onChange={(event) => changeGateway({ apiKey: event.target.value })}
               placeholder={
                 unifi?.configured
-                  ? `Saved key ${unifi.apiKeyMasked ?? ""}; paste a new one to replace it`
-                  : "Paste your Network Integration API key"
+                  ? t("setup.gatewayKeySaved", { key: unifi.apiKeyMasked ?? "" })
+                  : t("setup.gatewayKeyPaste")
               }
               autoComplete="off"
             />
           </label>
           {sites ? (
             <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-              <legend className={`${LABEL} mb-1.5 p-0`}>Site</legend>
+              <legend className={`${LABEL} mb-1.5 p-0`}>{t("setup.gatewaySite")}</legend>
               {siteNote ? (
                 <p role="status" className={`${BODY} mb-1.5`}>
                   {siteNote}
@@ -386,11 +390,11 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
               className="m-0 flex items-center gap-2 rounded-[9px] bg-[var(--ff-on-tint)] px-3 py-2.5 text-[14px] text-[var(--ff-on)]"
             >
               <Icon name="check-circle" size={16} />
-              Connected to UniFi Network {probe.applicationVersion} · site {probe.site.name}
+              {t("setup.gatewayConnected", { version: probe.applicationVersion, site: probe.site.name })}
             </p>
           ) : null}
           <details className="rounded-[10px] border border-[var(--ff-line)] px-3.5 py-3" data-testid="setup-restore">
-            <summary className="cursor-pointer text-[14px] font-semibold text-[var(--ff-ink)]">Restore from an export</summary>
+            <summary className="cursor-pointer text-[14px] font-semibold text-[var(--ff-ink)]">{t("setup.restore")}</summary>
             <div className="mt-2.5">
               <BackupImport
                 onImported={async () => {
@@ -413,14 +417,13 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       {step === 2 ? (
         <>
           <h2 id="setup-step-title" className={TITLE}>
-            Pick networks to watch
+            {t("setup.networksTitle")}
           </h2>
           <p className={BODY}>
-            Rules and schedules apply to devices on these networks. New devices that join them show as Unassigned
-            on the Devices page until you assign them.
+            {t("setup.networksBody")}
           </p>
           {networks.length === 0 ? (
-            <p className={BODY}>The gateway didn’t list any networks. Go back and test the connection again.</p>
+            <p className={BODY}>{t("setup.networksNone")}</p>
           ) : (
             <div className={LIST}>
               {networks.map((network) => (
@@ -435,7 +438,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                     }}
                   />
                   <span className="flex-1 text-[14px] font-semibold text-[var(--ff-ink)]">{network.name}</span>
-                  <span className="font-mono text-[14px] text-[var(--ff-muted)]">VLAN {network.vlanId}</span>
+                  <span className="font-mono text-[14px] text-[var(--ff-muted)]">{t("setup.networkVlan", { id: network.vlanId })}</span>
                 </label>
               ))}
             </div>
@@ -446,11 +449,10 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       {step === 3 ? (
         <>
           <h2 id="setup-step-title" className={TITLE}>
-            Add your household
+            {t("setup.householdTitle")}
           </h2>
           <p className={BODY}>
-            {asksLogin ? "You make your own login next." : "Adults can be made admins later in Settings."} People set as
-            Child or Teen get rules, and never sign in to FamilyFi.
+            {asksLogin ? t("setup.householdLoginNext") : t("setup.householdAdminsLater")} {t("setup.householdKids")}
           </p>
           {people.length ? (
             <ul className={`m-0 list-none p-0 ${LIST}`}>
@@ -472,7 +474,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                   ) : (
                     <button
                       type="button"
-                      aria-label={`Remove ${member.name}`}
+                      aria-label={t("setup.householdRemove", { name: member.name })}
                       className="flex rounded-md p-[7px] text-[var(--ff-muted)]"
                       onClick={() => setMembers(people.filter((_, at) => at !== index))}
                     >
@@ -491,18 +493,18 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
             }}
           >
             <input
-              aria-label="Name"
+              aria-label={t("setup.householdName")}
               className={`${ROW_FIELD} min-w-0 flex-1`}
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
-              placeholder="Add a name"
+              placeholder={t("setup.householdNamePlaceholder")}
               autoComplete="off"
             />
             <button
               type="submit"
               className={SECONDARY_BUTTON}
             >
-              Add
+              {t("setup.householdAdd")}
             </button>
           </form>
         </>
@@ -511,24 +513,23 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       {step === 4 ? (
         <>
           <h2 id="setup-step-title" className={TITLE}>
-            Create your login
+            {t("setup.loginTitle")}
           </h2>
           <p className={BODY}>
-            You sign in with this from now on, and your devices pair as you. The built-in admin stays for getting
-            back in.
+            {t("setup.loginBody")}
           </p>
-          {signedInAs ? (
+          {signedInLine ? (
             <p
               role="status"
               className="m-0 flex items-center gap-2 rounded-[9px] bg-[var(--ff-on-tint)] px-3 py-2.5 text-[14px] text-[var(--ff-on)]"
             >
               <Icon name="check-circle" size={16} />
-              Signed in as {signedInLine}
+              {t("setup.loginSignedIn", { name: signedInLine })}
             </p>
           ) : (
             <>
               <label className={LABEL}>
-                Which one is you?
+                {t("setup.loginWhich")}
                 <select
                   className={FIELD}
                   value={login?.groupId ?? FOR_THEM}
@@ -541,7 +542,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                       {member.name}
                     </option>
                   ))}
-                  <option value={FOR_THEM}>I’m setting this up for them</option>
+                  <option value={FOR_THEM}>{t("setup.loginForThem")}</option>
                 </select>
               </label>
               {login?.groupId ? (
@@ -556,7 +557,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                 />
               ) : (
                 <p className={`rounded-[10px] bg-[var(--ff-field)] px-3.5 py-3 ${BODY}`}>
-                  Each adult can get a login later in Settings › Household. A device needs one to pair.
+                  {t("setup.loginLater")}
                 </p>
               )}
             </>
@@ -567,9 +568,9 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
       {step === 5 ? (
         <>
           <h2 id="setup-step-title" className={TITLE}>
-            Suggested schedules
+            {t("setup.schedulesTitle")}
           </h2>
-          <p className={BODY}>Common starting points for people set as Child or Teen. Turn on the ones that fit; you can adjust times later.</p>
+          <p className={BODY}>{t("setup.schedulesBody")}</p>
           {hasKids ? (
             <div className={LIST}>
               {suggestions.map(({ item, applies, on }) => (
@@ -585,19 +586,18 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                     onChange={() => setScheduled({ ...scheduled, [item.id]: !on })}
                   />
                   <span className="flex flex-1 flex-col gap-0.5">
-                    <span className="text-[14px] font-semibold text-[var(--ff-ink)]">{item.name}</span>
+                    <span className="text-[14px] font-semibold text-[var(--ff-ink)]">{t(item.name)}</span>
                     <span className={BODY}>
-                      {suggestionTimes(item, words)} · {item.what}
+                      {suggestionTimes(item, words)} · {t(item.what)}
                     </span>
-                    <span className={BODY}>{suggestionAppliesTo(item, people)}</span>
+                    <span className={BODY}>{suggestionAppliesTo(item, people, words)}</span>
                   </span>
                 </label>
               ))}
             </div>
           ) : (
             <p className={`rounded-[10px] bg-[var(--ff-field)] px-3.5 py-3 ${BODY}`}>
-              Nobody is set as Child or Teen, so there’s nothing to schedule. You can add rules for anyone
-              later.
+              {t("setup.schedulesNone")}
             </p>
           )}
         </>
@@ -607,7 +607,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
         <>
           <h2 id="setup-step-title" className={`${TITLE} flex items-center gap-2`}>
             <Icon name="check-circle" size={20} color="var(--ff-on)" />
-            Household ready
+            {t("setup.readyTitle")}
           </h2>
           <dl className="m-0 flex flex-col rounded-[10px] bg-[var(--ff-field)]">
             {summary.map((row) => (
@@ -617,7 +617,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
               </div>
             ))}
           </dl>
-          <p className={BODY}>Next, finish the steps on the Setup page.</p>
+          <p className={BODY}>{t("setup.readyNext")}</p>
         </>
       ) : null}
     </SetupFrame>

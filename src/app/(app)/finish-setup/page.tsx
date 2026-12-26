@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useWords } from "@/i18n/WordsProvider";
 import { useAppData } from "@/components/AppDataProvider";
 import { PageHeader } from "@/components/PageHeader";
 import { EDITOR_PAGE } from "@/components/ui/BackLink";
 import { saveTimezone, skipSetupStep } from "@/lib/settings-writes";
-import { SETUP_COPY as COPY, setupRows, setupStepsLeft } from "@/lib/setup-steps";
+import { setupCopy, setupRows, setupStepsLeft } from "@/lib/setup-steps";
 import { SetupCard, SetupDone } from "@/ui/SetupContent";
 
 /**
@@ -17,8 +18,10 @@ import { SetupCard, SetupDone } from "@/ui/SetupContent";
 export default function FinishSetupPage() {
   const router = useRouter();
   const { household, devices, groups, rules, accounts, store, busy } = useAppData();
+  const words = useWords();
+  const COPY = setupCopy(words);
   const [saving, setSaving] = useState(false);
-  const rows = household ? setupRows({ setup: household.setup, household, devices, groups, rules, accounts }) : [];
+  const rows = household ? setupRows({ setup: household.setup, household, devices, groups, rules, accounts }, words) : [];
   const left = setupStepsLeft(rows);
   // A household with no Setup (the demo, or a server from before it) has nothing here: Family instead.
   const none = Boolean(household) && rows.length === 0;

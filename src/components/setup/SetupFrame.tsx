@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+import { useWords } from "@/i18n/WordsProvider";
 import { Icon } from "@/components/ui/Icon";
 import { copyText } from "@/components/ui/copy-text";
 import { Logo } from "@/components/ui/Logo";
@@ -49,6 +50,8 @@ export function SetupFrame({
   onNext: () => void;
   children: ReactNode;
 }) {
+  const words = useWords();
+  const { t } = words;
   const { at, of } = progress ?? { at: step, of: SETUP_STEP_COUNT };
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--ff-page)] px-4 py-10 md:px-6">
@@ -58,7 +61,7 @@ export function SetupFrame({
           <h1 className="m-0 flex justify-center">
             <Logo variant="stacked" size="md" />
           </h1>
-          <p className={`${BODY} text-center`}>{SETUP_LEDES[step]}</p>
+          <p className={`${BODY} text-center`}>{t(SETUP_LEDES[step]!)}</p>
         </div>
 
         {step < SETUP_STEP_COUNT ? (
@@ -78,7 +81,7 @@ export function SetupFrame({
               ))}
             </div>
             <p className="m-0 text-[14px] font-semibold text-[var(--ff-muted)]">
-              Step {at + 1} of {of}
+              {t("setup.stepOf", { step: at + 1, total: of })}
             </p>
           </div>
         ) : null}
@@ -103,7 +106,7 @@ export function SetupFrame({
                 onClick={onBack}
                 className={`flex-1 ${SECONDARY_BUTTON} py-2.5`}
               >
-                Back
+                {t("setup.back")}
               </button>
             ) : null}
             <button
@@ -112,19 +115,16 @@ export function SetupFrame({
               onClick={onNext}
               className={`flex-[2] ${PRIMARY_BUTTON} py-2.5`}
             >
-              {pending ? "Saving…" : cta}
+              {pending ? t("setup.saving") : cta}
             </button>
           </div>
         </section>
 
-        <p className={BODY}>{setupFoot(step)}</p>
+        <p className={BODY}>{setupFoot(step, words)}</p>
       </div>
     </main>
   );
 }
-
-const PASSWORD_WHERE =
-  "This is FAMILYFI_DEFAULT_PASSWORD in the server’s .env file. FamilyFi also prints it in the server log each time it starts.";
 
 /**
  * The first step: the built-in admin sign-in. A new install shows its password masked, to copy;
@@ -139,19 +139,19 @@ export function AdminSignInStep({
   wrote: boolean;
   onWrote: () => void;
 }) {
+  const { t } = useWords();
   return (
     <>
       <h2 id="setup-step-title" className={TITLE}>
-        Save your admin sign-in
+        {t("setup.signInTitle")}
       </h2>
       <p className={BODY}>
-        This is the built-in admin account. Keep its password somewhere safe;
-        it’s how you get back in if every other admin is locked out.
+        {t("setup.signInBody")}
       </p>
       <div className="flex flex-col rounded-[10px] bg-[var(--ff-field)]">
         <div className={`flex items-center gap-3 px-3.5 py-2.5 ${ROW_RULE}`}>
           <span className="w-[90px] flex-none text-[14px] font-semibold text-[var(--ff-muted)]">
-            Username
+            {t("setup.username")}
           </span>
           <span className="flex-1 font-mono text-[14px] text-[var(--ff-ink)]">
             {RECOVERY_USERNAME}
@@ -159,14 +159,14 @@ export function AdminSignInStep({
         </div>
         <div className={`flex items-center gap-3 px-3.5 py-2.5 ${ROW_RULE}`}>
           <span className="flex w-[90px] flex-none items-center gap-1 text-[14px] font-semibold text-[var(--ff-muted)]">
-            Password
-            <WhereInfo text={PASSWORD_WHERE} />
+            {t("setup.password")}
+            <WhereInfo text={t("setup.passwordWhereBody")} />
           </span>
           {password ? (
             <PasswordCopy value={password} />
           ) : (
             <span className="flex-1 text-[14px] text-[var(--ff-ink)]">
-              Kept on the server
+              {t("setup.passwordKept")}
             </span>
           )}
         </div>
@@ -178,7 +178,7 @@ export function AdminSignInStep({
           checked={wrote}
           onChange={onWrote}
         />
-        I’ve saved this password
+        {t("setup.passwordSaved")}
       </label>
     </>
   );
@@ -186,6 +186,7 @@ export function AdminSignInStep({
 
 /** The password, masked, with Copy. Where nothing can copy, the password is shown to select instead. */
 function PasswordCopy({ value }: { value: string }) {
+  const { t } = useWords();
   const [state, setState] = useState<"idle" | "copied" | "shown">("idle");
   if (state === "shown") {
     return (
@@ -197,7 +198,7 @@ function PasswordCopy({ value }: { value: string }) {
       {/* The mask gives way on a narrow screen, so Copy stays inside the row at its right edge. */}
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap font-mono text-[14px] tracking-[0.08em] text-[var(--ff-ink)]">
         <span aria-hidden>••••••••••</span>
-        <span className="sr-only">Hidden</span>
+        <span className="sr-only">{t("setup.passwordHidden")}</span>
       </span>
       <button
         type="button"
@@ -210,10 +211,10 @@ function PasswordCopy({ value }: { value: string }) {
         }}
       >
         <Icon name="copy" size={16} />
-        {/* The label is the button's name, so its change to "Copied" is what a screen reader hears. */}
-        <span aria-live="polite">
-          {state === "copied" ? "Copied" : "Copy"}
-          <span className="sr-only"> password</span>
+        <span aria-hidden>{state === "copied" ? t("setup.copied") : t("setup.copy")}</span>
+        {/* The button's name, so its change to "Copied password" is what a screen reader hears. */}
+        <span aria-live="polite" className="sr-only">
+          {state === "copied" ? t("setup.copiedPassword") : t("setup.copyPassword")}
         </span>
       </button>
     </>
@@ -222,6 +223,7 @@ function PasswordCopy({ value }: { value: string }) {
 
 /** An info mark that explains on hover, focus or tap; the explanation is its accessible description too. */
 function WhereInfo({ text }: { text: string }) {
+  const { t } = useWords();
   const id = useId();
   const [open, setOpen] = useState(false);
   return (
@@ -232,7 +234,7 @@ function WhereInfo({ text }: { text: string }) {
     >
       <button
         type="button"
-        aria-label="Where the password is kept"
+        aria-label={t("setup.passwordWhere")}
         aria-describedby={id}
         aria-expanded={open}
         className="flex rounded-full text-[var(--ff-muted)]"
