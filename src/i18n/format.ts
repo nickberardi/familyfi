@@ -43,6 +43,12 @@ export function listText(items: readonly string[], words: Words): string {
   return words.t("time.listAnd", { items: items.slice(0, -1).join(", "), last: items[items.length - 1]! });
 }
 
+/** "A", "A or B", "A, B or C". */
+export function listOrText(items: readonly string[], words: Words): string {
+  if (items.length < 2) return items[0] ?? "";
+  return words.t("time.listOr", { items: items.slice(0, -1).join(", "), last: items[items.length - 1]! });
+}
+
 /** The parts of an entry with a link in it, marked "Then [open Settings].": the words before it, in it and after it. */
 export function linkParts(text: string): { before: string; link: string; after: string } {
   const [, before = text, link = "", after = ""] = /^([^[]*)\[([^\]]*)\](.*)$/s.exec(text) ?? [];

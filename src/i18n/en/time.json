@@ -10,6 +10,7 @@
   "weekdays": "Weekdays",
   "weekends": "Weekends",
   "listAnd": "{{items}} and {{last}}",
+  "listOr": "{{items}} or {{last}}",
   "listMore_one": "{{count}} more",
   "listMore_other": "{{count}} more",
   "justNow": "just now",

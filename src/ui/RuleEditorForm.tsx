@@ -90,7 +90,7 @@ export function RuleEditorForm({
   const filter = draft.kind === "filter";
   const [search, setSearch] = useState("");
   const plan = useRulePlan(request, draft, saved?.id ?? null, search);
-  const service = plan?.offer.name ?? "your filtering service";
+  const service = plan?.offer.name;
   const added = useFilterPlan(plan, draft, saved, edit);
   const categoryWebsites = useCategoryWebsites(request);
   const state = ruleEditorState(draft, saved, categoryWebsites ?? {}, words);
@@ -151,7 +151,7 @@ export function RuleEditorForm({
           fit
           testID="rule-mode"
         />
-        {filter && plan && plan.offer.schedules.length > 0 ? <Text style={note}>{copy.filter.schedules(service)}</Text> : null}
+        {filter && plan && plan.offer.schedules.length > 0 ? <Text style={note}>{copy.filter.schedules(plan.offer.name)}</Text> : null}
         {!state.scheduled ? (
           <Text style={note}>{filter ? copy.when.filterAlwaysNote : state.websites ? copy.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : copy.when.alwaysNote}</Text>
         ) : (
@@ -264,7 +264,7 @@ export function RuleEditorForm({
           {plan && plan.entries.length > 0 ? (
             <RuleWritesList writes={filterWrites(plan, new Map(groups.map((group) => [group.id, group.name])), words)} />
           ) : plan && plan.problems.length === 0 ? (
-            <Text style={note}>{copy.filter.setUp.none(service)}</Text>
+            <Text style={note}>{copy.filter.setUp.none(plan.offer.name)}</Text>
           ) : plan === null ? (
             <Text style={note}>{copy.filter.setUp.unknown(service)}</Text>
           ) : null}

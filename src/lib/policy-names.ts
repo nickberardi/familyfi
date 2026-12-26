@@ -5,7 +5,7 @@
  */
 
 /** Every policy FamilyFi writes starts with this, so administrators can tell them apart. */
-export const FAMILYFI_POLICY_PREFIX = "FamilyFi ";
+export const FAMILYFI_POLICY_PREFIX = "FamilyFi "; // not shown: a policy's name on the gateway
 
 /** UniFi's limit on a firewall policy name. */
 export const MAX_POLICY_NAME = 100;
@@ -20,20 +20,20 @@ export type NamedRule = {
 
 /** The rule's part of every policy name: its name, or "Rule <id tail>" when generated. */
 export function ruleBaseName(rule: Pick<NamedRule, "id" | "name" | "useGeneratedName">): string {
-  if (rule.useGeneratedName) return `Rule ${rule.id.slice(-4).toUpperCase()}`;
-  return rule.name.trim() || "Untitled rule";
+  if (rule.useGeneratedName) return `Rule ${rule.id.slice(-4).toUpperCase()}`; // not shown: a policy's name on the gateway
+  return rule.name.trim() || "Untitled rule"; // not shown: a policy's name on the gateway
 }
 
 /** "Window 2" when a window has no name of its own. */
 export function windowLabel(window: { name: string }, index: number): string {
-  return window.name.trim() || `Window ${index + 1}`;
+  return window.name.trim() || `Window ${index + 1}`; // not shown: a policy's name on the gateway
 }
 
 /**
  * One name per UniFi policy the rule owns in a zone: one for an always-on rule, one per
  * window when scheduled. A second window adds the window's name after the rule's.
  */
-export function rulePolicyNames(rule: NamedRule, zoneName = "Internal"): string[] {
+export function rulePolicyNames(rule: NamedRule, zoneName = "Internal"): string[] { // not shown: a policy's name on the gateway
   return rulePolicyTails(rule).map((tail) => withZone(`${FAMILYFI_POLICY_PREFIX}${tail}`, zoneName));
 }
 
@@ -56,7 +56,7 @@ export function isInternalZone(zoneName: string): boolean {
 }
 
 export function zoneLabel(zoneName: string): string {
-  return zoneName.trim() || "Unknown";
+  return zoneName.trim() || "Unknown"; // not shown: a policy's name on the gateway
 }
 
 export function clipName(name: string): string {
@@ -74,11 +74,11 @@ export const LOCK_DNS_PARTS = ["ports", "addresses", "addresses-v6", "names", "p
 export type LockDnsPart = (typeof LOCK_DNS_PARTS)[number];
 
 const LOCK_DNS_TAILS: Record<LockDnsPart, string> = {
-  ports: "Lock DNS",
-  addresses: "Lock DNS services",
-  "addresses-v6": "Lock DNS services IPv6",
-  names: "Lock DNS names",
-  "private-relay": "Lock DNS Private Relay",
+  ports: "Lock DNS", // not shown: a policy's name on the gateway
+  addresses: "Lock DNS services", // not shown: a policy's name on the gateway
+  "addresses-v6": "Lock DNS services IPv6", // not shown: a policy's name on the gateway
+  names: "Lock DNS names", // not shown: a policy's name on the gateway
+  "private-relay": "Lock DNS Private Relay", // not shown: a policy's name on the gateway
 };
 
 /** The parts Lock DNS has: every part, and Private Relay's only while it turns that off. */
@@ -87,7 +87,7 @@ export function lockDnsParts(blockPrivateRelay: boolean): LockDnsPart[] {
 }
 
 /** A Lock DNS policy's name, e.g. "FamilyFi Lock DNS services". */
-export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal"): string {
+export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal"): string { // not shown: a policy's name on the gateway
   return withZone(`${FAMILYFI_POLICY_PREFIX}${LOCK_DNS_TAILS[part]}`, zoneName);
 }
 
@@ -96,12 +96,12 @@ export function lockDnsPolicyName(part: LockDnsPart, zoneName = "Internal"): str
  * more policy beside each of its category policies, named like it with this on the end.
  */
 export function websitesPolicyName(name: string): string {
-  return markedPolicyName(name, " (websites)");
+  return markedPolicyName(name, " (websites)"); // not shown: a policy's name on the gateway
 }
 
 /** A rule that blocks categories and apps has one more policy for the apps, named like this. */
 export function appsPolicyName(name: string): string {
-  return markedPolicyName(name, " (apps)");
+  return markedPolicyName(name, " (apps)"); // not shown: a policy's name on the gateway
 }
 
 function markedPolicyName(name: string, mark: string): string {
