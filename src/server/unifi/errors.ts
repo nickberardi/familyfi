@@ -1,3 +1,6 @@
+import { say, type Message } from "@/i18n/message";
+import { MessageError } from "../message-error";
+
 export class UnifiHttpError extends Error {
   readonly status: number;
   readonly method: string;
@@ -14,9 +17,9 @@ export class UnifiHttpError extends Error {
   }
 }
 
-export class UnifiConfigError extends Error {
-  constructor(message: string) {
-    super(message);
+export class UnifiConfigError extends MessageError {
+  constructor(text: Message | string) {
+    super(text);
     this.name = "UnifiConfigError";
   }
 }
@@ -27,9 +30,7 @@ export class UnifiConfigError extends Error {
  */
 export class PreviousTargetError extends UnifiConfigError {
   constructor() {
-    super(
-      "FamilyFi couldn't reach the old gateway to remove its rules from it, so the connection was left unchanged. Forget the old gateway to switch anyway; any FamilyFi rules still on it stay there.",
-    );
+    super(say("errors.unifiPreviousUnreachable"));
     this.name = "PreviousTargetError";
   }
 }

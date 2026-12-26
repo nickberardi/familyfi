@@ -1,9 +1,9 @@
 import { ConnectionTransport, ConnectionTrustMode, RouteKind } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { nextClockOnDays } from "@/lib/clock";
 import { assertEndpoint } from "./connection";
 import { prisma } from "./db";
-import { DEMO_SET_UP_LINK } from "@/lib/demo";
-import { jsonError } from "./http";
+import { ApiError } from "./http";
 import { demoModeEnabled } from "./env";
 import { currentHouseholdId } from "./household-context";
 
@@ -36,14 +36,15 @@ export async function startDemoReset(now = new Date(), exit: () => void = () => 
   return at;
 }
 
-export const DEMO_LOCKED = "Settings and setup are locked in this shared demo. You can still try groups, rules, devices and pairing a phone.";
+/** Where a locked demo setting points: installing FamilyFi at home (the README's Install). */
+export const DEMO_SET_UP_URL = "https://github.com/nickberardi/familyfi#install";
 
 /**
  * Refuses a configuration write in demo mode, where every visitor shares one household: the gateway,
  * household settings, accounts, resolvers and how phones connect stay as the demo set them.
  */
-export function demoLocked(): Response | null {
-  return demoModeEnabled() ? jsonError(403, "demo_locked", DEMO_LOCKED, { link: DEMO_SET_UP_LINK }) : null;
+export function demoLocked(): ApiError | null {
+  return demoModeEnabled() ? new ApiError(403, "demo_locked", say("errors.demoLocked"), { link: { label: say("errors.demoSetUp"), url: DEMO_SET_UP_URL } }) : null;
 }
 
 /**

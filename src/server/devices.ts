@@ -1,4 +1,5 @@
 import { AssignmentState } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { loadHousehold } from "./household";
@@ -83,7 +84,7 @@ export function publicDevice(
 }
 
 function deviceNotFound() {
-  return new ApiError(404, "not_found", "Device not found.");
+  return new ApiError(404, "not_found", say("errors.deviceNotFound"));
 }
 
 /** The MAC address a request's path names, percent-encoded as it arrives. */
@@ -91,7 +92,7 @@ export function deviceMac(raw: string): string {
   try {
     return normalizeMac(decodeURIComponent(raw));
   } catch {
-    throw new ApiError(400, "invalid_mac", "MAC address must contain 12 hex digits.");
+    throw new ApiError(400, "invalid_mac", say("errors.macInvalid"));
   }
 }
 
@@ -173,7 +174,7 @@ export async function assignDevice(mac: string, groupId: string | null, options:
   await refuseMoveFromOwner(mac, existing.groupId, groupId, options.override ?? false);
   if (groupId) {
     const group = await prisma().group.findUnique({ where: { id: groupId } });
-    if (!group) throw new ApiError(404, "not_found", "Group not found.");
+    if (!group) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
   }
   const device = await prisma().device.update({
     where: { mac },

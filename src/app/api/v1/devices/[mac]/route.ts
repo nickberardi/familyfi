@@ -2,6 +2,7 @@ import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { DEVICE_NAME_MAX, deviceMac, forgetDevice, getDevice, renameDevice } from "@/server/devices";
 import { readBody, withMutation, withSession } from "@/server/guard";
+import { say } from "@/i18n/message";
 
 const Rename = z.object({ name: z.string().max(DEVICE_NAME_MAX).nullable() }).strict();
 
@@ -25,7 +26,7 @@ export async function DELETE(request: Request, ctx: Ctx) {
 export async function PATCH(request: Request, ctx: Ctx) {
   return withMutation(request, async () => {
     const mac = deviceMac((await ctx.params).mac);
-    const parsed = await readBody(request, Rename, `name is required: up to ${DEVICE_NAME_MAX} characters, or null for the name UniFi reports.`);
+    const parsed = await readBody(request, Rename, say("errors.deviceNameFields", { count: DEVICE_NAME_MAX }));
     if (!parsed.ok) return parsed.response;
     return Response.json(await renameDevice(mac, parsed.data.name));
   });

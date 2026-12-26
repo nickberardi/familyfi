@@ -20,6 +20,7 @@ import { answered } from "../helpers/answered";
 import { ADMIN_POLICY_ID, configureConnectedHousehold, createFamilyGroup, resetDatabase, seedDevice } from "../helpers/db";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
+import { ENGLISH } from "@/i18n/english";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const FILES = { allowed: ["manifest.json", "config.json", "database.dump"], maxFileBytes: 50 * 1024 * 1024, maxTotalBytes: 50 * 1024 * 1024 };
@@ -168,7 +169,7 @@ describe("household export", () => {
     // Categories' Block switches go with it: the seeded Peacock off, one of the household's on.
     const videoCategory = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, include: { domains: true } });
     const videoDomains = videoCategory.domains.map((row) => row.domain);
-    await updateUpstreamCategory(videoCategory.id, { domains: [...videoDomains, "tv.example.com"], blockedWebsites: ["tv.example.com"] });
+    await updateUpstreamCategory(videoCategory.id, { domains: [...videoDomains, "tv.example.com"], blockedWebsites: ["tv.example.com"] }, ENGLISH);
     // Phone alerts belong to this install and its phones: never exported, never imported.
     await prisma().household.update({ where: { id: "default" }, data: { alertsRelayEnabled: true, alertsInstallId: "relay-install-1" } });
     const auth = await recoveryAuth();
@@ -196,7 +197,7 @@ describe("household export", () => {
     await prisma().rule.deleteMany({ where: { id: { not: "quarantine" } } });
     await prisma().group.deleteMany({ where: { id: { in: [built.child.id, built.things.id] } } });
     await prisma().upstreamCategory.deleteMany({ where: { slug: "homework" } });
-    await updateUpstreamCategory(videoCategory.id, { domains: videoDomains, blockedWebsites: ["peacocktv.com"] });
+    await updateUpstreamCategory(videoCategory.id, { domains: videoDomains, blockedWebsites: ["peacocktv.com"] }, ENGLISH);
     await prisma().household.update({ where: { id: "default" }, data: { timezone: "UTC", updateScheduleEnabled: false, alertsRelayEnabled: false, assistantMode: "off" } });
     await prisma().account.create({ data: { username: "stranger", displayName: "Stranger", kind: AccountKind.personal, isAdmin: true } });
 

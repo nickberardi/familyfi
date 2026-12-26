@@ -1,3 +1,4 @@
+import { say, type Message } from "@/i18n/message";
 import { homeNetworkAddress, noteNetworkAddress } from "./paired-network";
 import { hash, verify } from "@node-rs/argon2";
 import { homeNetworkRefusal, homeNetworkRefused, isGroupDevice, signsInForGroup } from "@/lib/client-type";
@@ -23,7 +24,7 @@ import {
   SESSION_TTL_MS,
   TUNNEL_HEADER,
 } from "@/lib/constants";
-import { jsonError } from "./http";
+import { ApiError, jsonCaughtError, jsonError } from "./http";
 import { deviceRouteAllowed } from "./device-scope";
 import { currentHouseholdId } from "./household-context";
 
@@ -58,11 +59,11 @@ export async function ensureRecoveryAccount() {
     update: {
       kind: AccountKind.recovery,
       isAdmin: true,
-      displayName: "Recovery admin",
+      displayName: "Recovery admin", // not shown: the recovery account's name, English for everyone
     },
     create: {
       username: RECOVERY_USERNAME,
-      displayName: "Recovery admin",
+      displayName: "Recovery admin", // not shown: the recovery account's name, English for everyone
       kind: AccountKind.recovery,
       isAdmin: true,
     },
@@ -201,14 +202,14 @@ export function meSessionUsername(deviceId: string): string {
 export async function authenticate(usernameRaw: string, password: string, ip: string) {
   const username = usernameRaw.trim().toLowerCase();
   if (!username || !password) {
-    return { ok: false as const, status: 400 as const, code: "invalid_request", message: "Username and password are required." };
+    return { ok: false as const, status: 400 as const, code: "invalid_request", message: say("errors.signInFields") };
   }
   if (await isThrottled(username, ip)) {
     return {
       ok: false as const,
       status: 429 as const,
       code: "throttled",
-      message: "Too many failed sign-in attempts. Try again in 15 minutes.",
+      message: say("errors.signInThrottled"),
     };
   }
 
@@ -227,11 +228,11 @@ export async function authenticate(usernameRaw: string, password: string, ip: st
   // used to test passwords past the throttle.
   await recordAttempt({ username, ip, success: valid && isAdministratorAccount(account), accountId: account?.id });
   if (!valid || !account) {
-    return { ok: false as const, status: 401 as const, code: "invalid_credentials", message: "Invalid username or password." };
+    return { ok: false as const, status: 401 as const, code: "invalid_credentials", message: say("errors.signInWrong") };
   }
 
   if (!isAdministratorAccount(account)) {
-    return { ok: false as const, status: 403 as const, code: "administrator_account_required", message: "Only administrators sign in to FamilyFi." };
+    return { ok: false as const, status: 403 as const, code: "administrator_account_required", message: say("errors.signInAdministratorsOnly") };
   }
   return { ok: true as const, account };
 }
@@ -288,9 +289,15 @@ export function bearerSessionData(now = new Date(), appVersion?: string | null) 
 
 export type RefreshResult =
   | { ok: true; session: SessionView; token: string; refreshToken: string; refreshExpiresAt: Date }
-  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote" | "home_assistant_remote"; message: string };
+  | { ok: false; code: "invalid_refresh" | "refresh_reused" | "agent_remote" | "home_assistant_remote"; message: Message };
 
-const INVALID_REFRESH = { ok: false as const, code: "invalid_refresh" as const, message: "This refresh token is invalid or expired. Sign in again." };
+/** The code and message remote access refuses a device that connects from the home network only with. */
+export function remoteRefusal(clientType: string) {
+  const { code } = homeNetworkRefusal(clientType);
+  return { code, message: code === "agent_remote" ? say("errors.agentRemote") : say("errors.homeAssistantRemote") };
+}
+
+const INVALID_REFRESH = { ok: false as const, code: "invalid_refresh" as const, message: say("errors.refreshTokenInvalid") };
 
 /**
  * A replaced refresh token is honoured until its successor pair is used: the deadline starts at the
@@ -327,7 +334,7 @@ export async function refreshSession(
     if (!replaced) return INVALID_REFRESH;
     if (!replaced.previousRefreshUntil || replaced.previousRefreshUntil <= now) {
       await prisma().session.updateMany({ where: { id: replaced.id, revokedAt: null }, data: { revokedAt: now } });
-      return { ok: false, code: "refresh_reused", message: "This refresh token was already used, so this sign-in has ended. Sign in again." };
+      return { ok: false, code: "refresh_reused", message: say("errors.refreshTokenReused") };
     }
     session = replaced;
     current = replaced.refreshTokenHash!;
@@ -340,7 +347,7 @@ export async function refreshSession(
   if (!deviceMaySignIn(session)) return INVALID_REFRESH;
   // Remote access is for the household's phones and for rules-only and read-only agents; Home
   // Assistant and an agent with full access renew from the home network or not at all.
-  if (homeNetworkRefused(session.device, { tunnelled: options.tunnelled ?? false })) return { ok: false, ...homeNetworkRefusal(session.device.clientType) };
+  if (homeNetworkRefused(session.device, { tunnelled: options.tunnelled ?? false })) return { ok: false, ...remoteRefusal(session.device.clientType) };
 
   // An app that names no version is one before 2.0, and gets bare tokens. A Watch or the app's Siri
   // sign-in (or FamilyFi Me's Watch) built before 2.3.0 names none when it refreshes: it keeps the
@@ -383,7 +390,7 @@ export async function refreshSession(
 /** The session token a request carries, and whether it came as a bearer: its bearer, or else its session cookie. */
 async function presentedToken(request: Request): Promise<{ raw: string; bearer: boolean } | undefined> {
   const header = request.headers.get("authorization");
-  if (header?.toLowerCase().startsWith("bearer ")) return { raw: header.slice(7).trim(), bearer: true };
+  if (header?.toLowerCase().startsWith("bearer ")) return { raw: header.slice(7).trim(), bearer: true }; // not shown: an HTTP header
   let raw = cookieValue(request.headers.get("cookie"), SESSION_COOKIE);
   if (!raw) {
     try {
@@ -449,7 +456,7 @@ export function toPublicSession(session: SessionView): PublicSession {
   }
   return {
     username: session.username,
-    displayName: session.account?.displayName ?? "Recovery admin",
+    displayName: session.account?.displayName ?? "Recovery admin", // not shown: the recovery account's name, English for everyone
     kind: session.account?.kind === AccountKind.personal ? "personal" : "recovery",
     expiresAt: session.expiresAt.toISOString(),
   };
@@ -457,15 +464,15 @@ export function toPublicSession(session: SessionView): PublicSession {
 
 export async function requireSession(request: Request) {
   const session = await readSessionFromRequest(request);
-  if (!session) return { session: null, error: jsonError(401, "unauthenticated", "Sign in required.") };
+  if (!session) return { session: null, error: jsonError(request, 401, "unauthenticated", say("errors.signInRequired")) };
   const device = session.device;
   if (device) {
     if (homeNetworkRefused(device, { tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel" })) {
-      const refusal = homeNetworkRefusal(device.clientType);
-      return { session: null, error: jsonError(403, refusal.code, refusal.message) };
+      const refusal = remoteRefusal(device.clientType);
+      return { session: null, error: jsonError(request, 403, refusal.code, refusal.message) };
     }
     const refused = deviceScopeRefusal(device, request.method, new URL(request.url).pathname);
-    if (refused) return { session: null, error: refused };
+    if (refused) return { session: null, error: jsonCaughtError(request, refused) };
   }
   return { session, error: null };
 }
@@ -478,31 +485,31 @@ export function deviceScopeRefusal(
   device: { id: string; clientType: string; scope: string },
   method: string,
   path: string,
-): Response | null {
+): ApiError | null {
   if (deviceRouteAllowed({ clientType: device.clientType, scope: device.scope, deviceId: device.id, method, path })) return null;
   // Signed in but not allowed: 403, never 401, which clients read as "renew or sign in again".
   if (device.clientType === "home-assistant") {
-    return jsonError(403, "home_assistant_scope", "Home Assistant cannot use that endpoint. Do it in the FamilyFi web app.");
+    return new ApiError(403, "home_assistant_scope", say("errors.homeAssistantScope"));
   }
   if (device.clientType === "agent") {
-    return jsonError(403, "agent_scope", "This agent's scope does not cover that request. Ask the person you are helping to do it in the FamilyFi web app.");
+    return new ApiError(403, "agent_scope", say("errors.agentScope"));
   }
   if (signsInForGroup(device.clientType)) {
-    return jsonError(403, "me_scope", "FamilyFi Me cannot use that endpoint.");
+    return new ApiError(403, "me_scope", say("errors.meScope"));
   }
   if (device.clientType === "app-controls") {
-    return jsonError(403, "app_scope", "Siri, Shortcuts and system controls cannot use that endpoint.");
+    return new ApiError(403, "app_scope", say("errors.controlsScope"));
   }
-  return jsonError(403, "watch_scope", "This Watch session cannot use that endpoint.");
+  return new ApiError(403, "watch_scope", say("errors.watchScope"));
 }
 
 export { originAllowed };
 
 export async function requireCsrf(request: Request) {
   if (!originAllowed(request)) {
-    return jsonError(403, "forbidden_origin", "Request origin is not allowed.");
+    return jsonError(request, 403, "forbidden_origin", say("errors.originNotAllowed"));
   }
-  if (request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) {
+  if (request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) { // not shown: an HTTP header
     return null;
   }
   let cookie = cookieValue(request.headers.get("cookie"), CSRF_COOKIE);
@@ -515,7 +522,7 @@ export async function requireCsrf(request: Request) {
   }
   const header = request.headers.get(CSRF_HEADER);
   if (!cookie || !header || !safeEqual(cookie, header)) {
-    return jsonError(403, "csrf", "Missing or invalid CSRF token.");
+    return jsonError(request, 403, "csrf", say("errors.csrf"));
   }
   return null;
 }

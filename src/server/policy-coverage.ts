@@ -1,4 +1,5 @@
 import { AssignmentState } from "@prisma/client";
+import { say, type Message } from "@/i18n/message";
 
 export type CoverageKind = "no_members" | "unresolved_zone" | "missing_policy";
 
@@ -6,10 +7,10 @@ export type CoverageIssue = {
   groupId: string;
   groupName: string;
   kind: CoverageKind;
-  message: string;
+  message: Message;
 };
 
-export function isWriteFailure(issue: CoverageIssue): boolean {
+export function isWriteFailure(issue: Pick<CoverageIssue, "kind">): boolean {
   return issue.kind !== "no_members";
 }
 
@@ -41,7 +42,7 @@ export function coverageIssues(input: {
         groupId: group.id,
         groupName: group.name,
         kind: "missing_policy",
-        message: `${group.name} has no UniFi policy.`,
+        message: say("errors.coverageNoPolicy", { group: group.name }),
       });
       continue;
     }
@@ -50,7 +51,7 @@ export function coverageIssues(input: {
         groupId: group.id,
         groupName: group.name,
         kind: "unresolved_zone",
-        message: `${group.name}'s assigned devices have no firewall zone, so UniFi has no policy.`,
+        message: say("errors.coverageNoZone", { group: group.name }),
       });
       continue;
     }
@@ -58,7 +59,7 @@ export function coverageIssues(input: {
       groupId: group.id,
       groupName: group.name,
       kind: "no_members",
-      message: `${group.name} has no assigned devices, so its UniFi policies cannot be created.`,
+      message: say("errors.coverageNoDevices", { group: group.name }),
     });
   }
   return issues;

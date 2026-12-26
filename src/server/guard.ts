@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { say, type Message } from "@/i18n/message";
 import { requireCsrf, requireSession, type SignedInSession } from "./auth";
 import { isAdministrator } from "./connection";
 import { withChangeActor } from "./changes";
@@ -10,16 +11,16 @@ export async function readJson(request: Request): Promise<{ ok: true; value: unk
   try {
     return { ok: true, value: await request.json() };
   } catch {
-    return { ok: false, response: jsonError(400, "invalid_json", "Request body must be JSON.") };
+    return { ok: false, response: jsonError(request, 400, "invalid_json", say("errors.jsonBody")) };
   }
 }
 
 /** A request's JSON body, checked against its schema; `message` is what the caller reads when it does not fit. */
-export async function readBody<T>(request: Request, schema: z.ZodType<T>, message: string): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
+export async function readBody<T>(request: Request, schema: z.ZodType<T>, message: Message | string): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
   const body = await readJson(request);
   if (!body.ok) return body;
   const parsed = schema.safeParse(body.value);
-  if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", message) };
+  if (!parsed.success) return { ok: false, response: jsonError(request, 400, "invalid_request", message) };
   return { ok: true, data: parsed.data };
 }
 
@@ -43,12 +44,12 @@ async function guarded(request: Request, checks: Checks & Options, handler: Hand
     const safe = request.method === "GET" || request.method === "HEAD";
     const csrf = checks.csrf === "never" || (checks.csrf === "writes" && safe) ? null : await requireCsrf(request);
     if (csrf) return csrf;
-    if (checks.administrator && !isAdministrator(session) && !(checks.homeAssistant && isHomeAssistantSession(session))) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
+    if (checks.administrator && !isAdministrator(session) && !(checks.homeAssistant && isHomeAssistantSession(session))) return jsonError(request, 403, "administrator_required", say("errors.administratorRequired"));
     const locked = checks.demoLock ? demoLocked() : null;
-    if (locked) return locked;
+    if (locked) throw locked;
     return await withChangeActor({ accountId: session.accountId, deviceId: session.deviceId }, () => handler(session));
   } catch (error) {
-    return jsonCaughtError(error);
+    return jsonCaughtError(request, error);
   }
 }
 

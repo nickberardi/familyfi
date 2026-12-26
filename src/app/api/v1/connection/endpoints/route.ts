@@ -1,5 +1,6 @@
 import { ConnectionTransport, ConnectionTrustMode, EdgeAuth } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { createEndpoint, listEndpoints } from "@/server/connection-endpoints";
 import { readBody, withAdmin } from "@/server/guard";
 
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return withAdmin(request, async () => {
-    const parsed = await readBody(request, Body, "Provide a valid connection endpoint.");
+    const parsed = await readBody(request, Body, say("errors.routeFields"));
     if (!parsed.ok) return parsed.response;
     return Response.json({ endpoint: await createEndpoint(parsed.data) }, { status: 201 });
   }, { demoLock: true });

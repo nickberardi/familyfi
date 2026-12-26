@@ -8,6 +8,7 @@ import { checkUpstreamCategory, listUpstreamChecks, runUpstreamChecks } from "@/
 import { answered } from "../helpers/answered";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
+import { ENGLISH } from "@/i18n/english";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const RESOLVER = "https://doh.familyfi.test/dns-query";
@@ -24,9 +25,9 @@ async function signedIn(): Promise<SessionAuth> {
   return authFromLogin(response);
 }
 
-const listChecks = () => answered("GET /api/v1/upstream/checks", async () => ({ checks: await listUpstreamChecks() }));
+const listChecks = () => answered("GET /api/v1/upstream/checks", async () => ({ checks: await listUpstreamChecks(ENGLISH) }));
 const runChecks = () => answered("POST /api/v1/upstream/checks/run", async () => ({ outcomes: await runUpstreamChecks() }));
-const checkCategory = (id: string) => answered("POST /api/v1/upstream/categories/{id}/check", async () => ({ category: await checkUpstreamCategory(id) }));
+const checkCategory = (id: string) => answered("POST /api/v1/upstream/categories/{id}/check", async () => ({ category: await checkUpstreamCategory(id, ENGLISH) }));
 
 async function seedCategory(domains: string[]) {
   return prisma().upstreamCategory.create({

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { SessionKind } from "@prisma/client";
+import { say } from "@/i18n/message";
 import {
   CSRF_COOKIE,
   SESSION_COOKIE,
@@ -25,19 +26,19 @@ const Body = z.object({
 
 export async function POST(request: Request) {
   if (!originAllowed(request)) {
-    return jsonError(403, "forbidden_origin", "Request origin is not allowed.");
+    return jsonError(request, 403, "forbidden_origin", say("errors.originNotAllowed"));
   }
 
-  const parsed = await readBody(request, Body, "Username and password are required.");
+  const parsed = await readBody(request, Body, say("errors.signInFields"));
   if (!parsed.ok) return parsed.response;
 
   try {
     // A paired device signs in by pairing, never here. Through remote access nobody signs in here,
     // so the internet cannot test passwords.
-    if (request.headers.get(TUNNEL_HEADER) === "tunnel") return jsonError(403, "remote_browser_login", "Sign in to the FamilyFi web app from the home network.");
+    if (request.headers.get(TUNNEL_HEADER) === "tunnel") return jsonError(request, 403, "remote_browser_login", say("errors.signInFromHome"));
 
     const result = await authenticate(parsed.data.username, parsed.data.password, clientIp(request));
-    if (!result.ok) return jsonError(result.status, result.code, result.message);
+    if (!result.ok) return jsonError(request, result.status, result.code, result.message);
 
     const issued = await createSession({
       accountId: result.account.id,
@@ -55,6 +56,6 @@ export async function POST(request: Request) {
     response.cookies.set(CSRF_COOKIE, issued.csrf, csrfCookieOptions(maxAge, secure));
     return response;
   } catch (error) {
-    return jsonCaughtError(error);
+    return jsonCaughtError(request, error);
   }
 }

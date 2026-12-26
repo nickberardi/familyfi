@@ -1,4 +1,5 @@
 import { PolicyOwnerScope, type Household } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { decryptSecret } from "../crypto";
 import { unifiMockEnabled } from "../env";
 import { UnifiConfigError } from "./errors";
@@ -27,7 +28,7 @@ export function clientForHousehold(household: Household): UnifiClient {
 
 function unguardedClientForHousehold(household: Household): UnifiClient {
   if (!household.unifiKeyCiphertext || !household.unifiKeyIv || !household.unifiKeyAuthTag) {
-    throw new UnifiConfigError("UniFi is not configured.");
+    throw new UnifiConfigError(say("errors.unifiNotConfigured"));
   }
   if (unifiMockEnabled()) return getSharedDevMockClient();
   let apiKey: string;
@@ -40,9 +41,7 @@ function unguardedClientForHousehold(household: Household): UnifiClient {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (isWrongKeyDecryptError(message)) {
-      throw new UnifiConfigError(
-        "Could not decrypt the stored UniFi API key. FAMILYFI_ENCRYPTION_KEY no longer matches the key used when it was saved. Restore the previous FAMILYFI_ENCRYPTION_KEY, or set a stable one and re-enter the API key in Settings.",
-      );
+      throw new UnifiConfigError(say("errors.unifiKeyUnreadable"));
     }
     throw error;
   }

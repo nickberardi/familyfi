@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createSocket, type Socket } from "node:dgram";
 import { createServer, type Server } from "node:net";
+import { ENGLISH } from "@/i18n/english";
+import { messageText } from "@/i18n/message";
 import { discoveredNetwork } from "@/server/upstream/discovery";
 import { plainDnsResolver } from "@/server/upstream/plain-dns";
 
@@ -57,13 +59,14 @@ describe("DHCP resolver discovery", () => {
   });
 
   it("does not guess in relay, absent DHCP, or invalid address states", () => {
-    expect(discoveredNetwork({ ...network, ipv4Configuration: {
+    const reason = (found: Parameters<typeof discoveredNetwork>[0]) => messageText(discoveredNetwork(found).reason!, ENGLISH);
+    expect(reason({ ...network, ipv4Configuration: {
       ...network.ipv4Configuration, dhcpConfiguration: { mode: "RELAY" },
-    } }).reason).toMatch(/relay/i);
+    } })).toMatch(/relay/i);
     expect(discoveredNetwork({ ...network, ipv4Configuration: { hostIpAddress: "192.0.2.1" } }).servers).toEqual([]);
-    expect(discoveredNetwork({ ...network, ipv4Configuration: {
+    expect(reason({ ...network, ipv4Configuration: {
       ...network.ipv4Configuration, dhcpConfiguration: { mode: "SERVER", dnsServerIpAddressesOverride: ["bad"] },
-    } }).reason).toMatch(/invalid/i);
+    } })).toMatch(/invalid/i);
   });
 });
 

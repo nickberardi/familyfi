@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { lookupBaseUrl } from "./lookup-address";
 import { ApiError } from "./http";
 
@@ -17,8 +18,8 @@ export function setTvMailboxFetchForTests(fetchImpl: typeof fetch | null): void 
   fetchForTests = fetchImpl;
 }
 
-const NOT_SHOWING = "No TV is showing that code. Check the code on the TV. It shows a new one every 10 minutes.";
-const UNREACHABLE = "Couldn't reach FamilyFi's lookup service to find the TV. Check FamilyFi is online, then try again.";
+const NOT_SHOWING = say("errors.tvCodeNotShowing");
+const UNREACHABLE = say("errors.tvLookupUnreachable");
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   try {
@@ -43,6 +44,6 @@ export async function leaveForTv(code: string, sealed: string): Promise<void> {
   const response = await call(`/v1/tv/${code}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sealed }) });
   if (response.status === 404) throw new ApiError(404, "tv_code_not_found", NOT_SHOWING);
   // Another FamilyFi, or a second press, already paired the TV showing this code.
-  if (response.status === 409) throw new ApiError(409, "tv_code_used", "That TV's code was already used. Wait for the TV to show a new one.");
+  if (response.status === 409) throw new ApiError(409, "tv_code_used", say("errors.tvCodeUsed"));
   if (!response.ok) throw new ApiError(502, "tv_unreachable", UNREACHABLE);
 }

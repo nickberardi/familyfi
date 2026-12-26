@@ -38,9 +38,6 @@ export const CLIENT_SCOPES: Record<ClientType, readonly ClientScope[]> = {
 export const AGENT_SCOPE_VALUES = ["agent:full", "agent:rulesOnly", "agent:readOnly"] as const;
 export type AgentScope = (typeof AGENT_SCOPE_VALUES)[number];
 
-/** Why remote access refused an agent with full access. */
-export const AGENT_REMOTE = "An agent with full access connects from the home network only. Away from home, connect it with Rules only or Read only."; // not shown: written by the server, stage 3
-
 /**
  * Whether an agent with this scope may reach FamilyFi through remote access: a rules-only or
  * read-only agent, such as an assistant connected at the MCP address from its own cloud. An agent
@@ -87,9 +84,6 @@ export function actsLikeAgent(clientType: string | null | undefined): boolean {
   return clientType === "agent" || clientType === "home-assistant";
 }
 
-/** Why remote access refused Home Assistant. */
-export const HOME_ASSISTANT_REMOTE = "Home Assistant connects from the home network only."; // not shown: written by the server, stage 3
-
 /**
  * Whether a device connects from the home network only, never through remote access: Home
  * Assistant and an agent with full access (`agentMayUseRemoteAccess`). A TV (`me-tv`) connects as a
@@ -109,8 +103,7 @@ export function homeNetworkRefused(device: { clientType: string; scope: string |
   return via.tunnelled && homeNetworkOnly(device);
 }
 
-/** The code and message remote access refuses a `homeNetworkOnly` device with. */
-export function homeNetworkRefusal(clientType: string): { code: "agent_remote" | "home_assistant_remote"; message: string } {
-  if (clientType === "home-assistant") return { code: "home_assistant_remote", message: HOME_ASSISTANT_REMOTE };
-  return { code: "agent_remote", message: AGENT_REMOTE };
+/** The code remote access refuses a `homeNetworkOnly` device with. */
+export function homeNetworkRefusal(clientType: string): { code: "agent_remote" | "home_assistant_remote" } {
+  return { code: clientType === "home-assistant" ? "home_assistant_remote" : "agent_remote" };
 }

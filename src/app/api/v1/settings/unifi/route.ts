@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { getUnifiSettings, UnifiSettingsBody, updateUnifiSettings } from "@/server/unifi-settings";
@@ -8,7 +9,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   return withMutation(request, async () => {
-    const parsed = await readBody(request, UnifiSettingsBody, "Provide an API key and UniFi target, or a managed network selection.");
+    const parsed = await readBody(request, UnifiSettingsBody, say("errors.unifiFields"));
     if (!parsed.ok) return parsed.response;
     return Response.json(await updateUnifiSettings(parsed.data));
   }, { demoLock: true });

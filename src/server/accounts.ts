@@ -1,10 +1,12 @@
 import { AccountKind, FamilyRole, GroupKind } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { RECOVERY_USERNAME } from "@/lib/constants";
 import { hashPassword, revokeAccountSessions } from "./auth";
 import { enqueueChange } from "./changes";
 import { removeAccountDevices } from "./connection";
 import { prisma } from "./db";
 import { ApiError } from "./http";
+import { MessageError, errorText } from "./message-error";
 
 export function publicAccount(account: {
   id: string;
@@ -31,25 +33,25 @@ export function normalizeUsername(value: string): string {
 
 export function assertPersonalUsername(username: string) {
   if (!username || username.length < 2) {
-    throw new Error("Username must be at least 2 characters.");
+    throw new MessageError(say("errors.usernameTooShort"));
   }
   if (!/^[a-z0-9._-]+$/.test(username)) {
-    throw new Error("Username may only contain letters, digits, dots, underscores, and hyphens.");
+    throw new MessageError(say("errors.usernameCharacters"));
   }
   if (username === RECOVERY_USERNAME) {
-    throw new Error("Username admin is reserved for recovery.");
+    throw new MessageError(say("errors.usernameReserved"));
   }
 }
 
 export function assertAdultFamilyGroup(group: { kind: GroupKind; familyRole: FamilyRole | null } | null) {
-  if (!group) throw new Error("Adult accounts must belong to a Family group.");
+  if (!group) throw new MessageError(say("errors.accountNeedsFamilyGroup"));
   if (group.kind !== GroupKind.family || group.familyRole !== FamilyRole.adult) {
-    throw new Error("Only adult Family members can have accounts. People set as Child or Teen, and Things, cannot log in.");
+    throw new MessageError(say("errors.accountAdultsOnly"));
   }
 }
 
 function accountNotFound() {
-  return new ApiError(404, "not_found", "Account not found.");
+  return new ApiError(404, "not_found", say("errors.accountNotFound"));
 }
 
 /** Refuses a group no account can belong to. */
@@ -57,7 +59,7 @@ function requireAdultFamilyGroup(group: Parameters<typeof assertAdultFamilyGroup
   try {
     assertAdultFamilyGroup(group);
   } catch (error) {
-    throw new ApiError(400, "invalid_group", error instanceof Error ? error.message : "Invalid group.");
+    throw new ApiError(400, "invalid_group", errorText(error));
   }
 }
 
@@ -77,11 +79,11 @@ export async function createAccount(input: { username: string; displayName: stri
   try {
     assertPersonalUsername(username);
   } catch (error) {
-    throw new ApiError(400, "invalid_username", error instanceof Error ? error.message : "Invalid username.");
+    throw new ApiError(400, "invalid_username", errorText(error));
   }
   requireAdultFamilyGroup(await prisma().group.findUnique({ where: { id: input.groupId } }));
   const existing = await prisma().account.findUnique({ where: { username } });
-  if (existing) throw new ApiError(409, "username_taken", "That username is already in use.");
+  if (existing) throw new ApiError(409, "username_taken", say("errors.usernameTaken"));
   const account = await prisma().account.create({
     data: {
       username,
@@ -100,7 +102,7 @@ export async function updateAccount(id: string, input: { displayName?: string; g
   const existing = await prisma().account.findUnique({ where: { id } });
   if (!existing) throw accountNotFound();
   if (existing.kind === AccountKind.recovery) {
-    throw new ApiError(409, "recovery_account", "The recovery admin cannot be edited here.");
+    throw new ApiError(409, "recovery_account", say("errors.recoveryNotEdited"));
   }
   if (input.groupId) {
     requireAdultFamilyGroup(await prisma().group.findUnique({ where: { id: input.groupId } }));
@@ -127,7 +129,7 @@ export async function deleteAccount(id: string) {
   const existing = await prisma().account.findUnique({ where: { id } });
   if (!existing) throw accountNotFound();
   if (existing.kind === AccountKind.recovery) {
-    throw new ApiError(409, "recovery_account", "The recovery admin cannot be removed.");
+    throw new ApiError(409, "recovery_account", say("errors.recoveryNotRemoved"));
   }
   await revokeAccountSessions(id);
   // Their phones, and everything those paired, go first, and invites they made are cancelled: the
@@ -142,7 +144,7 @@ export async function setAccountPassword(id: string, password: string) {
   const existing = await prisma().account.findUnique({ where: { id } });
   if (!existing) throw accountNotFound();
   if (existing.kind === AccountKind.recovery) {
-    throw new ApiError(409, "recovery_account", "Change FAMILYFI_DEFAULT_PASSWORD in .env for the recovery admin.");
+    throw new ApiError(409, "recovery_account", say("errors.recoveryPassword"));
   }
   const account = await prisma().account.update({ where: { id }, data: { passwordHash: await hashPassword(password) } });
   await revokeAccountSessions(id);

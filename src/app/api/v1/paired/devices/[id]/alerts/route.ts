@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { getAlertChoices, setAlertChoices } from "@/server/alerts/registrations";
 
@@ -16,7 +17,7 @@ export async function GET(request: Request, context: Ctx) {
 
 export async function PUT(request: Request, context: Ctx) {
   return withMutation(request, async (session) => {
-    const parsed = await readBody(request, Body, "Send kinds, a map of alert kind to true or false.");
+    const parsed = await readBody(request, Body, say("errors.alertsKindsFields"));
     if (!parsed.ok) return parsed.response;
     const { id } = await context.params;
     return Response.json({ alerts: await setAlertChoices(session, id, parsed.data.kinds) });

@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { removeRevokedDevices } from "@/server/connection";
 import { withAdmin, withSession } from "@/server/guard";
 import { jsonError } from "@/server/http";
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
 export async function DELETE(request: Request) {
   return withAdmin(request, async () => {
     if (new URL(request.url).searchParams.get("status") !== "revoked") {
-      return jsonError(400, "invalid_request", "Only revoked devices can be removed in bulk: add ?status=revoked.");
+      return jsonError(request, 400, "invalid_request", say("errors.pairedDeviceBulkRemove"));
     }
     return Response.json({ removed: await removeRevokedDevices() });
   });

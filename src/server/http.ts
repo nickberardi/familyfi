@@ -1,12 +1,16 @@
 import { BlockList, isIP } from "node:net";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { messageText, say, type Message } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import type { ErrorLink } from "@/lib/api-client";
 import { ConfigurationError } from "./env";
+import { answersInEnglish, wordsForRequest } from "./language";
+import { MessageError } from "./message-error";
 
 /** What an error may carry beside its message: where to go next, or the UniFi sites to choose from. */
 export type ApiErrorExtras = {
-  link?: ErrorLink;
+  link?: { label: Message | string; url: string };
   sites?: { id: string; name: string }[];
 };
 
@@ -14,23 +18,40 @@ export type ApiErrorBody = {
   error: {
     code: string;
     message: string;
-  } & ApiErrorExtras;
+    link?: ErrorLink;
+    sites?: { id: string; name: string }[];
+  };
 };
+
+/**
+ * The headers of an answer whose text follows the request: the language it is written in, and that
+ * a cache must not give it to a request for another. None for assistants, who always read English.
+ */
+function languageHeaders(request: Request, words: Words, vary: string[] = []): Record<string, string> {
+  if (answersInEnglish(request)) return vary.length ? { vary: vary.join(", ") } : {};
+  return { "content-language": words.locale, vary: [...vary, "Accept-Language"].join(", ") }; // not shown: an HTTP header
+}
+
+/** A success whose body holds text written with `wordsForRequest(request)`. `jsonWithETag` is this for a read clients poll. */
+export function jsonText(request: Request, body: unknown, init: { status?: number; headers?: Record<string, string> } = {}): Response {
+  return Response.json(body, { status: init.status, headers: { ...init.headers, ...languageHeaders(request, wordsForRequest(request)) } });
+}
 
 /**
  * A read that clients poll, answered with a weak ETag hashed from its body: a request whose
  * `If-None-Match` names it gets an empty 304. The hash is of the body itself, never of
  * `Household.revision`, which the reconcile pass, the clock and several writes outrun (issue 643).
+ * Text in the body is already in the request's language, so each language has its own tag.
  * `private` always, as each caller's body can differ; `no-cache` makes every reuse ask again,
  * unless `maxAge` (seconds) says how long a body that is the same for every caller stays fresh.
  */
 export function jsonWithETag(request: Request, body: unknown, options: { maxAge?: number } = {}): Response {
   const json = JSON.stringify(body);
-  const etag = `W/"${createHash("sha256").update(json).digest("base64url").slice(0, 32)}"`;
+  const etag = `W/"${createHash("sha256").update(json).digest("base64url").slice(0, 32)}"`; // not shown: an HTTP header
   const headers: Record<string, string> = {
     etag,
-    "cache-control": options.maxAge ? `private, max-age=${options.maxAge}` : "private, no-cache",
-    vary: "Authorization, Cookie",
+    "cache-control": options.maxAge ? `private, max-age=${options.maxAge}` : "private, no-cache", // not shown: an HTTP header
+    ...languageHeaders(request, wordsForRequest(request), ["Authorization", "Cookie"]), // not shown: an HTTP header
   };
   if (etagMatches(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
   return new Response(json, { status: 200, headers: { ...headers, "content-type": "application/json" } });
@@ -44,64 +65,41 @@ export function etagMatches(header: string | null, etag: string): boolean {
   return header.split(",").some((tag) => opaque(tag) === opaque(etag));
 }
 
-/** `extras.link`: somewhere the person can go next, shown as a link under the message. */
-export function jsonError(status: number, code: string, message: string, extras: ApiErrorExtras = {}): NextResponse<ApiErrorBody> {
-  return NextResponse.json({ error: { code, message, ...extras } }, { status });
+/**
+ * An error, in the request's language. A string is UniFi's or the system's own words, sent as they are.
+ * `extras.link`: somewhere the person can go next, shown as a link under the message.
+ */
+export function jsonError(request: Request, status: number, code: string, message: Message | string, { link, ...extras }: ApiErrorExtras = {}): NextResponse<ApiErrorBody> {
+  const words = wordsForRequest(request);
+  const error = { code, message: messageText(message, words), ...(link ? { link: { ...link, label: messageText(link.label, words) } } : {}), ...extras };
+  return NextResponse.json({ error }, { status, headers: languageHeaders(request, words) });
 }
 
 /**
  * A refusal a `src/server` function throws for its caller to read: the status, code and message
- * the API answers with. A guard turns it into that response, so a route only calls the function.
+ * the API answers with. A guard turns it into that response, in the request's language, so a route
+ * only calls the function. `message` is English; `text` is what the answer is written from.
  */
-export class ApiError extends Error {
+export class ApiError extends MessageError {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string,
+    text: Message | string,
     readonly extras?: ApiErrorExtras,
   ) {
-    super(message);
+    super(text);
   }
 }
 
-/**
- * A refusal a helper already built as a response, thrown so a guard answers with it as it is.
- * For the helpers that answer with a response (a device's scope, the demo lock); anything new throws `ApiError`.
- */
-export class ResponseRefusal extends Error {
-  constructor(readonly response: Response) {
-    super("Refused.");
-  }
-}
-
-export function jsonCaughtError(error: unknown): NextResponse<ApiErrorBody> {
-  if (error instanceof ApiError) return jsonError(error.status, error.code, error.message, error.extras);
-  if (error instanceof ResponseRefusal) return error.response as NextResponse<ApiErrorBody>;
+export function jsonCaughtError(request: Request, error: unknown): NextResponse<ApiErrorBody> {
+  if (error instanceof ApiError) return jsonError(request, error.status, error.code, error.text, error.extras);
   console.error(error);
-  if (error instanceof ConfigurationError) {
-    return jsonError(
-      503,
-      "misconfigured",
-      `FamilyFi is missing required settings in .env. ${error.message} Fix .env and restart the server.`,
-    );
-  }
-  if (error && typeof error === "object" && "name" in error && error.name === "SchemaMismatchError") {
-    return jsonError(
-      500,
-      "schema_mismatch",
-      error instanceof Error
-        ? error.message
-        : "The running app is using an old database client. Restart FamilyFi after applying migrations.",
-    );
-  }
-  if (error && typeof error === "object" && "name" in error && error.name === "PrismaClientValidationError") {
-    return jsonError(
-      500,
-      "schema_mismatch",
-      "The running app is using an old database client. Restart FamilyFi after applying migrations.",
-    );
-  }
-  return jsonError(500, "internal", "Something went wrong. Check the FamilyFi server log.");
+  // The setting and what is wrong with it stay as the server's log has them.
+  if (error instanceof ConfigurationError) return jsonError(request, 503, "misconfigured", say("errors.misconfigured", { problem: error.message }));
+  const name = error && typeof error === "object" && "name" in error ? error.name : undefined;
+  if (name === "SchemaMismatchError") return jsonError(request, 500, "schema_mismatch", error instanceof MessageError ? error.text : say("errors.oldDatabaseClient"));
+  if (name === "PrismaClientValidationError") return jsonError(request, 500, "schema_mismatch", say("errors.oldDatabaseClient"));
+  return jsonError(request, 500, "internal", say("errors.internal"));
 }
 
 const LOOPBACK = ["127.0.0.0/8", "::1/128"];

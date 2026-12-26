@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { isGroupDevice } from "@/lib/client-type";
 import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { deleteGroup, getGroup, updateGroup } from "@/server/groups";
 import { groupForChild, requireChildReads } from "@/server/child-day";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { ApiError, jsonWithETag } from "@/server/http";
+import { wordsForRequest } from "@/server/language";
 
 const Update = z.object({
   name: z.string().min(1).optional(),
@@ -23,11 +25,11 @@ export async function GET(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     if (!isGroupDevice(session.device)) {
       const group = await getGroup(id);
-      return jsonWithETag(request, { group: wantsCardStatus(request) ? (await withCardStatus([group]))[0] : group });
+      return jsonWithETag(request, { group: wantsCardStatus(request) ? (await withCardStatus([group], wordsForRequest(request)))[0] : group });
     }
     // A child's phone (FamilyFi Me) reads its own group and the shared Things; any other is not there for it.
     const own = session.device.groupId;
-    if (!own) throw new ApiError(404, "not_found", "Group not found.");
+    if (!own) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
     await requireChildReads(own, id);
     return jsonWithETag(request, { group: await groupForChild(await getGroup(id), own) });
   });
@@ -36,7 +38,7 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function PUT(request: Request, ctx: Ctx) {
   return withMutation(request, async () => {
     const { id } = await ctx.params;
-    const parsed = await readBody(request, Update, "Invalid group update.");
+    const parsed = await readBody(request, Update, say("errors.groupUpdateInvalid"));
     if (!parsed.ok) return parsed.response;
     return Response.json(await updateGroup(id, parsed.data));
   });

@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { z } from "zod";
 import path from "node:path";
 import { ConnectionTransport, ConnectionTrustMode, RouteKind, type ConnectionEndpoint } from "@prisma/client";
+import { messageText, say, type Message } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { ensureConnectionIdentity, isUniqueViolation } from "../connection";
 import { type AssistantAddress, assistantAddress } from "../assistant-access";
 import type { Assistant } from "../edge-auth";
@@ -34,6 +36,7 @@ import { lookupPublisher } from "../lookup";
 import { type Admission, atAssistantAddress, startPhoneGateway } from "./phone-gateway";
 import { NO_EVIDENCE, checkRoute, reachabilityOf, type RouteReachability } from "./route-check";
 import { currentHouseholdId } from "../household-context";
+import { MessageError, errorText } from "../message-error";
 
 export type RemoteAccessStatus = "off" | "signing-in" | "starting" | "running" | "error" | "unavailable";
 
@@ -58,10 +61,13 @@ export type RemoteAccessState = {
   homeEndpointId: string | null;
 };
 
+/** What went wrong, a sentence or more, written in the reader's language when the state is read. cloudflared's own words are a string. */
+type Trouble = (Message | string)[];
+
 type Runtime = {
   status: RemoteAccessStatus;
   url: string | null;
-  error: string | null;
+  error: Trouble | null;
   loginUrl: string | null;
   child: ChildProcess | null;
   setup: AbortController | null;
@@ -152,13 +158,13 @@ function keepLease() {
         runtime.child = null;
         runtime.url = null;
         runtime.status = "error";
-        runtime.error = ANOTHER_PROCESS;
+        runtime.error = [ANOTHER_PROCESS];
       })
       .catch(() => undefined);
   }, LEASE_RENEW_MS);
 }
 
-const ANOTHER_PROCESS = "Another FamilyFi process using this database is running remote access. Only one may; this one will take over if that one stops.";
+const ANOTHER_PROCESS = say("errors.tunnelOtherProcess");
 
 /** A tunnel must not outlive the FamilyFi process that started it. */
 function killChildOnExit() {
@@ -170,7 +176,7 @@ function killChildOnExit() {
 /** Time a person gets to finish the Cloudflare authorization in their browser. */
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 
-export class RemoteAccessError extends Error {}
+export class RemoteAccessError extends MessageError {}
 
 type Db = Parameters<Parameters<ReturnType<typeof prisma>["$transaction"]>[0]>[0];
 
@@ -279,7 +285,7 @@ function stopAll() {
 
 function onAdoptFailure(error: unknown) {
   runtime.status = "error";
-  runtime.error = `The tunnel is up, but its route could not be saved: ${error instanceof Error ? error.message : String(error)}`;
+  runtime.error = [say("errors.tunnelNotSaved", { reason: errorText(error) })];
 }
 
 /**
@@ -304,7 +310,7 @@ function supervise(child: ChildProcess, onChunk: (text: string) => void) {
     const text = data.toString();
     onChunk(text);
     const failure = tunnelError(text);
-    if (failure && runtime.status !== "running") runtime.error = failure;
+    if (failure && runtime.status !== "running") runtime.error = [failure];
   };
   child.stdout?.on("data", read);
   child.stderr?.on("data", read);
@@ -314,7 +320,7 @@ function supervise(child: ChildProcess, onChunk: (text: string) => void) {
     runtime.url = null;
     if (!runtime.wanted) return;
     runtime.status = "error";
-    runtime.error ??= "The tunnel stopped. Retrying.";
+    runtime.error ??= [say("errors.tunnelStopped")];
     const delay = Math.min(60_000, 5_000 * 2 ** runtime.attempts++);
     runtime.restartTimer = setTimeout(() => void launch(), delay);
   });
@@ -324,12 +330,12 @@ async function launch() {
   const binary = findCloudflared();
   if (!binary) {
     runtime.status = "unavailable";
-    runtime.error = "cloudflared is not installed on this server.";
+    runtime.error = [say("errors.tunnelNotInstalled")];
     return;
   }
   if (!(await acquireLease())) {
     runtime.status = "error";
-    runtime.error = ANOTHER_PROCESS;
+    runtime.error = [ANOTHER_PROCESS];
     // Try again later: the other process may stop, and its lease then expires.
     runtime.restartTimer = setTimeout(() => void launch(), LEASE_MS);
     return;
@@ -356,7 +362,7 @@ async function launch() {
   const credential = route ? storedCredential(route) : null;
   if (!route || !credential) {
     runtime.status = "error";
-    runtime.error = "Cloudflare Automatic isn't set up. Sign in to Cloudflare again.";
+    runtime.error = [say("errors.tunnelNotSetUp")];
     return;
   }
   supervise(startNamedTunnel(binary.bin, origin, credential), (text) => {
@@ -387,7 +393,7 @@ async function saveDomainRoute(hostname: string, credential: TunnelCredential) {
       else await db.connectionEndpoint.create({ data: { ...data, kind: RouteKind.domain, transport: ConnectionTransport.cloudflare, trustMode: ConnectionTrustMode.system, enabled: false } });
     });
   } catch (error) {
-    if (isUniqueViolation(error)) throw new RemoteAccessError(`Another route already uses https://${hostname}. Remove it first, or choose another hostname.`);
+    if (isUniqueViolation(error)) throw new RemoteAccessError(say("errors.tunnelHostnameTaken", { hostname }));
     throw error; // coverage-exempt: any other database failure; a household can only cause the unique violation above
   }
 }
@@ -440,7 +446,7 @@ async function signIn(bin: string, home: string, signal: AbortSignal): Promise<S
   if (signal.aborted) return null;
   const cert = path.join(home, ".cloudflared", "cert.pem");
   if (login.code !== 0 || !existsSync(cert)) {
-    throw new RemoteAccessError("Cloudflare sign-in did not finish. Start again and complete the authorization within five minutes.");
+    throw new RemoteAccessError(say("errors.tunnelSignInTimedOut"));
   }
   runtime.status = "starting";
   const origin = ["--origincert", cert];
@@ -465,15 +471,15 @@ async function signIn(bin: string, home: string, signal: AbortSignal): Promise<S
  * connections for; a tunnel only found by name is never forced, in case another FamilyFi (a
  * restored backup, say) still runs it.
  */
-async function removeOldTunnels(cloudflare: SignedIn, hostname: string | null, tunnelIds: string[], force: boolean): Promise<string[]> {
-  const leftovers: string[] = [];
+async function removeOldTunnels(cloudflare: SignedIn, hostname: string | null, tunnelIds: string[], force: boolean): Promise<Message[]> {
+  const leftovers: Message[] = [];
   const records = async (tunnelId: string) => {
     try {
       if (!cloudflare.api) throw new Error("no API token in the sign-in certificate");
       await deleteTunnelDnsRecords({ cert: cloudflare.api, tunnelId, hostname: hostname ?? undefined });
     } catch (error) {
       console.warn(`Remote access: could not remove the DNS records for the old tunnel ${tunnelId}: ${error instanceof Error ? error.message : String(error)}`);
-      leftovers.push(hostname ? `The old DNS record for ${hostname} could not be removed; delete it in Cloudflare.` : `The DNS records for the old tunnel ${tunnelId} could not be removed; delete them in Cloudflare.`);
+      leftovers.push(hostname ? say("errors.tunnelOldRecordLeft", { hostname }) : say("errors.tunnelOldRecordsLeft", { id: tunnelId }));
     }
   };
   for (const tunnelId of tunnelIds) {
@@ -483,7 +489,7 @@ async function removeOldTunnels(cloudflare: SignedIn, hostname: string | null, t
     const deleted = await cloudflare.run(["delete", ...(force ? ["-f"] : []), tunnelId]);
     if (deleted.code !== 0) {
       console.warn(`Remote access: could not delete the old tunnel ${tunnelId}: ${tunnelError(deleted.output) ?? `exit ${deleted.code}`}`);
-      leftovers.push(`The old tunnel ${tunnelId} could not be removed; delete it in Cloudflare.`);
+      leftovers.push(say("errors.tunnelOldLeft", { id: tunnelId }));
     } else if (!force) await records(tunnelId);
   }
   return leftovers;
@@ -505,9 +511,9 @@ async function tunnelBase(): Promise<string> {
  * removes the old tunnel and the DNS record FamilyFi made for it. That cleanup never
  * blocks the change: what it could not remove comes back as a warning to show.
  */
-async function connectDomain(hostname: string, signal: AbortSignal): Promise<string | null> {
+async function connectDomain(hostname: string, signal: AbortSignal): Promise<Message[] | null> {
   const binary = findCloudflared();
-  if (!binary) throw new RemoteAccessError("cloudflared is not installed on this server.");
+  if (!binary) throw new RemoteAccessError(say("errors.tunnelNotInstalled"));
   const previous = await routeOfKind(RouteKind.domain);
   const oldHostname = previous ? new URL(previous.url).hostname : null;
   const home = mkdtempSync(path.join(tmpdir(), "familyfi-cloudflared-setup-"));
@@ -531,7 +537,8 @@ async function connectDomain(hostname: string, signal: AbortSignal): Promise<str
     const credentialPath = path.join(home, "tunnel.json");
     const created = await run(["create", "--credentials-file", credentialPath, name], signal);
     if (created.code !== 0 || !existsSync(credentialPath)) {
-      throw new RemoteAccessError(`Cloudflare could not create the tunnel. ${tunnelError(created.output) ?? ""}`.trim());
+      const reason = tunnelError(created.output);
+      throw new RemoteAccessError(reason ? say("errors.tunnelNotCreatedBecause", { reason }) : say("errors.tunnelNotCreated"));
     }
     const credential = parseTunnelCredential(readFileSync(credentialPath, "utf8"));
 
@@ -539,12 +546,9 @@ async function connectDomain(hostname: string, signal: AbortSignal): Promise<str
     const routed = await run(["route", "dns", credential.TunnelID, hostname], signal);
     if (routed.code !== 0) {
       await run(["delete", credential.TunnelID]);
-      const reason = tunnelError(routed.output) ?? "";
-      throw new RemoteAccessError(
-        /already exists/i.test(routed.output)
-          ? `${hostname} already has a DNS record in Cloudflare. Choose another hostname, or remove that record first.`
-          : `Cloudflare could not point ${hostname} at the tunnel. ${reason}`.trim(),
-      );
+      if (/already exists/i.test(routed.output)) throw new RemoteAccessError(say("errors.tunnelHasRecord", { hostname }));
+      const reason = tunnelError(routed.output);
+      throw new RemoteAccessError(reason ? say("errors.tunnelNotPointedBecause", { hostname, reason }) : say("errors.tunnelNotPointed", { hostname }));
     }
 
     try {
@@ -559,7 +563,7 @@ async function connectDomain(hostname: string, signal: AbortSignal): Promise<str
     // The new domain is saved: remove what the old one left, by its recorded tunnel id, never by name.
     const stale = oldTunnels.filter((id) => id !== credential.TunnelID);
     const leftovers = await removeOldTunnels(cloudflare, oldHostname && oldHostname !== hostname ? oldHostname : null, stale, Boolean(recorded));
-    return leftovers.length ? leftovers.join(" ") : null;
+    return leftovers.length ? leftovers : null;
   } finally {
     // The login certificate can create and delete tunnels and DNS across the whole zone. It never outlives setup.
     rmSync(home, { recursive: true, force: true });
@@ -571,10 +575,10 @@ async function connectDomain(hostname: string, signal: AbortSignal): Promise<str
  * sign-in, then FamilyFi deletes its tunnel and that hostname's DNS record. Returns what is
  * left for the person to delete, or null when nothing is (or the sign-in was cancelled).
  */
-async function forgetInCloudflare(hostname: string, tunnelId: string | null, signal: AbortSignal): Promise<string | null> {
-  const left = `The tunnel and DNS record for ${hostname} stay in your Cloudflare account; delete them there.`;
+async function forgetInCloudflare(hostname: string, tunnelId: string | null, signal: AbortSignal): Promise<Message[] | null> {
+  const left = say("errors.tunnelForgottenLeft", { hostname });
   const binary = findCloudflared();
-  if (!binary) return left; // coverage-exempt: cloudflared set this domain up, so it is missing only if removed since
+  if (!binary) return [left]; // coverage-exempt: cloudflared set this domain up, so it is missing only if removed since
   const home = mkdtempSync(path.join(tmpdir(), "familyfi-cloudflared-setup-"));
   try {
     const cloudflare = await signIn(binary.bin, home, signal);
@@ -582,9 +586,9 @@ async function forgetInCloudflare(hostname: string, tunnelId: string | null, sig
     // A credential FamilyFi could no longer read: its tunnels are still found by name in the account.
     const tunnels = tunnelId ? [tunnelId] : await cloudflare.list(await tunnelBase());
     const leftovers = await removeOldTunnels(cloudflare, hostname, tunnels, Boolean(tunnelId));
-    return leftovers.length ? leftovers.join(" ") : null;
+    return leftovers.length ? leftovers : null;
   } catch {
-    return `Cloudflare sign-in did not finish. ${left}`;
+    return [say("errors.tunnelSignInNotFinished"), left];
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -598,7 +602,7 @@ function modeOf(route: ConnectionEndpoint | null): RemoteAccessMode {
   return runtime.wanted === RouteKind.quick ? "quick" : "off";
 }
 
-export async function remoteAccessState(): Promise<RemoteAccessState> {
+export async function remoteAccessState(words: Words): Promise<RemoteAccessState> {
   // The tunnel's status is read on both sides of the database reads, and "running" only when both say so
   // and no switch came between. goLive saves its route before it reports running, and every switch leaves
   // running before it unpublishes one, so "running" only ever comes back with the route that tunnel published.
@@ -617,7 +621,7 @@ export async function remoteAccessState(): Promise<RemoteAccessState> {
     // the tunnel is actually doing — including a setup that failed after nothing was published — rather than "off".
     status: own ? "running" : !tunnelWanted && status !== "error" ? "off" : status,
     url: own ? route.url : url,
-    error: own ? null : error,
+    error: own || !error ? null : error.map((sentence) => messageText(sentence, words)).join(" "),
     endpointId: route?.id ?? null,
     cloudflared: findCloudflared()?.version ?? null,
     hostname: domain ? new URL(domain.url).hostname : null,
@@ -640,7 +644,7 @@ export const RemoteAccessBody = z.discriminatedUnion("mode", [
   z
     .object({ mode: z.literal("named"), hostname: z.string().max(253).optional(), endpointId: z.string().min(1).optional() })
     .strict()
-    .refine((body) => !(body.hostname && body.endpointId), "Send a hostname or a route, not both."),
+    .refine((body) => !(body.hostname && body.endpointId), "Send a hostname or a route, not both."), // not shown: readBody answers with its own
 ]);
 
 async function stopTunnel() {
@@ -653,15 +657,15 @@ async function stopTunnel() {
 async function namedTarget(change: Extract<RemoteAccessChange, { mode: "named" }>) {
   if (change.endpointId) {
     const route = await prisma().connectionEndpoint.findUnique({ where: { id: change.endpointId } });
-    if (!route || route.householdId !== currentHouseholdId()) throw new RemoteAccessError("That route doesn't exist.");
-    if (route.kind !== RouteKind.own) throw new RemoteAccessError("That route belongs to FamilyFi's own tunnel. Choose Quick tunnel or Cloudflare Automatic instead.");
-    if (await isHomeRoute(route.id)) throw new RemoteAccessError("That is FamilyFi's home network route, which phones use at home whatever Remote access publishes.");
+    if (!route || route.householdId !== currentHouseholdId()) throw new RemoteAccessError(say("errors.tunnelRouteGone"));
+    if (route.kind !== RouteKind.own) throw new RemoteAccessError(say("errors.tunnelRouteManaged"));
+    if (await isHomeRoute(route.id)) throw new RemoteAccessError(say("errors.tunnelRouteHome"));
     return { own: route } as const;
   }
   const domain = await routeOfKind(RouteKind.domain);
   const setUp = domain ? new URL(domain.url).hostname : null;
   const hostname = change.hostname?.trim().toLowerCase() || setUp;
-  if (!hostname || !validHostname(hostname)) throw new RemoteAccessError("Enter a hostname on a domain in your Cloudflare account, like familyfi.example.com.");
+  if (!hostname || !validHostname(hostname)) throw new RemoteAccessError(say("errors.tunnelHostname"));
   // Already set up for this hostname: just run it.
   return domain && hostname === setUp && readCredential(domain) ? ({ domain } as const) : ({ hostname } as const);
 }
@@ -672,14 +676,14 @@ function forget(hostname: string, tunnelId: string | null) {
   runtime.setup = setup;
   runtime.forgetting = true;
   runtime.status = "signing-in";
-  const done = (left: string | null) => {
+  const done = (left: Message[] | null) => {
     if (runtime.setup !== setup) return;
     runtime.setup = null;
     runtime.forgetting = false;
     runtime.status = "off";
     runtime.error = left;
   };
-  void forgetInCloudflare(hostname, tunnelId, setup.signal).then(done, () => done(`The tunnel and DNS record for ${hostname} stay in your Cloudflare account; delete them there.`)); // coverage-exempt: the rejection is only a temporary directory that can't be made
+  void forgetInCloudflare(hostname, tunnelId, setup.signal).then(done, () => done([say("errors.tunnelForgottenLeft", { hostname })])); // coverage-exempt: the rejection is only a temporary directory that can't be made
 }
 
 export async function setRemoteAccess(change: RemoteAccessChange) {
@@ -742,29 +746,29 @@ export async function setRemoteAccess(change: RemoteAccessChange) {
       const route = await routeOfKind(RouteKind.domain);
       if (route) await publishing((db) => publish(db, route.id, false));
       await launch();
-      if (warning) runtime.error = [runtime.error, warning].filter(Boolean).join(" ");
+      if (warning) runtime.error = [...(runtime.error ?? []), ...warning];
     })
     .catch(async (error) => {
       if (runtime.setup !== setup) return;
       runtime.setup = null;
       runtime.loginUrl = null;
-      const message = error instanceof Error ? error.message : String(error);
+      const reason = errorText(error);
       // A failed hostname change leaves the domain that was running untouched: run it again.
       if (before?.kind === RouteKind.domain && readCredential(await routeOfKind(RouteKind.domain))) {
         await publishing((db) => publish(db, before.id, false));
         await launch();
-        runtime.error = [message, runtime.error].filter(Boolean).join(" ");
+        runtime.error = [reason, ...(runtime.error ?? [])];
         return;
       }
       runtime.wanted = null;
       runtime.status = "error";
-      runtime.error = message;
+      runtime.error = [reason];
     })
     .catch((error) => {
       // coverage-exempt: a database failure while restoring the old domain
       runtime.status = "error";
       // coverage-exempt: a database failure while restoring the old domain
-      runtime.error = error instanceof Error ? error.message : String(error);
+      runtime.error = [errorText(error)];
     });
 }
 
@@ -889,13 +893,13 @@ export async function resumeRemoteAccess() {
 }
 
 /** Switches remote access and answers with its state as it now stands. */
-export async function changeRemoteAccess(change: RemoteAccessChange): Promise<RemoteAccessState> {
+export async function changeRemoteAccess(change: RemoteAccessChange, words: Words): Promise<RemoteAccessState> {
   try {
     await setRemoteAccess(change);
   } catch (error) {
-    if (error instanceof RemoteAccessError) throw new ApiError(400, "invalid_tunnel", error.message);
+    if (error instanceof RemoteAccessError) throw new ApiError(400, "invalid_tunnel", error.text);
     // coverage-exempt: only a database or process failure reaches here.
     throw error;
   }
-  return remoteAccessState();
+  return remoteAccessState(words);
 }

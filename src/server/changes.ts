@@ -1,4 +1,5 @@
 import { ChangeStatus } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { actsLikeAgent } from "@/lib/client-type";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { afterCommit, prisma } from "./db";
@@ -103,6 +104,6 @@ export function publicChange(change: ActorRows & {
 
 export async function getChange(id: string, { withActor = false }: { withActor?: boolean } = {}) {
   const change = await prisma().changeResult.findUnique({ where: { id }, include: CHANGE_ACTOR_INCLUDE });
-  if (!change) throw new ApiError(404, "not_found", "Change not found.");
+  if (!change) throw new ApiError(404, "not_found", say("errors.changeNotFound"));
   return publicChange(change, withActor);
 }

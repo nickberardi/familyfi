@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { AskBody, fileAsk, requireChild } from "@/server/asks";
 import { readBody, withMutation } from "@/server/guard";
 
@@ -8,7 +9,7 @@ export async function POST(request: Request, ctx: Ctx) {
   return withMutation(request, async (session) => {
     const { id } = await ctx.params;
     requireChild(session);
-    const read = await readBody(request, AskBody, "about is pause, or rule with ruleId and minutes.");
+    const read = await readBody(request, AskBody, say("errors.askFields"));
     if (!read.ok) return read.response;
     return Response.json(await fileAsk(session, id, read.data));
   });

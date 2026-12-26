@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { isPrivateOrigin } from "@/lib/connection-routes";
 import { requestOrigin } from "@/server/auth";
 import { getHomeUrl, setHomeUrl } from "@/server/connection-endpoints";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   return withAdmin(request, async () => {
-    const parsed = await readBody(request, Body, "Send a url, or null to clear it.");
+    const parsed = await readBody(request, Body, say("errors.homeUrlFields"));
     if (!parsed.ok) return parsed.response;
     return home(request, await setHomeUrl(parsed.data.url));
   }, { demoLock: true });

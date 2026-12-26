@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { demoLocked } from "@/server/demo";
 import { withAdmin } from "@/server/guard";
 import { browserOnly, IMPORT_MAX_BYTES, importHousehold } from "@/server/household-export";
@@ -19,14 +20,13 @@ async function readUpload(request: Request): Promise<Buffer | null> {
 
 export async function POST(request: Request) {
   return withAdmin(request, async (session) => {
-    const refused = browserOnly(session);
-    if (refused) return refused;
+    browserOnly(session);
     const locked = demoLocked();
-    if (locked) return locked;
+    if (locked) throw locked;
     const mode = new URL(request.url).searchParams.get("mode");
-    if (mode !== "preview" && mode !== "apply") return jsonError(400, "invalid_request", "Send mode=preview or mode=apply.");
+    if (mode !== "preview" && mode !== "apply") return jsonError(request, 400, "invalid_request", say("errors.importMode"));
     const upload = await readUpload(request);
-    if (!upload) return jsonError(413, "export_too_large", "A FamilyFi export is at most 50 MB.");
+    if (!upload) return jsonError(request, 413, "export_too_large", say("errors.importTooLarge"));
     return Response.json(await importHousehold(mode, upload, { accountId: session.accountId }));
   });
 }

@@ -1,5 +1,6 @@
 import { GroupKind, RuleLiftKind } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
 import { extendSuspensionUntil, isSuspended } from "@/lib/schedule";
@@ -11,7 +12,7 @@ import { demoLocked } from "./demo";
 import { sessionActor } from "./groups";
 import { readJson } from "./guard";
 import { loadHousehold } from "./household";
-import { ApiError, jsonError, ResponseRefusal } from "./http";
+import { ApiError, jsonError } from "./http";
 import {
   activeWindowsEnd,
   builtInRule,
@@ -50,7 +51,7 @@ const ExtendBody = z.object({ minutes: z.number().int().positive() });
  * second parent's extend or a pause made indefinite: nothing was extended (docs/api.md).
  */
 export function pauseChanged(): ApiError {
-  return new ApiError(409, "pause_changed", "This changed while it was being extended. Check its time and try again.");
+  return new ApiError(409, "pause_changed", say("errors.pauseChanged"));
 }
 
 export const CLEARED = { pauseActive: false, pauseUntil: null, pauseKind: RuleLiftKind.pause, pausedByAccountId: null, pausedByName: null };
@@ -68,16 +69,16 @@ export async function liftRule(
   body: LiftBody,
 ) {
   // An ask is answered on its group's own verbs (liftGroupRule), which take askId off first.
-  if (body.askId) throw new ApiError(400, "invalid_request", "askId answers an ask on its group's resume or allow.");
+  if (body.askId) throw new ApiError(400, "invalid_request", say("errors.liftRuleAskId"));
   // A time on resume is a pause's break, given only to a group's own pause (liftGroupInternet).
-  if (action === "resume" && body.until !== undefined) throw new ApiError(400, "invalid_request", "Resume takes a time only on a group's internet, answering an ask from FamilyFi Me.");
+  if (action === "resume" && body.until !== undefined) throw new ApiError(400, "invalid_request", say("errors.liftRuleResumeUntil"));
   const rule = await prisma().rule.findUnique({ where: { id: target.ruleId }, include: ruleInclude });
-  if (!rule || rule.systemGroupId) throw new ApiError(404, "not_found", "Rule not found.");
+  if (!rule || rule.systemGroupId) throw new ApiError(404, "not_found", say("errors.ruleNotFound"));
   const quarantine = isQuarantineRule(rule);
   // Quarantine blocks around the clock and covers no group: it is paused, never allowed.
   if (quarantine && (action === "allow" || action === "disallow")) throw builtInError();
   const link = target.groupId ? rule.groups.find((item) => item.groupId === target.groupId) : undefined;
-  if (target.groupId && !link) throw new ApiError(404, "not_found", "That group does not have this rule.");
+  if (target.groupId && !link) throw new ApiError(404, "not_found", say("errors.ruleNotOnGroup"));
   const state = link ?? rule;
   const now = new Date();
 
@@ -87,12 +88,12 @@ export async function liftRule(
     if (state.pauseActive && state.pauseKind === kind) data = CLEARED;
   } else {
     const enabled = quarantine ? (await loadHousehold()).quarantineEnforced : rule.enabled;
-    if (!enabled) throw new ApiError(409, "rule_off", "This rule is off.");
+    if (!enabled) throw new ApiError(409, "rule_off", say("errors.ruleOff"));
     if (action === "extend") {
       // A pause that has ended is over, whether or not sync has cleared it yet.
       const paused = state.pauseKind === RuleLiftKind.pause && isSuspended({ active: state.pauseActive, until: state.pauseUntil }, now);
-      if (!paused) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
-      if (!state.pauseUntil) throw new ApiError(409, "indefinite", "An indefinite pause has no expiry to extend.");
+      if (!paused) throw new ApiError(409, "not_paused", say("errors.pauseNotActive"));
+      if (!state.pauseUntil) throw new ApiError(409, "indefinite", say("errors.pauseIndefinite"));
       data = { pauseUntil: extendSuspensionUntil(state.pauseUntil, now, body.minutes! * 60_000) };
     } else {
       const { until: requested } = body;
@@ -100,12 +101,12 @@ export async function liftRule(
       if (action === "allow" && requested === undefined) {
         // Until the windows active now end; an always-on rule never does, so until disallowed.
         const ends = activeWindowsEnd(ruleInternetWindows(rule), now, (await loadHousehold()).timezone);
-        if (ends === undefined) throw new ApiError(409, "not_in_window", "This rule is not blocking now.");
+        if (ends === undefined) throw new ApiError(409, "not_in_window", say("errors.ruleNotBlocking"));
         until = ends;
       } else {
         until = requested ? new Date(requested) : null;
       }
-      if (until && until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
+      if (until && until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", say("errors.liftUntilPast"));
       const actor = sessionActor(session);
       data = {
         pauseActive: true,
@@ -148,10 +149,10 @@ function builtInError(which: BuiltInRule = "quarantine"): ApiError {
     409,
     "rule_built_in",
     which === "dns"
-      ? "Lock DNS is built in: it can be switched, paused and allowed, and what it applies to changed, but nothing else edited, and it cannot be deleted."
+      ? say("errors.ruleBuiltInDns")
       : which === "countries"
-        ? "Block countries is built in: its countries and what it applies to can change, and it can be switched, paused and allowed, but it can't be renamed, rescheduled or deleted."
-        : "Quarantine is built in: it can be paused, extended and resumed, but not edited, deleted or allowed.",
+        ? say("errors.ruleBuiltInCountries")
+        : say("errors.ruleBuiltInQuarantine"),
   );
 }
 
@@ -170,10 +171,10 @@ async function switchQuarantineRule(
   if (session.device) {
     const verb = method === "POST" ? `/${enabled ? "on" : "off"}` : "";
     const refused = deviceScopeRefusal(session.device, method, `/api/v1/rules/${QUARANTINE_RULE_ID}${verb}`);
-    if (refused) throw new ResponseRefusal(refused);
+    if (refused) throw refused;
   }
   const locked = demoLocked();
-  if (locked) throw new ResponseRefusal(locked);
+  if (locked) throw locked;
   await setQuarantineEnforced(enabled);
   const change = await enqueueChange("quarantine");
   const rule = await prisma().rule.findUniqueOrThrow({ where: { id: QUARANTINE_RULE_ID }, include: ruleInclude });
@@ -189,14 +190,14 @@ export async function readLiftBody(
     const read = await readJson(request);
     if (!read.ok) return read;
     const parsed = ExtendBody.safeParse(read.value);
-    if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "minutes must be a positive integer.") };
+    if (!parsed.success) return { ok: false, response: jsonError(request, 400, "invalid_request", say("errors.liftMinutes")) };
     return { ok: true, body: parsed.data };
   }
   if (action === "pause" || action === "allow") {
     const read = await readOptionalJson(request);
     if (!read.ok) return read;
     const parsed = UntilBody.safeParse(read.value);
-    if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", `Invalid ${action} request.`) };
+    if (!parsed.success) return { ok: false, response: jsonError(request, 400, "invalid_request", action === "pause" ? say("errors.liftPauseInvalid") : say("errors.liftAllowInvalid")) };
     return { ok: true, body: parsed.data };
   }
   if (action === "resume") {
@@ -204,7 +205,7 @@ export async function readLiftBody(
     const read = await readOptionalJson(request);
     if (!read.ok) return read;
     const parsed = ResumeBody.safeParse(read.value ?? {});
-    if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", "Invalid resume request.") };
+    if (!parsed.success) return { ok: false, response: jsonError(request, 400, "invalid_request", say("errors.liftResumeInvalid")) };
     return { ok: true, body: parsed.data };
   }
   return { ok: true, body: {} };
@@ -220,7 +221,7 @@ async function readOptionalJson(request: Request): Promise<{ ok: true; value: un
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {
-    return { ok: false, response: jsonError(400, "invalid_json", "Request body must be JSON.") };
+    return { ok: false, response: jsonError(request, 400, "invalid_json", say("errors.jsonBody")) };
   }
 }
 
@@ -272,10 +273,10 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
       return { rule: await presentRule(rule), change };
     });
   }
-  if (patch.countries !== undefined) throw new ApiError(400, "invalid_request", "Only Block countries has countries.");
-  if (patch.blockPrivateRelay !== undefined) throw new ApiError(400, "invalid_request", "Only Lock DNS turns off iCloud Private Relay.");
+  if (patch.countries !== undefined) throw new ApiError(400, "invalid_request", say("errors.ruleCountriesOnly"));
+  if (patch.blockPrivateRelay !== undefined) throw new ApiError(400, "invalid_request", say("errors.rulePrivateRelayOnly"));
   if (patch.scope !== undefined && patch.scope !== existing.scope) {
-    throw new ApiError(400, "invalid_request", "A rule's scope can't change. Make a new rule to cover something else.");
+    throw new ApiError(400, "invalid_request", say("errors.ruleScopeFixed"));
   }
   const current = await presentRule(existing);
   return refusingRuleInput(async () => {

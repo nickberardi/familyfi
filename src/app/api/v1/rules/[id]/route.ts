@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { deleteRule, updateRule } from "@/server/rule-lifts";
@@ -15,7 +16,7 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function PATCH(request: Request, ctx: Ctx) {
   return withMutation(request, async (session) => {
     const { id } = await ctx.params;
-    const parsed = await readBody(request, RuleUpdateBody, "Invalid rule update.");
+    const parsed = await readBody(request, RuleUpdateBody, say("errors.ruleUpdateInvalid"));
     if (!parsed.ok) return parsed.response;
     return Response.json(await updateRule(session, id, parsed.data));
   });

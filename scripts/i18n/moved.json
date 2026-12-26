@@ -118,7 +118,6 @@
   "src/lib/countries-editor.ts",
   "src/lib/countries.ts",
   "src/lib/day-timeline.ts",
-  "src/lib/demo.ts",
   "src/lib/device-assign.ts",
   "src/lib/device-detail.ts",
   "src/lib/device-list.ts",

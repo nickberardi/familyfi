@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { deleteAccount, getAccount, updateAccount } from "@/server/accounts";
@@ -21,7 +22,7 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function PUT(request: Request, ctx: Ctx) {
   return withMutation(request, async () => {
     const { id } = await ctx.params;
-    const parsed = await readBody(request, Update, "Invalid account update.");
+    const parsed = await readBody(request, Update, say("errors.accountUpdateInvalid"));
     if (!parsed.ok) return parsed.response;
     return Response.json(await updateAccount(id, parsed.data));
   }, { demoLock: true });

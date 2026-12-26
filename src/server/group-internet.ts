@@ -1,4 +1,5 @@
 import { RuleKind, RuleLiftKind, RuleMode, RuleScope, type Ask } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerAsks, blockedBeyondPause, claimAsk, endEarlierUnblockYes, followPause, tellAnsweredAsks } from "./asks";
 import { isFullApp, isHomeAssistant } from "./device-scope";
@@ -34,7 +35,7 @@ export async function liftGroupInternet(
   answering?: string,
 ) {
   const existing = await prisma().group.findUnique({ where: { id: groupId }, include: groupInclude });
-  if (!existing) throw new ApiError(404, "not_found", "Group not found.");
+  if (!existing) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   const now = new Date();
   const actor = sessionActor(session);
@@ -46,7 +47,7 @@ export async function liftGroupInternet(
 
   const until = (requested: string | null | undefined): Date | null => {
     const value = requested ? new Date(requested) : null;
-    if (value && value.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
+    if (value && value.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", say("errors.liftUntilPast"));
     return value;
   };
 
@@ -75,9 +76,9 @@ export async function liftGroupInternet(
     await followPause(groupId);
   } else if (action === "resume" && body.until) {
     // A break, never a parent's own resume: only a yes to a child's ask carries a time.
-    if (!answering) throw new ApiError(400, "invalid_request", "until on resume answers an ask from FamilyFi Me, with its askId.");
+    if (!answering) throw new ApiError(400, "invalid_request", say("errors.liftResumeUntil"));
     const end = until(body.until)!;
-    if (!block || !set) throw new ApiError(409, "not_paused", "There is no pause to lift.");
+    if (!block || !set) throw new ApiError(409, "not_paused", say("errors.pauseNone"));
     if (block.expiresAt && end.getTime() >= block.expiresAt.getTime()) {
       // The pause would end first: the yes ends it, as a resume does.
       await prisma().rule.update({ where: { id: block.id }, data: BLOCK_CLEARED });
@@ -96,8 +97,8 @@ export async function liftGroupInternet(
       await answerAsks(session, groupId, { pause: true });
     }
   } else if (action === "extend") {
-    if (!block || !set) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
-    if (!block.expiresAt) throw new ApiError(409, "indefinite", "An indefinite pause has no expiry to extend.");
+    if (!block || !set) throw new ApiError(409, "not_paused", say("errors.pauseNotActive"));
+    if (!block.expiresAt) throw new ApiError(409, "indefinite", say("errors.pauseIndefinite"));
     const extended = extendSuspensionUntil(block.expiresAt, now, body.minutes! * 60_000);
     // Only over the pause it read: another write that landed meanwhile refuses this one.
     const written = await prisma().rule.updateMany({ where: { id: block.id, enabled: true, expiresAt: block.expiresAt }, data: { expiresAt: extended } });
@@ -115,7 +116,7 @@ export async function liftGroupInternet(
     );
     // By default each rule is lifted until its own active windows end; only those blocking now.
     const targets = rules.filter(({ rule }) => body.until !== undefined || ends.get(rule.id) !== undefined);
-    if (targets.length === 0 && body.until === undefined) throw new ApiError(409, "not_in_window", "No internet rule is blocking this group now.");
+    if (targets.length === 0 && body.until === undefined) throw new ApiError(409, "not_in_window", say("errors.noInternetRuleBlocking"));
     await prisma().$transaction(async (tx) => {
       for (const { rule } of targets) {
         await tx.ruleGroup.update({
@@ -174,12 +175,12 @@ type AnsweringSession = Parameters<typeof liftRule>[0] & {
 async function liftForAsk(session: AnsweringSession, action: LiftAction, target: { groupId: string; ruleId: string }, body: LiftBody) {
   const internet = target.ruleId === INTERNET_RULE_ID;
   const about = action === "resume" && internet ? "pause" : action === "allow" && !internet ? "rule" : null;
-  if (!about) throw new ApiError(400, "invalid_request", "askId answers an ask with the group's resume on internet, or allow on the rule it asks about.");
+  if (!about) throw new ApiError(400, "invalid_request", say("errors.liftAskId"));
   // A parent answers by the ask's id, as only a parent says no: in a browser, in their app, or through
   // Home Assistant acting for them; never a Watch, the app's controls or an agent.
   const device = session.device;
   const administrator = (!device || isFullApp(device) || isHomeAssistant(device)) && (session.account?.kind === "recovery" || session.account?.isAdmin === true);
-  if (!administrator) throw new ApiError(403, "administrator_required", "A FamilyFi administrator answers an ask for more time.");
+  if (!administrator) throw new ApiError(403, "administrator_required", say("errors.askAdministrator"));
   return withTransaction(async () => {
     // Household first, as an import takes it: the yes's revision bump then never deadlocks against one.
     await lockHousehold(prisma());
@@ -188,7 +189,7 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
       const group = await prisma().group.findUnique({ where: { id: target.groupId }, include: groupInclude });
       const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
       if (group && blockedBeyondPause(group, new Date(), household.timezone)) {
-        throw new ApiError(409, "still_blocked", "Resume ends only the pause, and another rule blocks this group too. Answer with its Unblock.");
+        throw new ApiError(409, "still_blocked", say("errors.pauseStillBlocked"));
       }
     }
     const ask = await claimAsk(session, body.askId!, { groupId: target.groupId, about, ruleId: target.ruleId });
@@ -200,14 +201,14 @@ async function liftForAsk(session: AnsweringSession, action: LiftAction, target:
 
   async function liftRuleForAsk(ask: Ask, rest: LiftBody) {
     const rule = await prisma().rule.findUnique({ where: { id: target.ruleId }, include: { windows: true } });
-    if (!rule) throw new ApiError(404, "not_found", "Rule not found.");
+    if (!rule) throw new ApiError(404, "not_found", say("errors.ruleNotFound"));
     const now = new Date();
     const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
     // A yes lifts the window that is on, or the one starting within the heads-up's five minutes, from
     // its start, and never past its end.
     const window = askableWindows(ruleInternetWindows(rule), now, household.timezone, household.askAheadMinutes);
     const windowEnd = window?.end;
-    if (!window || !windowEnd) throw new ApiError(409, "not_in_window", "This rule is not blocking now.");
+    if (!window || !windowEnd) throw new ApiError(409, "not_in_window", say("errors.ruleNotBlocking"));
     const wanted = body.until === undefined ? new Date(window.from.getTime() + (ask.minutes ?? 0) * 60_000) : body.until ? new Date(body.until) : null;
     const until = windowEnd && (!wanted || windowEnd < wanted) ? windowEnd : wanted;
     return await liftRule(session, action, target, { ...rest, until: until?.toISOString() ?? null });

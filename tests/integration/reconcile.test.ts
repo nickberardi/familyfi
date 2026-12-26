@@ -352,7 +352,7 @@ describe("reconciliation against mocked UniFi", () => {
     await runReconcileOnce();
     expect(client.state.policies.find((policy) => policy.id === recorded.unifiPolicyId)!.schedule).toEqual(schedule);
     expect((await prisma().rulePolicy.findUniqueOrThrow({ where: { id: recorded.id } })).gatewayDrift).toEqual([{ field: "schedule", familyfi: "scheduled", gateway: "always" }]);
-    const note = (await checkupState()).findings.find((finding) => finding.check === "gateway_drift")!;
+    const note = (await checkupState(ENGLISH)).findings.find((finding) => finding.check === "gateway_drift")!;
     expect(note.id).toBe(`gateway_drift:${recorded.ruleId}`);
     expect(note.details.drift).toMatchObject({ rule: { id: recorded.ruleId, name: recorded.rule.name }, putBack: true });
     expect(note.details.drift).not.toHaveProperty("group");
@@ -553,7 +553,7 @@ describe("reconciliation against mocked UniFi", () => {
     const run = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } });
     expect(run?.error).toBe(household.connectionError);
     // The Sync card tells this failure as a key UniFi refused, without repeating the stored words beneath.
-    expect(syncProblem((await syncStatus()) as unknown as SyncStatus, ENGLISH)).toMatchObject({ title: "UniFi refused the API key", detail: null });
+    expect(syncProblem((await syncStatus({}, ENGLISH)) as unknown as SyncStatus, ENGLISH)).toMatchObject({ title: "UniFi refused the API key", detail: null });
   });
 
   it("does not run while another owner holds the lock", async () => {

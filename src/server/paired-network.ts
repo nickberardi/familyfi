@@ -1,4 +1,5 @@
 import { AssignmentState, NetworkMacSource, type PairedDevice } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { HOME_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 import { NETWORK_LINKED_CLIENTS, isNetworkLinked } from "@/lib/paired-app";
 import { enqueueChange } from "./changes";
@@ -123,15 +124,15 @@ export async function noteClaimAddress(id: string, address: string | null): Prom
  */
 export async function chooseNetworkDevice(id: string, input: { networkMac?: string | null; notThisMac?: string }): Promise<void> {
   const device = await prisma().pairedDevice.findUnique({ where: { id } });
-  if (!device || device.revokedAt) throw new ApiError(404, "not_found", "Paired device not found.");
+  if (!device || device.revokedAt) throw new ApiError(404, "not_found", say("errors.pairedDeviceNotFound"));
   if (!isNetworkLinked(device.clientType)) {
-    throw new ApiError(400, "invalid_request", `Only ${NETWORK_LINKED_CLIENTS.join(", ")} run on a device on the network.`);
+    throw new ApiError(400, "invalid_request", say("errors.pairedDeviceNotOnNetwork", { types: NETWORK_LINKED_CLIENTS.join(", ") }));
   }
   const mac = (raw: string) => {
     try {
       return normalizeMac(raw);
     } catch {
-      throw new ApiError(400, "invalid_mac", "MAC address must contain 12 hex digits.");
+      throw new ApiError(400, "invalid_mac", say("errors.macInvalid"));
     }
   };
   if (input.notThisMac !== undefined) {
@@ -149,7 +150,7 @@ export async function chooseNetworkDevice(id: string, input: { networkMac?: stri
     return;
   }
   const chosen = mac(input.networkMac);
-  if (!(await prisma().device.findUnique({ where: { mac: chosen }, select: { mac: true } }))) throw new ApiError(404, "not_found", "Device not found.");
+  if (!(await prisma().device.findUnique({ where: { mac: chosen }, select: { mac: true } }))) throw new ApiError(404, "not_found", say("errors.deviceNotFound"));
   const updated = await prisma().pairedDevice.update({
     where: { id },
     data: { networkMac: chosen, networkMacSource: NetworkMacSource.chosen, ...(device.notThisMac === chosen ? { notThisMac: null } : {}) },
@@ -234,7 +235,7 @@ export async function refuseMoveFromOwner(mac: string, currentGroupId: string | 
     throw new ApiError(
       409,
       "paired_device_locked",
-      `${link.displayName} runs ${link.person ? `${link.person}’s` : "a"} paired app, so it stays in ${link.person ?? "their group"}. Send override: true to move it anyway.`,
+      link.person ? say("errors.deviceRunsPersonsApp", { device: link.displayName, person: link.person }) : say("errors.deviceRunsPairedApp", { device: link.displayName }),
     );
   }
 }

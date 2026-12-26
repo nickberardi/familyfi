@@ -1,4 +1,5 @@
 import type { Household, Prisma } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { isSetupStepId, liveSetupDone, SETUP_STEP_IDS, SKIPPABLE_SETUP_STEPS, type HouseholdSetup, type SetupStepId } from "@/lib/setup-steps";
 import { listAccounts } from "./accounts";
 import { prisma } from "./db";
@@ -61,7 +62,7 @@ export async function skipSetupStep(id: string): Promise<void> {
 /** Refuses a step the household can't skip, before anything is written. */
 export function assertSkippable(id: string): void {
   if (!isSetupStepId(id) || !SKIPPABLE_SETUP_STEPS.includes(id as SetupStepId)) {
-    throw new ApiError(400, "invalid_setup_step", "That setup step can't be skipped.");
+    throw new ApiError(400, "invalid_setup_step", say("errors.setupStepNotSkipped"));
   }
 }
 
