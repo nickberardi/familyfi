@@ -1,19 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useWords } from "@/i18n/WordsProvider";
 import { Modal } from "@/components/ui/Modal";
 import { Icon } from "@/components/ui/Icon";
 import { Segmented } from "@/components/ui/Segmented";
 import { PRIMARY_BUTTON } from "@/components/pair/SheetFrame";
 import { SOURCE_URL } from "@/lib/nav";
 import { appVersionLabel } from "@/lib/version";
+import { Marked, VALUE } from "@/ui/Marked";
 
 type AboutTab = "about" | "start";
-
-const TABS = [
-  { value: "about", label: "About" },
-  { value: "start", label: "Get started" },
-] as const;
 
 /**
  * What FamilyFi is, its licence and who made it, opened from the lockup or the "About
@@ -22,6 +19,11 @@ const TABS = [
  */
 export function AboutSheet({ demo, onClose }: { demo: boolean; onClose: () => void }) {
   const [tab, setTab] = useState<AboutTab>("about");
+  const { t } = useWords();
+  const tabs = [
+    { value: "about", label: t("shell.about") },
+    { value: "start", label: t("shell.aboutStart") },
+  ] as const;
   const shown = demo ? tab : "about";
 
   return (
@@ -29,50 +31,48 @@ export function AboutSheet({ demo, onClose }: { demo: boolean; onClose: () => vo
       <div className="grid gap-3.5 p-[18px]">
         <div>
           <h2 id="about-title" className="m-0 text-[17px] font-semibold tracking-tight text-[var(--ff-ink)]">
-            About FamilyFi
+            {t("shell.aboutFamilyFi")}
           </h2>
           <p className="mt-1 mb-0 text-[14px] leading-5 text-pretty text-[var(--ff-muted)]">
-            Family internet controls for a UniFi gateway. One deployment, one household.
+            {t("shell.aboutSub")}
           </p>
         </div>
 
-        {demo ? <Segmented name="About sections" value={tab} segments={TABS} onChange={setTab} grow /> : null}
+        {demo ? <Segmented name={t("shell.aboutSections")} value={tab} segments={tabs} onChange={setTab} grow /> : null}
 
         {shown === "about" ? (
           <div className={`flex flex-col gap-3.5 ${demo ? "min-h-[236px]" : ""}`}>
             <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-ink)]">
-              UniFi gives you firewall policies and client lists, but bedtime, homework hours and &ldquo;who owns this
-              new iPad?&rdquo; are still rules you have to remember. FamilyFi is the household layer: groups of people
-              and things, rules and their schedules, and quarantined unknowns. Your own UniFi policies are never
-              touched.
+              {t("shell.aboutBody")}
             </p>
             <div className="flex flex-col gap-0.5 rounded-[10px] border border-[var(--ff-hairline-card)] px-3.5 py-3">
-              <span className="text-[14px] font-semibold text-[var(--ff-ink)]">Business Source License 1.1</span>
+              <span className="text-[14px] font-semibold text-[var(--ff-ink)]">
+                Business Source License 1.1{/* not shown: the license's name */}
+              </span>
               <span className="text-[14px] leading-[20px] text-pretty text-[var(--ff-muted)]">
-                Source-available. Free for one household&rsquo;s UniFi network. Hosting or reselling it for others
-                needs a commercial license. Each version becomes GPL v3 four years after it is published.
+                {t("shell.aboutLicense")}
               </span>
             </div>
             <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-muted)]">
-              FamilyFi is independent and not affiliated with Ubiquiti, Inc. UniFi is a trademark of Ubiquiti, Inc.
+              {t("shell.aboutTrademark")}
             </p>
           </div>
         ) : (
           <div className="flex min-h-[236px] flex-col gap-3">
             <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-ink)]">
-              This is a demo. To run FamilyFi for your household, install it with Docker on a machine on your network,
-              not on the gateway.
+              {t("shell.aboutDemo")}
             </p>
             <pre
               className="m-0 overflow-x-auto rounded-[10px] px-3.5 py-3 font-mono text-[14px] leading-[20px] whitespace-pre-wrap text-[var(--ff-ink)]"
               style={{ background: "var(--ff-field)" }}
             >
-              {"cp .env.example .env\n# Set POSTGRES_PASSWORD.\nmake docker-up     # pulls ghcr.io/nickberardi/familyfi"}
+              {"cp .env.example .env\n# Set POSTGRES_PASSWORD.\nmake docker-up     # pulls ghcr.io/nickberardi/familyfi"}{/* not shown: commands to copy */}
             </pre>
             <p className="m-0 text-[14px] leading-[20px] text-pretty text-[var(--ff-muted)]">
-              Starts the published image with PostgreSQL. Open <code className="font-mono">http://localhost:7001</code>{" "}
-              and sign in as admin with the recovery password from <code className="font-mono">make docker-logs</code>.
-              Then paste a UniFi Network Integration API key in Settings.
+              <Marked
+                text={t("shell.aboutDemoOpen", { address: "http://localhost:7001", command: "make docker-logs" })} // not shown: an address and a command
+                mark={(code) => <code className="font-mono">{code}</code>}
+              />
             </p>
           </div>
         )}
@@ -80,7 +80,10 @@ export function AboutSheet({ demo, onClose }: { demo: boolean; onClose: () => vo
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <span className="font-mono text-[14px] text-[var(--ff-muted)]">{appVersionLabel()}</span>
           <span className="text-[14px] text-[var(--ff-muted)]">
-            Made by <span className="font-semibold text-[var(--ff-ink)]">Nick Berardi</span>
+            <Marked
+              text={t("shell.aboutMadeBy", { name: VALUE })}
+              value={<span className="font-semibold text-[var(--ff-ink)]">Nick Berardi</span>} // not shown: a name
+            />
           </span>
           <a
             href={SOURCE_URL}
@@ -89,11 +92,11 @@ export function AboutSheet({ demo, onClose }: { demo: boolean; onClose: () => vo
             className="flex items-center gap-1.5 text-[14px] font-semibold whitespace-nowrap text-[var(--ff-accent)]"
           >
             <Icon name="github-logo" size={15} />
-            View source
+            {t("shell.aboutSource")}
           </a>
           <div className="flex-1" />
           <button type="button" autoFocus onClick={onClose} className={PRIMARY_BUTTON}>
-            Done
+            {t("shell.done")}
           </button>
         </div>
       </div>
