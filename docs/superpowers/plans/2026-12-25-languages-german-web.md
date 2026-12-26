@@ -90,12 +90,12 @@ No column, table or migration. A sentence FamilyFi saves becomes a key and value
 - Values are text and numbers only. No saved sentence holds a time, so none is saved with a time zone.
 - `checkupError` keeps today's English. Only FamilyFi's own sentences there become keys; a raw error stays raw.
 - `syncErrorText` decides whether to log by comparing the English sentences, as today.
-- The writers include `policy-coverage.ts`, `unifi/base-url.ts`, `unifi/connection.ts`, `unifi/errors.ts`, `upstream/discovery.ts`, `upstream/plain-dns.ts`, `upstream/probe.ts`, `leftover-policies.ts` and `tunnel/remote-access.ts` (held in memory), besides those in the plan's Task 3. `upstream/doh.ts` keeps its own sentences, which are never shown, but its shared `wireResolver` must pass a key from `plain-dns.ts` through instead of turning it into text.
+- The writers include `policy-coverage.ts`, `unifi/base-url.ts`, `unifi/connection.ts`, `unifi/errors.ts`, `upstream/discovery.ts`, `upstream/plain-dns.ts`, `upstream/probe.ts`, `leftover-policies.ts` and `tunnel/remote-access.ts` (held in memory), besides those in the plan's Task 3. `upstream/doh.ts` and `upstream/dns-message.ts` too: a plain-DNS check shows their sentences in `networks[].servers[].error`, so those have keys, and the shared `wireResolver` passes a key through instead of turning it into text.
 - The contract's prose changes with it, `docs/api.md`'s exact `Vary` value included.
 
 **Costs, from the first release that has this, for English households too:**
 
-- *Going back to an earlier version without restoring the backup* shows raw text in place of an error: until the next pass or check for `SyncRun.error`, `connectionError` and `checkupError`; until that route is checked or changed for `checkMessage`; until the next install for `updateError`; and until 30 newer changes push it out for `ChangeResult.error`. The documented way back restores the backup, and shows none.
+- *Going back to an earlier version without restoring the backup* shows raw text in place of an error: until the next pass or check for `SyncRun.error`, `connectionError` and `checkupError`; until that route is checked or changed for `checkMessage`; until the next install for `updateError`; and until 30 newer changes push it out of Sync's list for `ChangeResult.error`. That one also stays raw in `ConnectionStatus.lastChange` until that person's next change, and in `GET /changes/{id}` for good; no web screen draws either from an old row. The documented way back restores the backup, and shows none.
 - There too, a filter check's reasons show nothing, and Checkup's note about a leftover policy can read "[object Object]" until its next run, about an hour later.
 
 ## Files
