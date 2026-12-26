@@ -82,15 +82,16 @@ function readCollapsed(): string {
 
 function parseCollapsed(raw: string): string[] {
   try {
-    const titles: unknown = JSON.parse(raw);
-    return Array.isArray(titles) ? titles.filter((title): title is string => typeof title === "string") : [];
+    const ids: unknown = JSON.parse(raw);
+    // Browsers that stored the titles ("Household") read as the ids, which are the titles in lower case.
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string").map((id) => id.toLowerCase()) : [];
   } catch {
     return [];
   }
 }
 
-function writeCollapsed(titles: readonly string[]) {
-  const raw = JSON.stringify(titles);
+function writeCollapsed(ids: readonly string[]) {
+  const raw = JSON.stringify(ids);
   try {
     window.localStorage.setItem(COLLAPSED_KEY, raw);
     collapsedInMemory = null;
@@ -110,7 +111,7 @@ function subscribeCollapsed(listener: () => void) {
   };
 }
 
-function useCollapsedSections(): [ReadonlySet<string>, (titles: readonly string[]) => void] {
+function useCollapsedSections(): [ReadonlySet<string>, (ids: readonly string[]) => void] {
   const raw = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => "[]");
   const collapsed = useMemo(() => new Set(parseCollapsed(raw)), [raw]);
   return [collapsed, writeCollapsed];
@@ -165,27 +166,27 @@ function NavGroups({
   // other list (rail or drawer) also reads.
   useEffect(() => {
     // Setup counted as shown, so being on it opens Household even once its last step is done.
-    const current = NAV.find((group) => navItems(group.title, { setupSteps: 1 }).some((item) => isActive(pathname, item.href)));
-    const titles = parseCollapsed(readCollapsed());
-    if (current && titles.includes(current.title)) {
-      writeCollapsed(titles.filter((title) => title !== current.title));
+    const current = NAV.find((group) => navItems(group.id, { setupSteps: 1 }).some((item) => isActive(pathname, item.href)));
+    const ids = parseCollapsed(readCollapsed());
+    if (current && ids.includes(current.id)) {
+      writeCollapsed(ids.filter((id) => id !== current.id));
     }
   }, [pathname]);
 
   return (
     <>
       {NAV.map((group) => {
-        const closed = collapsed.has(group.title);
-        const id = `${idPrefix}-${group.title.toLowerCase()}`;
-        const { total, tone } = navGroupBadge(group.title, counts);
+        const closed = collapsed.has(group.id);
+        const id = `${idPrefix}-${group.id}`;
+        const { total, tone } = navGroupBadge(group.id, counts);
         return (
-          <div key={group.title} className={closed ? "mb-2 last:mb-0" : "mb-5 last:mb-0"}>
+          <div key={group.id} className={closed ? "mb-2 last:mb-0" : "mb-5 last:mb-0"}>
             <button
               type="button"
               aria-expanded={!closed}
               aria-controls={id}
               onClick={() =>
-                setCollapsed(closed ? [...collapsed].filter((title) => title !== group.title) : [...collapsed, group.title])
+                setCollapsed(closed ? [...collapsed].filter((other) => other !== group.id) : [...collapsed, group.id])
               }
               className="flex w-full items-center gap-1.5 rounded-[7px] border-0 bg-transparent px-2.5 pb-1.5 text-left text-[14px] font-semibold tracking-wide text-[var(--ff-muted)] uppercase"
             >
@@ -194,7 +195,7 @@ function NavGroups({
               <Icon name={closed ? "caret-right" : "caret-down"} size={14} />
             </button>
             <div id={id} hidden={closed} className="flex flex-col gap-px">
-              {navItems(group.title, counts).map((item) => {
+              {navItems(group.id, counts).map((item) => {
                 const active = isActive(pathname, item.href);
                 const badge = navBadge(item.href, counts);
                 return (

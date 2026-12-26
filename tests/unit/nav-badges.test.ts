@@ -23,16 +23,16 @@ describe("navigation badges", () => {
   });
 
   it("totals a group, urgent only when an urgent badge counts", () => {
-    expect(navGroupBadge("Network", { ...none, checkupProblems: 2 })).toEqual({ total: 2, tone: "paused" });
-    expect(navGroupBadge("Network", { ...none, checkupProblems: 2, unassignedCount: 1 })).toEqual({ total: 3, tone: "danger" });
-    expect(navGroupBadge("Household", { ...none, familyNeedsDevices: 1 })).toEqual({ total: 1, tone: "paused" });
-    expect(navGroupBadge("System", { ...none, syncFailed: true })).toEqual({ total: 1, tone: "danger" });
-    expect(navGroupBadge("System", none)).toEqual({ total: 0, tone: "paused" });
+    expect(navGroupBadge("network", { ...none, checkupProblems: 2 })).toEqual({ total: 2, tone: "paused" });
+    expect(navGroupBadge("network", { ...none, checkupProblems: 2, unassignedCount: 1 })).toEqual({ total: 3, tone: "danger" });
+    expect(navGroupBadge("household", { ...none, familyNeedsDevices: 1 })).toEqual({ total: 1, tone: "paused" });
+    expect(navGroupBadge("system", { ...none, syncFailed: true })).toEqual({ total: 1, tone: "danger" });
+    expect(navGroupBadge("system", none)).toEqual({ total: 0, tone: "paused" });
   });
 
   it("leaves out a destination badged somewhere else", () => {
     // The app's Devices tab carries its own count, so the Network section's does not repeat it.
-    expect(navGroupBadge("Network", { ...none, checkupProblems: 2, unassignedCount: 5 }, ["/devices"])).toEqual({ total: 2, tone: "paused" });
+    expect(navGroupBadge("network", { ...none, checkupProblems: 2, unassignedCount: 5 }, ["/devices"])).toEqual({ total: 2, tone: "paused" });
   });
 
   it("lists the three pairing pages in a Pairing group between Network and System, Pair Agent on the web only", () => {

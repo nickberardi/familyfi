@@ -111,10 +111,10 @@ describe("Setup in the navigation", () => {
   const none: NavCounts = { unassignedCount: 0, familyNeedsDevices: 0, syncFailed: false, checkupProblems: 0 };
 
   it("leads Household only while steps are left, with their count as a calm badge", () => {
-    expect(navItems("Household", none).map((item) => item.href)).toEqual(["/family", "/things"]);
-    expect(navItems("Household", { setupSteps: 3 }).map((item) => item.href)).toEqual([SETUP_NAV_ITEM.href, "/family", "/things"]);
+    expect(navItems("household", none).map((item) => item.href)).toEqual(["/family", "/things"]);
+    expect(navItems("household", { setupSteps: 3 }).map((item) => item.href)).toEqual([SETUP_NAV_ITEM.href, "/family", "/things"]);
     expect(navBadge(SETUP_NAV_ITEM.href, { ...none, setupSteps: 3 })).toBe(3);
     expect(navBadgeTone(SETUP_NAV_ITEM.href)).toBe("paused");
-    expect(navGroupBadge("Household", { ...none, setupSteps: 3, familyNeedsDevices: 1 })).toEqual({ total: 4, tone: "paused" });
+    expect(navGroupBadge("household", { ...none, setupSteps: 3, familyNeedsDevices: 1 })).toEqual({ total: 4, tone: "paused" });
   });
 });

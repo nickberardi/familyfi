@@ -134,13 +134,14 @@ export async function signedEndpointManifest(options: { deviceId?: string | null
 
 /** A route is a bare HTTPS origin: no credentials, path, query or fragment. */
 export function httpsOrigin(value: string): URL {
+  const refused = () => Object.assign(new Error("Endpoint must be an absolute HTTPS origin."), { code: "not_https_origin" });
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new Error("Endpoint must be an absolute HTTPS origin.");
+    throw refused();
   }
-  if (!isServerOrigin(value)) throw new Error("Endpoint must be an absolute HTTPS origin.");
+  if (!isServerOrigin(value)) throw refused();
   return url;
 }
 

@@ -25,13 +25,13 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   // An agent acts as whoever connects it, and nothing acts as the built-in admin.
   const recovery = useAppData().session?.kind === "recovery";
   const [place, setPlace] = useState<AgentPlace>("assistant");
-  const [name, setName] = useState("AI assistant");
+  // Null until the person types a name: until then it is the place's own.
+  const [typedName, setName] = useState<string | null>(null);
+  const name = typedName ?? (place === "assistant" ? "AI assistant" : "AI agent");
   const [scope, setScope] = useState<AgentScope>("agent:rulesOnly");
   const scopes = agentScopesFor(place);
   const choosePlace = (next: AgentPlace) => {
     setPlace(next);
-    // A name nobody typed follows the place.
-    if (name === "AI assistant" || name === "AI agent") setName(next === "home" ? "AI agent" : "AI assistant");
     // Full access works on the home network only; each place starts on its widest scope.
     setScope(next === "home" ? "agent:full" : "agent:rulesOnly");
   };

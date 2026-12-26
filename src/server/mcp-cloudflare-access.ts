@@ -91,6 +91,12 @@ function key(identity: CloudflareAccessIdentity) {
 
 const ENDED = "FamilyFi ended this connection. Ask the person for a new pairing code from Connect an agent, with Rules only or Read only, then call connect.";
 
+/**
+ * The refusal for a sign-in that has ended, told apart by its type: a `code` would be written before
+ * the message in what the assistant reads.
+ */
+class ConnectionEnded extends FamilyFiError {}
+
 /** Stores an agent's newest refresh token; on failure it stays in `unsaved` for the next call to save. */
 async function saveRefresh(identity: CloudflareAccessIdentity, deviceId: string, refreshToken: string) {
   try {
@@ -169,7 +175,7 @@ export async function serveCloudflareAccessMcp(request: Request) {
         const bearer = await bearerFor(identity, linked.id, attempt > 0);
         if (!bearer) {
           device = null;
-          throw new FamilyFiError(ENDED);
+          throw new ConnectionEnded(ENDED);
         }
         try {
           return await callAsAgent(`Bearer ${bearer}`, true, method, path, json);
@@ -208,7 +214,7 @@ export async function serveCloudflareAccessMcp(request: Request) {
         await this.request("DELETE", `/api/v1/paired/devices/${encodeURIComponent(linked.id)}`);
       } catch (error) {
         // Already ended on the server: only the link is left to forget.
-        if (!(error instanceof FamilyFiError && (error.message === ENDED || error.status === 404))) throw error;
+        if (!(error instanceof ConnectionEnded || (error instanceof FamilyFiError && error.status === 404))) throw error;
       }
       // Revoking deleted the link already (src/server/connection.ts); this covers a sign-in that had ended.
       await unlink(identity, linked.id);

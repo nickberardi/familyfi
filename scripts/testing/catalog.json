@@ -532,6 +532,12 @@
         "runtime"
       ]
     },
+    "tests/unit/label-free-logic.test.ts": {
+      "categories": [
+        "display",
+        "navigation"
+      ]
+    },
     "tests/unit/nav-badges.test.ts": {
       "categories": [
         "display"

@@ -27,8 +27,11 @@ export type AskCard = {
   allow: string | null;
 };
 
-/** The windows with a sign of their own, by name; any other is the clock. FamilyFi Me draws the same signs. */
-export const WINDOW_SIGNS: Record<string, AskCard["sign"]> = { Bedtime: "moon", "Homework time": "book" };
+/** The sign of a window that has its own, by name; null is the clock. FamilyFi Me draws the same signs. */
+export function windowSign(name: string): "moon" | "book" | null {
+  if (name === "Bedtime") return "moon";
+  return name === "Homework time" ? "book" : null;
+}
 
 /** The alert's other two buttons: the answer sheet in the app, and Not now. */
 export const ASK_CARD_ANOTHER = "Another time…";
@@ -82,7 +85,7 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date): As
   // Past the window's end the sheet offers Until it ends instead, as the server caps it: the app answers.
   const until = back !== null && (end === null || back <= end) ? clock(new Date(back), timeZone) : null;
   return {
-    sign: (rule && WINDOW_SIGNS[rule]) || "clock",
+    sign: (rule && windowSign(rule)) || "clock",
     line,
     title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for`,
     asked: minutes ? lengthText(minutes) : thing ? null : "more time",

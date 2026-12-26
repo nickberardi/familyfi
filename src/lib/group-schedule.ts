@@ -130,12 +130,14 @@ export function groupScheduleRuleRows(
     // A window named like its rule ("Homework" in Homework) says nothing its title does not.
     const named = (window: InternetWindow) => (window.name.trim() && window.name.trim() !== rule.name.trim() ? `${window.name.trim()} ` : "");
     const times = windows.map((window) => `${named(window)}${windowSpan(window)}`).join(", ");
-    const days = rule.mode === "always" ? "Every day" : daysLabel(windows.flatMap((window) => window.days));
+    const days = windows.flatMap((window) => window.days);
+    // A rule on all seven days says only its times.
+    const everyDay = rule.mode === "always" || new Set(days).size === 7;
     return {
       ruleId: rule.id,
       tone,
       title,
-      times: days === "Every day" ? times : `${times} · ${days}`,
+      times: everyDay ? times : `${times} · ${daysLabel(days)}`,
       state: lifted ?? (live ? "Now" : null),
       live,
       action,
