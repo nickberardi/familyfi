@@ -25,6 +25,7 @@
   "staleHoursAgo_one": "Das war vor {{count}} Stunde. Vielleicht hat sich etwas geändert.",
   "staleHoursAgo_other": "Das war vor {{count}} Stunden. Vielleicht hat sich etwas geändert.",
   "staleYesterday": "Das war gestern. Vielleicht hat sich etwas geändert.",
+  "tileAsk": "Fragen",
   "askSending": "Wird gesendet …",
   "askNothing": "Gerade ist nichts blockiert. Du musst also um nichts bitten.",
   "askUnreachable": "FamilyFi ist gerade nicht erreichbar. Versuche es zu Hause noch einmal.",
