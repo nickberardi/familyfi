@@ -175,7 +175,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
   function gatewayTarget(site = siteValue) {
     return {
       apiKey: apiKey.trim(),
-      baseUrl: localIntegrationBaseFromHost(hostValue),
+      baseUrl: localIntegrationBaseFromHost(hostValue, words),
       siteId: site.trim() || undefined,
       // Local consoles use self-signed certificates; a household that turned checking on keeps it.
       tlsInsecure: unifi?.configured ? unifi.tlsInsecure : true,

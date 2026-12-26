@@ -6,13 +6,12 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { errorNotice, type ApiRequest, type ErrorNotice } from "@/lib/api-client";
 import { resolverScheduleLine, toggleProbeDay, type UpstreamResolverSettings } from "@/lib/upstream";
-import { CATEGORIES_COPY, canSaveResolverUrl, clearResolver, saveResolverUrl, updateResolver } from "@/lib/upstream-writes";
+import { categoriesCopy, canSaveResolverUrl, clearResolver, saveResolverUrl, updateResolver } from "@/lib/upstream-writes";
 
 import { Button } from "./Button";
 import { ErrorNote } from "./ErrorNote";
 import { useUI } from "./UIContext";
 
-const COPY = CATEGORIES_COPY.resolver;
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
 /**
@@ -34,6 +33,7 @@ export function ResolverCard({
   onChanged: () => void;
 }) {
   const words = useWords();
+  const copy = categoriesCopy(words).resolver;
   const ui = useUI();
   const [pasting, setPasting] = useState(false);
   const [url, setUrl] = useState("");
@@ -58,13 +58,13 @@ export function ResolverCard({
 
   async function setChecking(on: boolean) {
     if (!resolver) return;
-    if (!on && !(await ui.confirm({ title: COPY.turnOff.title, message: COPY.turnOff.message, confirmLabel: COPY.turnOff.confirm, destructive: true }))) return;
-    void run(() => updateResolver(request, { probeEnabled: on }), COPY.toggleFailed);
+    if (!on && !(await ui.confirm({ title: copy.turnOff.title, message: copy.turnOff.message, confirmLabel: copy.turnOff.confirm, destructive: true }))) return;
+    void run(() => updateResolver(request, { probeEnabled: on }), copy.toggleFailed);
   }
 
   async function remove() {
-    if (!(await ui.confirm({ title: COPY.removeConfirm.title, message: COPY.removeConfirm.message, confirmLabel: COPY.removeConfirm.confirm, destructive: true }))) return;
-    void run(() => clearResolver(request), COPY.clearFailed);
+    if (!(await ui.confirm({ title: copy.removeConfirm.title, message: copy.removeConfirm.message, confirmLabel: copy.removeConfirm.confirm, destructive: true }))) return;
+    void run(() => clearResolver(request), copy.clearFailed);
   }
 
   function save() {
@@ -75,7 +75,7 @@ export function ResolverCard({
           setPasting(false);
           setUrl("");
         }),
-      COPY.saveFailed,
+      copy.saveFailed,
     );
   }
 
@@ -88,15 +88,15 @@ export function ResolverCard({
     >
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
         <Text role="heading" aria-level={2} id="resolver-card-title" style={[styles.title, { fontFamily: ui.font, color: ui.color("ink") }]}>
-          {COPY.title}
+          {copy.title}
         </Text>
         {resolver?.url ? (
           <ui.Toggle
-            label={COPY.checking}
+            label={copy.checking}
             on={resolver.probeEnabled}
             onToggle={() => void setChecking(!resolver.probeEnabled)}
-            onLabel={COPY.checkingOn}
-            offLabel={COPY.checkingOff}
+            onLabel={copy.checkingOn}
+            offLabel={copy.checkingOff}
             disabled={off}
             testID="resolver-checking"
           />
@@ -105,34 +105,34 @@ export function ResolverCard({
       <View style={styles.body}>
         {resolver?.url && !pasting ? <Text style={{ fontFamily: MONO, fontSize: 14, lineHeight: 20, color: ui.color("ink") }}>{resolver.url}</Text> : null}
         {!resolver?.url && !pasting ? (
-          <Text style={small(14, 20)}>{resolver?.source === "dhcp" ? COPY.dhcp : resolver?.reason ?? COPY.unavailable}</Text>
+          <Text style={small(14, 20)}>{resolver?.source === "dhcp" ? copy.dhcp : resolver?.reason ?? copy.unavailable}</Text>
         ) : null}
         {resolver?.networks?.map((network) => (
           <Text key={network.id} style={[small(14, 20), styles.network]}>
             {network.name}: {network.reason ?? network.servers.join(", ")}
           </Text>
         ))}
-        <Text style={[small(14, 20), styles.note]}>{COPY.note}</Text>
+        <Text style={[small(14, 20), styles.note]}>{copy.note}</Text>
 
         {resolver ? (
           <View style={[styles.schedule, { borderTopColor: ui.color("hairline") }]}>
             <View style={styles.scheduleHead}>
               <View style={styles.grow}>
-                <Text style={[small(14, 20, "ink"), styles.bold]}>{COPY.schedule}</Text>
+                <Text style={[small(14, 20, "ink"), styles.bold]}>{copy.schedule}</Text>
                 <Text style={[small(14, 20), styles.scheduleLine]}>{resolverScheduleLine(resolver, timezone, new Date(), words)}</Text>
               </View>
               <ui.TimeField
-                label={COPY.time}
+                label={copy.time}
                 value={resolver.probeTime}
                 disabled={off}
-                onChange={(next) => void run(() => updateResolver(request, { probeTime: next }), COPY.timeFailed)}
+                onChange={(next) => void run(() => updateResolver(request, { probeTime: next }), copy.timeFailed)}
                 testID="resolver-time"
               />
             </View>
             <View style={styles.days}>
               <ui.DayPicker
                 days={resolver.probeDays}
-                onToggle={(day) => void run(() => updateResolver(request, { probeDays: toggleProbeDay(resolver.probeDays, day) }), COPY.daysFailed)}
+                onToggle={(day) => void run(() => updateResolver(request, { probeDays: toggleProbeDay(resolver.probeDays, day) }), copy.daysFailed)}
                 disabled={off}
                 testID="resolver-day"
               />
@@ -142,12 +142,12 @@ export function ResolverCard({
 
         {pasting ? (
           <View style={styles.paste}>
-            <ui.TextField label={COPY.endpoint} value={url} onChange={setUrl} placeholder={COPY.placeholder} onSubmit={save} url disabled={!enabled} testID="resolver-url" />
+            <ui.TextField label={copy.endpoint} value={url} onChange={setUrl} placeholder={copy.placeholder} onSubmit={save} url disabled={!enabled} testID="resolver-url" />
             <View style={styles.buttons}>
               <Button
                 kind="cancel"
                 size="md"
-                label={COPY.cancel}
+                label={copy.cancel}
                 onPress={() => {
                   setPasting(false);
                   setUrl("");
@@ -155,13 +155,13 @@ export function ResolverCard({
                 }}
                 testID="resolver-cancel"
               />
-              <Button kind="primary" size="md" label={COPY.save} onPress={save} disabled={!canSave} busy={busy} testID="resolver-save" />
+              <Button kind="primary" size="md" label={copy.save} onPress={save} disabled={!canSave} busy={busy} testID="resolver-save" />
             </View>
           </View>
         ) : (
           <View style={[styles.buttons, styles.actions]}>
-            <Button kind="secondary" size="md" label={resolver?.url ? COPY.replace : COPY.add} onPress={() => setPasting(true)} disabled={!enabled} testID="resolver-paste" />
-            {resolver?.url ? <Button kind="destructive" size="md" label={COPY.remove} onPress={() => void remove()} disabled={off} testID="resolver-remove" /> : null}
+            <Button kind="secondary" size="md" label={resolver?.url ? copy.replace : copy.add} onPress={() => setPasting(true)} disabled={!enabled} testID="resolver-paste" />
+            {resolver?.url ? <Button kind="destructive" size="md" label={copy.remove} onPress={() => void remove()} disabled={off} testID="resolver-remove" /> : null}
           </View>
         )}
 

@@ -1,10 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
 import { effectiveCheck, verdictDetailText, verdictStyle, type UpstreamCategoryRow } from "@/lib/upstream";
 import { upstreamCategoryIcon } from "@/lib/upstream-domains";
-import { CATEGORIES_COPY as COPY } from "@/lib/upstream-writes";
+import { categoriesCopy } from "@/lib/upstream-writes";
 
 import { MonoTile } from "./MonoTile";
 import { Button } from "./Button";
@@ -15,7 +16,8 @@ import { VerdictChip } from "./VerdictChip";
 /** The household's stance on these lists, stated where it is acted on. */
 export function CategoriesStance() {
   const ui = useUI();
-  return <Text style={[styles.stance, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{COPY.stance}</Text>;
+  const copy = categoriesCopy(useWords());
+  return <Text style={[styles.stance, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{copy.stance}</Text>;
 }
 
 /**
@@ -36,12 +38,14 @@ export function CategoriesList({
   onToggle: (category: UpstreamCategoryRow) => void;
 }) {
   const ui = useUI();
+  const words = useWords();
+  const copy = categoriesCopy(words);
   const wide = useWide();
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="categories-list">
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
-        <Text style={[styles.count, { fontFamily: ui.font, color: ui.color("ink") }]}>{COPY.count(categories.length)}</Text>
-        <Button kind="secondary" size="md" label={COPY.checkAll} onPress={onCheckAll} disabled={busy} testID="categories-check-all" />
+        <Text style={[styles.count, { fontFamily: ui.font, color: ui.color("ink") }]}>{copy.count(categories.length)}</Text>
+        <Button kind="secondary" size="md" label={copy.checkAll} onPress={onCheckAll} disabled={busy} testID="categories-check-all" />
       </View>
       {categories.map((category) => {
         // The household's list: no group is passed.
@@ -56,16 +60,16 @@ export function CategoriesList({
                 </Text>
                 {wide ? (
                   <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-3") }}>
-                    {COPY.rowDetail(category.activeDomainCount, verdictDetailText(check))}
+                    {copy.rowDetail(category.activeDomainCount, verdictDetailText(check, words))}
                   </Text>
                 ) : null}
               </ui.Link>
             </View>
-            <VerdictChip style={verdictStyle(check)} />
+            <VerdictChip style={verdictStyle(check, words)} />
             <View style={styles.toggle}>
               <ui.Toggle
-                label={COPY.checkingLabel(category.label)}
-                title={COPY.checkingTitle}
+                label={copy.checkingLabel(category.label)}
+                title={copy.checkingTitle}
                 on={category.enabled}
                 onToggle={() => onToggle(category)}
                 disabled={busy}

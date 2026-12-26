@@ -49,7 +49,7 @@ describe("clock times", () => {
 
   it("dates the sync log on either clock", () => {
     const iso = "2026-12-26T05:05:00Z";
-    expect(formatLogWhen(iso, NY)).toBe(
+    expect(formatLogWhen(iso, NY, ENGLISH)).toBe(
       new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: NY }).format(new Date(iso)),
     );
     expect(formatLogWhen(iso, NY, day24)).toBe("Dec 26, 00:05");

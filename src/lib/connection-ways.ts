@@ -339,7 +339,7 @@ export function lastChangeLine(sync: SyncStatus | null, timezone: string, words:
   const change = sync?.changes?.[0];
   if (!change) return { label: CONNECTION_SCREEN_COPY.nothingYet, detail: "Pause or resume something and it shows here.", tone: "muted" };
   const tone = change.status === "applied" ? "on" : change.status === "failed" ? "danger" : "muted";
-  return { label: changeResultLabel(change.status), detail: change.error || `${changeActionLabel(change.scope)} · ${formatLogWhen(change.updatedAt, timezone, words)}`, tone };
+  return { label: changeResultLabel(change.status, words), detail: change.error || `${changeActionLabel(change.scope, words)} · ${formatLogWhen(change.updatedAt, timezone, words)}`, tone };
 }
 
 /** The top card's note when FamilyFi answers but can't reach the gateway. */

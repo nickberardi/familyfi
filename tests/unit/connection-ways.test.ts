@@ -17,7 +17,8 @@ import {
   waysHeading,
   type ConnectionReader,
 } from "@/lib/connection-ways";
-import { ROUTE_LOOKUP_COPY } from "@/lib/settings-copy";
+import { ENGLISH } from "@/i18n/words";
+import { routeLookupCopy } from "@/lib/settings-copy";
 import type { ConnectionRoute, SyncStatus } from "@/lib/types";
 
 const APP: ConnectionReader = { device: "This device", app: "app", retrySeconds: RETRY_SECONDS };
@@ -56,7 +57,7 @@ const sync = (over: Partial<SyncStatus> = {}): SyncStatus => ({
 
 describe("ways in", () => {
   it("names Finding home as Settings › Household does", () => {
-    expect(CONNECTION_SCREEN_COPY.findingHome).toBe(ROUTE_LOOKUP_COPY.title);
+    expect(CONNECTION_SCREEN_COPY.findingHome).toBe(routeLookupCopy(ENGLISH).title);
   });
 
   it("names every route the way Pair Device and Settings › Household do", () => {

@@ -1,10 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ApiRequest } from "@/lib/api-client";
 import type { UpstreamCategoryRow, UpstreamResolverSettings } from "@/lib/upstream";
-import { CATEGORIES_COPY, loadUpstreamCategories, runAllChecks, setCategoryChecking } from "@/lib/upstream-writes";
+import { categoriesCopy, loadUpstreamCategories, runAllChecks, setCategoryChecking } from "@/lib/upstream-writes";
 
 /**
  * The Categories page behind each client's own frame: the household's DNS categories and resolver,
@@ -17,10 +18,12 @@ export function useUpstreamCategories(
   /** Runs with every reload after a change: the app's group cards follow the categories. */
   alsoReload?: () => unknown,
 ) {
+  const page = categoriesCopy(useWords());
   // Null until the first answer, so a client can say it is loading.
   const [categories, setCategories] = useState<UpstreamCategoryRow[] | null>(null);
   const [resolver, setResolver] = useState<UpstreamResolverSettings | null>(null);
-  const [loadError, setLoadError] = useState("");
+  // The server's own words, or null for the page's, so a change of language needs no new load.
+  const [loadError, setLoadError] = useState<{ message: string | null } | null>(null);
   const [writeError, setWriteError] = useState("");
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
@@ -32,9 +35,9 @@ export function useUpstreamCategories(
       if (mine !== generation.current) return;
       setCategories(next.categories);
       setResolver(next.resolver);
-      setLoadError("");
+      setLoadError(null);
     } catch (err) {
-      if (mine === generation.current) setLoadError(err instanceof Error ? err.message : CATEGORIES_COPY.loadFailed);
+      if (mine === generation.current) setLoadError({ message: err instanceof Error ? err.message : null });
     }
   }, [request]);
   // Leaving drops a load still in flight.
@@ -63,12 +66,12 @@ export function useUpstreamCategories(
     categories,
     resolver,
     /** The last write's refusal, else why the list could not be read. */
-    error: writeError || loadError,
+    error: writeError || (loadError ? (loadError.message ?? page.loadFailed) : ""),
     busy,
     load,
     /** Reloads after a change made elsewhere on the page, such as the resolver card's. */
     changed,
-    checkAll: () => void run(() => runAllChecks(request), CATEGORIES_COPY.sweepFailed),
-    toggle: (category: UpstreamCategoryRow) => void run(() => setCategoryChecking(request, category, !category.enabled), CATEGORIES_COPY.toggleFailed),
+    checkAll: () => void run(() => runAllChecks(request), page.sweepFailed),
+    toggle: (category: UpstreamCategoryRow) => void run(() => setCategoryChecking(request, category, !category.enabled), page.toggleFailed),
   };
 }

@@ -5,7 +5,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { countdown, transportLabel } from "@/lib/connection-routes";
-import { PRIVATE_ADDRESS_COPY, isPrivateMac } from "@/lib/checkup";
+import { isPrivateMac, privateAddressCopy } from "@/lib/checkup";
 import { deviceName } from "@/lib/device-assign";
 import { meNetworkCopy } from "@/lib/paired-app";
 import { expiresLine } from "@/lib/pair-device";
@@ -97,6 +97,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
   const text = useText();
   const network = pairing.network;
   if (!network) return null;
+  const privateAddress = privateAddressCopy(words);
   const copy = meNetworkCopy(pairing.personName || "your family member");
   if (network.status === "looking") {
     return (
@@ -131,7 +132,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
         ) : null}
         {isPrivate ? (
           <Alert tone="warning" title={copy.privateTitle} testID="pairing-network-private">
-            {`${copy.privateBody}\n${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}\n${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`}
+            {`${copy.privateBody}\n${privateAddress.iphone.label} ${privateAddress.iphone.steps}\n${privateAddress.android.label} ${privateAddress.android.steps}`}
           </Alert>
         ) : null}
       </View>

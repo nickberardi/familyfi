@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,17 +11,19 @@ import { ApiError } from "@/lib/api-client";
 import { sourceNoteText } from "@/lib/upstream";
 import { Alert } from "@/ui/Alert";
 import type { UpstreamCategoryRow } from "@/lib/upstream";
-import { CATEGORIES_COPY, loadUpstreamCategory } from "@/lib/upstream-writes";
+import { categoriesCopy, loadUpstreamCategory } from "@/lib/upstream-writes";
 import { CategoryDetailContent } from "@/ui/CategoryDetailContent";
 
-const COPY = CATEGORIES_COPY.detail;
 
 export default function CategoryDetailPage() {
+  const words = useWords();
+  const copy = categoriesCopy(words).detail;
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const id = params?.id;
   const [category, setCategory] = useState<UpstreamCategoryRow | null>(null);
-  const [error, setError] = useState("");
+  // The server's own words, or null for the page's, so a change of language needs no new load.
+  const [error, setError] = useState<{ message: string | null } | null>(null);
   // A 404 is "not found"; anything else is a load that failed and can be tried again.
   const [missing, setMissing] = useState(false);
 
@@ -33,11 +36,11 @@ export default function CategoryDetailPage() {
       const next = await loadUpstreamCategory(request, id);
       if (gen !== loadGen.current) return;
       setCategory(next);
-      setError("");
+      setError(null);
     } catch (err) {
       if (gen !== loadGen.current) return;
       setMissing(err instanceof ApiError && err.status === 404);
-      setError(err instanceof Error ? err.message : COPY.loadFailed);
+      setError({ message: err instanceof Error ? err.message : null });
     }
   }, [id]);
 
@@ -50,17 +53,17 @@ export default function CategoryDetailPage() {
     };
   }, [load]);
 
-  const back = <BackLink href="/categories" label={COPY.back} />;
+  const back = <BackLink href="/categories" label={copy.back} />;
   if (!category) {
     if (!error) return null;
-    if (missing) return <NotFound title={COPY.notFoundTitle} line={COPY.notFoundLine} back={{ href: "/categories", label: COPY.back }} />;
+    if (missing) return <NotFound title={copy.notFoundTitle} line={copy.notFoundLine} back={{ href: "/categories", label: copy.back }} />;
     return (
       <>
-        <PageHeader title={COPY.title} />
+        <PageHeader title={copy.title} />
         <div className={DETAIL_PAGE}>
           {back}
-          <Alert tone="danger" role="alert" action={{ label: COPY.retry, onPress: () => void load() }}>
-            {COPY.loadFailed}
+          <Alert tone="danger" role="alert" action={{ label: copy.retry, onPress: () => void load() }}>
+            {copy.loadFailed}
           </Alert>
         </div>
       </>
@@ -69,13 +72,13 @@ export default function CategoryDetailPage() {
 
   return (
     <>
-      <PageHeader title={category.label} sub={sourceNoteText(category.source)} />
+      <PageHeader title={category.label} sub={sourceNoteText(category.source, words)} />
       <div className={DETAIL_PAGE}>
         {back}
         <CategoryDetailContent category={category} request={request} onChanged={load} onDeleted={() => router.push("/categories")} named={false} />
         {error ? (
           <Alert tone="danger" role="alert">
-            {error}
+            {error.message ?? copy.loadFailed}
           </Alert>
         ) : null}
       </div>

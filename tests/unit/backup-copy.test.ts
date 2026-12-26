@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { importSummaryLines } from "@/lib/backup-copy";
 import type { ImportSummary } from "@/lib/types";
 
@@ -17,7 +18,7 @@ const summary = (over: Partial<ImportSummary> = {}): ImportSummary => ({
 
 describe("import summary", () => {
   it("counts what the export holds", () => {
-    expect(importSummaryLines(summary())).toEqual([
+    expect(importSummaryLines(summary(), ENGLISH)).toEqual([
       "From FamilyFi v0.27.0, exported 2026-10-09.",
       "3 groups, 4 rules, 12 devices, 1 login, 1 DNS category, 2 routes.",
       "Phones, Watches and agents paired here stay paired, unless their account is removed or loses administrator access. An export carries no pairings, so on a new install they pair again.",
@@ -33,7 +34,8 @@ describe("import summary", () => {
         skippedEndpoints: ["https://quick.trycloudflare.com"],
         otherInstallPolicies: true,
       }),
-    );
+        ENGLISH,
+      );
     expect(lines).toContain("No UniFi key is saved here: paste one after the import.");
     expect(lines).toContain("This install's gateway connection stays: its key is for another console or site.");
     expect(lines).toContain("Switched off until you add their Cloudflare Access token: https://familyfi.example.com.");
