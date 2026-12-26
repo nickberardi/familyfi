@@ -1,4 +1,4 @@
-import type { Household } from "@prisma/client";
+import { Prisma, type Household } from "@prisma/client";
 import { householdTimezone } from "@/lib/household-state";
 import { consoleArea, houseArea, type HouseArea } from "@/lib/house-area";
 import { enqueueChange } from "./changes";
@@ -135,9 +135,14 @@ export async function updateHouseholdSettings(input: {
           where: { id: currentHouseholdId() },
           data,
         });
-  // Turned off, nothing more leaves for the relay, including alerts already waiting.
+  // Turned off, nothing more leaves for the relay, including alerts already waiting. What each child's
+  // phone was sent of its routine is forgotten too, keeping when: a change may have been waiting, or the
+  // phone may read another routine meanwhile, so once Alerts are on again it is sent as it is then.
   if (input.alertsRelay === false)
-    await prisma().alertEvent.deleteMany({ where: { sentAt: null } });
+    await prisma().$transaction([
+      prisma().alertEvent.deleteMany({ where: { sentAt: null } }),
+      prisma().pairedDevice.updateMany({ where: { clientType: "me" }, data: { routineSent: Prisma.DbNull } }),
+    ]);
   if (input.routeLookup !== undefined) await setRouteLookup(input.routeLookup);
   const change = await enqueueChange(
     input.quarantineEnforced !== undefined ? "quarantine" : "household",

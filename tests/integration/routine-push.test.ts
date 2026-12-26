@@ -31,6 +31,7 @@ import {
 } from "@/server/alerts/producers";
 import { createAlertSender, GIVE_UP_AFTER_MS } from "@/server/alerts/sender";
 import { prisma } from "@/server/db";
+import { updateHouseholdSettings } from "@/server/household";
 import { setAutoReconcileForTests } from "@/server/reconciliation";
 import { resetDatabase, seedDevice } from "../helpers/db";
 import { request, type SessionAuth } from "../helpers/http";
@@ -421,6 +422,38 @@ describe("routine pushes to a child's phone", () => {
     });
     await recordRoutineChanges();
     expect(await routineEvents(phone.id)).toHaveLength(1);
+  });
+
+  it("sends a change again that was still waiting when Alerts went off", async () => {
+    await windowRule(emma.id);
+    await recordRoutineChanges();
+    const [waiting] = await routineEvents(phone.id);
+    await updateHouseholdSettings({ alertsRelay: false });
+    expect(await routineEvents(phone.id)).toHaveLength(0);
+    await updateHouseholdSettings({ alertsRelay: true });
+    await recordRoutineChanges();
+    const again = await routineEvents(phone.id);
+    expect(again).toHaveLength(1);
+    expect(again[0]!.dedupeKey).not.toBe(waiting!.dedupeKey);
+    // Sent once, then nothing more while it stays the same.
+    await recordRoutineChanges();
+    expect(await routineEvents(phone.id)).toHaveLength(1);
+  });
+
+  it("sends the routine again after Alerts were off, though it is back to what was last sent: the phone may have read another meanwhile", async () => {
+    const homework = await windowRule(emma.id);
+    await recordRoutineChanges();
+    await prisma().alertEvent.updateMany({ data: { sentAt: new Date() } });
+    await updateHouseholdSettings({ alertsRelay: false });
+    const bedtime = await windowRule(emma.id, "Bedtime");
+    await recordRoutineChanges();
+    await prisma().rule.delete({ where: { id: bedtime.id } });
+    await updateHouseholdSettings({ alertsRelay: true });
+    await recordRoutineChanges();
+    const events = await routineEvents(phone.id);
+    expect(events).toHaveLength(2);
+    const push = events.at(-1)!.detail as unknown as RoutinePush;
+    expect(push.routines?.map((routine) => routine.ruleId)).toEqual([homework.id]);
   });
 
   it("sends a changed routine passive and collapsed as routine, each with its own id; an answer neither", async () => {
