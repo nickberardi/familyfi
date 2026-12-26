@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/words";
 import { matchesDeviceSearch } from "@/lib/device-list";
-import { meCandidates, meChooseCopy, meDeviceChoices, PAIRED_APP_COPY, pairedAppCopy, pairedAppIcon, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
+import { meCandidates, meChooseCopy, meDeviceChoices, pairedAppCopy, pairedAppIcon, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
 
 const NOW = new Date("2026-12-02T12:00:00Z");
@@ -21,22 +21,21 @@ function device(over: Partial<Device>): Device {
 
 describe("paired apps on Devices", () => {
   it("names the app and who it is for", () => {
-    expect(pairedAppMark({ clientType: "me", person: "Emma" })).toBe("FamilyFi Me · Emma");
-    expect(pairedAppMark({ clientType: "me-watch", person: "Emma" })).toBe("FamilyFi Me Watch · Emma");
-    expect(pairedAppMark({ clientType: "app", person: "Sam" })).toBe("FamilyFi app · Sam");
-    expect(pairedAppMark({ clientType: "app-watch" })).toBe("FamilyFi Watch");
-    expect(pairedAppMark({ clientType: "home-assistant" })).toBe("Home Assistant");
-    expect(pairedAppMark({ clientType: "me-tv", person: "TV" })).toBe("FamilyFi Me · TV");
+    expect(pairedAppMark({ clientType: "me", person: "Emma" }, ENGLISH)).toBe("FamilyFi Me · Emma");
+    expect(pairedAppMark({ clientType: "me-watch", person: "Emma" }, ENGLISH)).toBe("FamilyFi Me Watch · Emma");
+    expect(pairedAppMark({ clientType: "app", person: "Sam" }, ENGLISH)).toBe("FamilyFi app · Sam");
+    expect(pairedAppMark({ clientType: "app-watch" }, ENGLISH)).toBe("FamilyFi Watch");
+    expect(pairedAppMark({ clientType: "home-assistant" }, ENGLISH)).toBe("Home Assistant");
+    expect(pairedAppMark({ clientType: "me-tv", person: "TV" }, ENGLISH)).toBe("FamilyFi Me · TV");
     expect(pairedAppIcon({ clientType: "me-tv" })).toBe("television");
   });
 
   it("says a TV stays in its Things group, in words for a TV rather than a person", () => {
-    const copy = pairedAppCopy("me-tv");
+    const copy = pairedAppCopy("me-tv", ENGLISH);
     expect(copy.title("Living Room Apple TV", "TV")).toBe("Living Room Apple TV stays in TV");
     expect(copy.ask("TV")).toBe("Move this TV out of TV?");
     expect(copy.notTheirsAction).toBe("Not this TV");
-    expect(copy.moveTo).toBe(PAIRED_APP_COPY.moveTo);
-    expect(pairedAppCopy("me")).toBe(PAIRED_APP_COPY);
+    expect(copy.moveTo).toBe(pairedAppCopy("me", ENGLISH).moveTo);
   });
 
   it("locks Belongs to only while the device is in its person's group", () => {
@@ -48,8 +47,8 @@ describe("paired apps on Devices", () => {
 
   it("finds a device by the app it runs", () => {
     const phone = device({ hostname: "iPhone", pairedApp: { id: "p", clientType: "me", displayName: "x", person: "Emma" } });
-    expect(matchesDeviceSearch(phone, "familyfi me")).toBe(true);
-    expect(matchesDeviceSearch(phone, "home assistant")).toBe(false);
+    expect(matchesDeviceSearch(phone, "familyfi me", undefined, ENGLISH)).toBe(true);
+    expect(matchesDeviceSearch(phone, "home assistant", undefined, ENGLISH)).toBe(false);
   });
 
   it("offers the devices on now in no group, phones first, never one another app runs on", () => {
@@ -83,6 +82,6 @@ describe("paired apps on Devices", () => {
     // Offline devices are offered too: the phone may be away or asleep when the parent chooses it.
     expect(list.map((item) => item.mac)).toEqual(["c", "f", "b", "a"]);
     // Named as it was paired: it may be a tablet.
-    expect(meChooseCopy("Emma’s iPad", "Emma").title).toBe("Which device is Emma’s iPad?");
+    expect(meChooseCopy("Emma’s iPad", "Emma", ENGLISH).title).toBe("Which device is Emma’s iPad?");
   });
 });

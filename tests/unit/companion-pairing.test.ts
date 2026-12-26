@@ -20,7 +20,7 @@ import {
   routeCheckError,
   verifyHousehold,
 } from "@/lib/companion-pairing";
-import { COMPANION_OFFLINE_GUARD } from "@/lib/household-store";
+import { companionOfflineGuard } from "@/lib/household-store";
 import {
   createCompanionRequest,
   LAN_CONNECT_TIMEOUT_MS,
@@ -41,6 +41,7 @@ import type { ConnectionRoute } from "@/lib/types";
 import { instanceFingerprint } from "@/server/connection";
 import { encodePairingCode } from "@/server/pairing-code";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 
 const LAN: ConnectionRoute = {
   id: "r-lan",
@@ -190,11 +191,11 @@ describe("pairing a phone", () => {
           "base64url",
         ),
       ),
-    ).rejects.toThrow(PAIRING_CODE_INCOMPLETE);
+    ).rejects.toThrow(ENGLISH.t(PAIRING_CODE_INCOMPLETE));
     expect(home.calls).toEqual([]);
 
     const impostor = household();
-    await expect(verifyHousehold(impostor.transport, home.code)).rejects.toThrow(IDENTITY_MISMATCH);
+    await expect(verifyHousehold(impostor.transport, home.code)).rejects.toThrow(ENGLISH.t(IDENTITY_MISMATCH));
     expect(impostor.calls.map((call) => call.method)).toEqual(["GET"]); // the code was never spent, nor its health asked
   });
 
@@ -203,10 +204,10 @@ describe("pairing a phone", () => {
     const meCode = (clientType?: string) =>
       encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: home.fingerprint, pin: LAN.spkiSha256!, ...(clientType ? { clientType } : {}) });
     // FamilyFi Me never spends the app's code, nor one from before codes named their client.
-    await expect(verifyHousehold(home.transport, meCode("app"), "me")).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.me);
+    await expect(verifyHousehold(home.transport, meCode("app"), "me")).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     // The app never spends a child's phone's code, or an agent's.
-    await expect(verifyHousehold(home.transport, meCode("me"))).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.app);
-    await expect(verifyHousehold(home.transport, meCode("agent"))).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.app);
+    await expect(verifyHousehold(home.transport, meCode("me"))).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
+    await expect(verifyHousehold(home.transport, meCode("agent"))).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
     expect(home.calls).toEqual([]);
 
     await expect(verifyHousehold(home.transport, meCode("me"), "me")).resolves.toMatchObject({ code: { clientType: "me" } });
@@ -224,7 +225,7 @@ describe("pairing a phone", () => {
     // A server from before apiVersion, older than this app can read.
     const older = household({ health: { version: "0.34.0" } });
     await expect(verifyHousehold(older.transport, older.code)).rejects.toThrow(API_COMPAT_COPY.pairServer);
-    expect(pairingFailure(await verifyHousehold(older.transport, older.code).catch((error: unknown) => error), true)).toEqual({
+    expect(pairingFailure(await verifyHousehold(older.transport, older.code).catch((error: unknown) => error), true, ENGLISH)).toEqual({
       message: API_COMPAT_COPY.pairServer,
       settings: false,
     });
@@ -239,9 +240,9 @@ describe("pairing a phone", () => {
     expect(older.calls.map((call) => new URL(call.url).pathname)).toEqual(["/api/v1/health"]);
     // A server that can be read, or whose health can't be, still names the code as the app's.
     const current = household();
-    await expect(verifyHousehold(current.transport, code, "me")).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.me);
+    await expect(verifyHousehold(current.transport, code, "me")).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     const quiet = household({ health: null });
-    await expect(verifyHousehold(quiet.transport, code, "me")).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.me);
+    await expect(verifyHousehold(quiet.transport, code, "me")).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     expect([...older.calls, ...current.calls, ...quiet.calls].some((call) => call.method === "POST")).toBe(false);
   });
 
@@ -254,12 +255,12 @@ describe("pairing a phone", () => {
     const forged = household({ otherSigner: true });
     await expect(
       claimHousehold(forged.transport, await verifyHousehold(forged.transport, forged.code), "A phone"),
-    ).rejects.toThrow(MANIFEST_SIGNATURE_INVALID);
+    ).rejects.toThrow(ENGLISH.t(MANIFEST_SIGNATURE_INVALID));
 
     const moved = household({ manifestEndpoints: [EDGE] });
     await expect(
       claimHousehold(moved.transport, await verifyHousehold(moved.transport, moved.code), "A phone"),
-    ).rejects.toThrow(MANIFEST_MISSING_ENDPOINT);
+    ).rejects.toThrow(ENGLISH.t(MANIFEST_MISSING_ENDPOINT));
   });
 
   it("refreshes routes only from a manifest the trusted key signed, and moves Access tokens up", async () => {
@@ -281,7 +282,7 @@ describe("pairing a phone", () => {
 
 describe("companion requests", () => {
   const routes = [LAN, EDGE];
-  const unreachable = async () => Promise.reject(new TransportError(new Error("unreachable")));
+  const unreachable = async () => Promise.reject(new TransportError(new Error("unreachable"), ENGLISH));
 
   it("moves a read to the next route when one is unreachable, and sends Access headers only there", async () => {
     const calls: TransportRequest[] = [];
@@ -493,7 +494,7 @@ describe("a companion session", () => {
     const storage = memory();
     const child = createCompanionSession({ transport: home.transport, storage, deviceName: () => "A phone", client: "me" });
     await child.load();
-    await expect(child.verify(home.code)).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.me);
+    await expect(child.verify(home.code)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     expect(child.getState().pending).toBeNull();
     // A code naming no client asks the server's health first, in case it is too old for FamilyFi Me.
     expect(home.calls.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual(["GET /api/v1/health"]);
@@ -502,7 +503,7 @@ describe("a companion session", () => {
     expect(child.getState().pending?.code.clientType).toBe("me");
     // The code's client type is unsigned: an app code edited to say "me" claims, but the phone keeps
     // nothing from a sign-in that isn't a child's, and revokes it.
-    await expect(child.trust()).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.me);
+    await expect(child.trust()).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.me));
     expect(child.getState()).toMatchObject({ status: "unpaired", pending: null, session: null });
     expect(storage.keys()).toEqual([]);
     await settle(() => home.calls.some((call) => call.method === "DELETE"));
@@ -520,7 +521,7 @@ describe("a companion session", () => {
     expect(tv.getState()).toMatchObject({ status: "signedIn", session: { session: { personId: "t1" } } });
     // The app's session, without a client, refuses the child's code.
     const app = createCompanionSession({ transport: home.transport, storage: memory(), deviceName: () => "A phone" });
-    await expect(app.verify(meCode)).rejects.toThrow(PAIRING_CODE_OTHER_CLIENT.app);
+    await expect(app.verify(meCode)).rejects.toThrow(ENGLISH.t(PAIRING_CODE_OTHER_CLIENT.app));
   });
 
   it("pairs, which signs the phone in, lands the next launch signed in, and unpairs by revoking it on the server", async () => {
@@ -557,7 +558,7 @@ describe("a companion session", () => {
     let lanUp = false;
     const transport: Transport = async (request) =>
       !lanUp && request.url.startsWith(LAN.url) && new URL(request.url).pathname === "/api/v1/connection"
-        ? Promise.reject(new TransportError(new Error("unreachable")))
+        ? Promise.reject(new TransportError(new Error("unreachable"), ENGLISH))
         : home.transport(request);
     const storage = memory();
     const CAFE = { kind: "wifi", key: "10.0.0.0/24" } as const;
@@ -723,7 +724,7 @@ describe("a companion session", () => {
     await paired(home, home.transport, storage);
     // Away from home: the home route reaches nothing, the Cloudflare route answers.
     const away: Transport = async (request) =>
-      request.url.startsWith(LAN.url) ? Promise.reject(new TransportError(new Error("unreachable"))) : home.transport(request);
+      request.url.startsWith(LAN.url) ? Promise.reject(new TransportError(new Error("unreachable"), ENGLISH)) : home.transport(request);
     const later = createCompanionSession({ transport: away, storage, deviceName: () => "A phone" });
     await later.load();
     await later.unpair();
@@ -735,7 +736,7 @@ describe("a companion session", () => {
     const home = household();
     let lanUp = true;
     const transport: Transport = async (request) =>
-      !lanUp && request.url.startsWith(LAN.url) ? Promise.reject(new TransportError(new Error("unreachable"))) : home.transport(request);
+      !lanUp && request.url.startsWith(LAN.url) ? Promise.reject(new TransportError(new Error("unreachable"), ENGLISH)) : home.transport(request);
     const session = await paired(home, transport);
     // On Wi-Fi the home route comes first, but the Cloudflare route is the one that last answered.
     session.setNetwork({ kind: "wifi", key: "10.0.0.0/24" });
@@ -814,21 +815,21 @@ describe("a companion session", () => {
 });
 
 describe("a companion's wording", () => {
-  const unreachable = new TransportError(new Error("refused"));
+  const unreachable = new TransportError(new Error("refused"), ENGLISH);
 
   it("points to Settings only when an unreachable household may be refused local network access", () => {
-    expect(pairingFailure(unreachable, false)).toEqual({ message: LOCAL_NETWORK_DENIED, settings: true });
-    expect(pairingFailure(unreachable, true)).toEqual({ message: PAIRING_UNREACHABLE, settings: false });
-    expect(pairingFailure(new Error("This isn't a FamilyFi pairing code."), false)).toEqual({
+    expect(pairingFailure(unreachable, false, ENGLISH)).toEqual({ message: ENGLISH.t(LOCAL_NETWORK_DENIED), settings: true });
+    expect(pairingFailure(unreachable, true, ENGLISH)).toEqual({ message: ENGLISH.t(PAIRING_UNREACHABLE), settings: false });
+    expect(pairingFailure(new Error("This isn't a FamilyFi pairing code."), false, ENGLISH)).toEqual({
       message: "This isn't a FamilyFi pairing code.",
       settings: false,
     });
   });
 
   it("names the permission in the stale message only while it is off", () => {
-    expect(companionStaleMessage(COMPANION_OFFLINE_GUARD.stale, false)).toBe(LOCAL_NETWORK_OFF);
-    expect(companionStaleMessage(COMPANION_OFFLINE_GUARD.stale, true)).toBe(COMPANION_OFFLINE_GUARD.stale);
-    expect(companionStaleMessage("Saved.", false)).toBe("Saved.");
+    expect(companionStaleMessage({ error: companionOfflineGuard(ENGLISH).stale, errorKind: "stale" }, false, ENGLISH)).toBe(ENGLISH.t(LOCAL_NETWORK_OFF));
+    expect(companionStaleMessage({ error: companionOfflineGuard(ENGLISH).stale, errorKind: "stale" }, true, ENGLISH)).toBe(companionOfflineGuard(ENGLISH).stale);
+    expect(companionStaleMessage({ error: "Saved.", errorKind: null }, false, ENGLISH)).toBe("Saved.");
   });
 
   it("needs local network access only for an enabled home-network route", () => {
@@ -837,8 +838,8 @@ describe("a companion's wording", () => {
   });
 
   it("words a failed route check without pairing copy", () => {
-    expect(routeCheckError(unreachable)).toBe(ROUTES_UNREACHABLE);
-    expect(routeCheckError(new Error(MANIFEST_SIGNATURE_INVALID))).toBe(MANIFEST_SIGNATURE_INVALID);
+    expect(routeCheckError(unreachable, ENGLISH)).toBe(ENGLISH.t(ROUTES_UNREACHABLE));
+    expect(routeCheckError(new Error(ENGLISH.t(MANIFEST_SIGNATURE_INVALID)), ENGLISH)).toBe(ENGLISH.t(MANIFEST_SIGNATURE_INVALID));
   });
 });
 

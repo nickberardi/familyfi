@@ -31,7 +31,7 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
   const [failure, setFailure] = useState("");
   if (!app?.person) return null;
   const person = app.person;
-  const COPY = pairedAppCopy(app.clientType);
+  const COPY = pairedAppCopy(app.clientType, words);
 
   async function run(action: "move" | "notTheirs", write: () => Promise<unknown>) {
     setSaving(action);
@@ -49,7 +49,7 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
   return (
     <SheetFrame
       title={COPY.title(deviceName(device, words), person)}
-      sub={COPY.body(pairedAppMark({ clientType: app.clientType }), person)}
+      sub={COPY.body(pairedAppMark({ clientType: app.clientType }, words), person)}
       size="confirm"
       onClose={onClose}
       testID="paired-app-dialog"

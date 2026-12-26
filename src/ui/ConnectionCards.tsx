@@ -1,11 +1,12 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { hopLinks, type HopLink, type HopMark } from "@/lib/connection-hops";
 import {
-  CONNECTION_SCREEN_COPY as COPY,
+  connectionScreenCopy,
   type ConnectionAlert,
   type ConnectionReader,
   type SecurityRow,
@@ -50,6 +51,7 @@ const TONE_TOKEN = { on: "on", danger: "danger", muted: "muted" } as const;
 
 /** The device, FamilyFi and (in the FamilyFi app) the gateway, with a mark on each link. FamilyFi Me can't read the gateway, so it draws two. */
 export function ReachDiagram({ links, device, gateway }: { links: ReturnType<typeof hopLinks>; device: string; gateway: boolean }) {
+  const copy = connectionScreenCopy(useWords());
   const ui = useUI();
   const node = (label: string, icon: IconName, filled: boolean) => (
     <View style={styles.node}>
@@ -82,15 +84,15 @@ export function ReachDiagram({ links, device, gateway }: { links: ReturnType<typ
     );
   };
   const spoken = gateway
-    ? `${device}, ${links.phone.label}, ${COPY.familyfi}, ${links.unifi.label}, ${COPY.gateway}`
-    : `${device}, ${links.phone.label}, ${COPY.familyfi}`;
+    ? `${device}, ${links.phone.label}, ${copy.familyfi}, ${links.unifi.label}, ${copy.gateway}`
+    : `${device}, ${links.phone.label}, ${copy.familyfi}`;
   return (
     <View style={styles.diagram} accessible accessibilityLabel={spoken} testID="reach-diagram">
       {node(device, "device-mobile", false)}
       {link(links.phone)}
-      {node(COPY.familyfi, "hard-drives", true)}
+      {node(copy.familyfi, "hard-drives", true)}
       {gateway ? link(links.unifi) : null}
-      {gateway ? node(COPY.gateway, "shield-check", false) : null}
+      {gateway ? node(copy.gateway, "shield-check", false) : null}
     </View>
   );
 }
@@ -131,6 +133,7 @@ export function ConnectionTopCard({
   footer?: ReactNode;
   testID?: string;
 }) {
+  const copy = connectionScreenCopy(useWords());
   const ui = useUI();
   // At large text the house's name keeps its row and Check now goes under it, as card buttons stack.
   const largeText = useLargeText();
@@ -140,7 +143,7 @@ export function ConnectionTopCard({
         <Text style={[styles.house, largeText && styles.houseLarge, { fontFamily: ui.font, color: ui.color("muted") }]} numberOfLines={largeText ? undefined : 1}>
           {house}
         </Text>
-        {trying || footer ? null : <Button label={checking ? COPY.checking : COPY.check} kind="secondary" size="md" busy={checking} onPress={onCheck} testID="connection-check" style={TOUCH} />}
+        {trying || footer ? null : <Button label={checking ? copy.checking : copy.check} kind="secondary" size="md" busy={checking} onPress={onCheck} testID="connection-check" style={TOUCH} />}
       </View>
       <ReachDiagram links={links} device={reader.device} gateway={reader.app === "app"} />
       <View style={styles.headline}>
@@ -159,7 +162,7 @@ export function ConnectionTopCard({
           {alert.body}
         </Alert>
       ) : null}
-      {footer ?? (trying ? <Button label={COPY.tryAgain} busy={checking} onPress={onRetry} testID="connection-retry" /> : null)}
+      {footer ?? (trying ? <Button label={copy.tryAgain} busy={checking} onPress={onRetry} testID="connection-retry" /> : null)}
     </View>
   );
 }
@@ -237,6 +240,7 @@ export function WaysCard({ heading, rows }: { heading: { title: string; body: st
 
 /** FamilyFi's link to the gateway, and the last change, each as the server last reported it. */
 export function GatewayCard({ gateway, change }: { gateway: StatusLine; change: StatusLine }) {
+  const copy = connectionScreenCopy(useWords());
   const ui = useUI();
   const line = (label: string, status: StatusLine, testID: string) => (
     <View style={styles.kv} testID={testID}>
@@ -248,16 +252,17 @@ export function GatewayCard({ gateway, change }: { gateway: StatusLine; change: 
     </View>
   );
   return (
-    <TitledCard title={COPY.gatewayCard} testID="connection-gateway">
-      {line(COPY.gateway, gateway, "connection-gateway-status")}
+    <TitledCard title={copy.gatewayCard} testID="connection-gateway">
+      {line(copy.gateway, gateway, "connection-gateway-status")}
       <Separator inset={18} />
-      {line(COPY.lastChange, change, "connection-last-change")}
+      {line(copy.lastChange, change, "connection-last-change")}
     </TitledCard>
   );
 }
 
 /** Who the device acts as, the household's key and each way in's certificate, folded until opened. */
 export function SecurityCard({ rows }: { rows: SecurityRow[] }) {
+  const copy = connectionScreenCopy(useWords());
   const ui = useUI();
   const [open, setOpen] = useState(false);
   return (
@@ -269,7 +274,7 @@ export function SecurityCard({ rows }: { rows: SecurityRow[] }) {
         style={({ pressed }) => [styles.kv, styles.fold, pressed && { opacity: PRESS_OPACITY }]}
         testID="connection-security-toggle"
       >
-        <Text style={[styles.rowTitle, styles.grow, { fontFamily: ui.font, color: ui.color("ink") }]}>{COPY.security}</Text>
+        <Text style={[styles.rowTitle, styles.grow, { fontFamily: ui.font, color: ui.color("ink") }]}>{copy.security}</Text>
         <ui.Icon name={open ? "caret-down" : "caret-right"} size={16} color={ui.color("muted")} />
       </Pressable>
       {open

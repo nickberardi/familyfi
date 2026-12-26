@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAppData } from "@/components/AppDataProvider";
@@ -13,8 +14,8 @@ import { PairPhoneSheet } from "@/components/pair/PairPhoneSheet";
 import { RemoteAccessCard } from "@/components/pair/RemoteAccessCard";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
-import { HOME_ASSISTANT_GUIDE_COPY, HOME_ASSISTANT_STORES, type HomeAssistantSetupKind } from "@/lib/home-assistant";
-import { NO_ROUTE_COPY, PAIR_COPY, type AppStore, type PairConnectFlow, pairDeviceList, removeAllConfirm, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { HOME_ASSISTANT_STORES, homeAssistantGuideCopy, type HomeAssistantSetupKind } from "@/lib/home-assistant";
+import { noRouteCopy, pairCopy, type AppStore, type PairConnectFlow, pairDeviceList, removeAllConfirm, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import type { PairedPhone } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
 import { CardMenuButton } from "@/ui/CardActions";
@@ -23,8 +24,6 @@ import { PairedDevicesCard } from "@/ui/PairedDevices";
 import { usePairDevice } from "@/ui/use-pair-device";
 
 const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]";
-const TITLE = PAIR_COPY.title;
-const SUB = PAIR_COPY.sub;
 
 /**
  * Pairing → Pair Device. `stores` comes from the server, which knows whether it runs a pre-release.
@@ -35,6 +34,8 @@ const SUB = PAIR_COPY.sub;
  * on Pair Agent, and edited in Settings › Household.
  */
 export function PairDevicePage({ stores, connect = null, homeAssistant = "server" }: { stores: readonly AppStore[]; connect?: PairConnectFlow | null; homeAssistant?: HomeAssistantSetupKind }) {
+  const words = useWords();
+  const copy = pairCopy(words);
   const { tunnel, setTunnel, routes, phones, remote, forbidden, error, loaded, load, run, pairingRoute, pairsAtHome, canPair, pairedThrough } = usePairDevice(request);
   const { household } = useAppData();
   const router = useRouter();
@@ -58,9 +59,9 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
   if (forbidden) {
     return (
       <>
-        <PageHeader title={TITLE} sub={SUB} />
+        <PageHeader title={copy.title} sub={copy.sub} />
         <div className="p-4 md:p-6">
-          <div className={`${CARD} px-[18px] py-4 text-[14px]`}>{PAIR_COPY.adminOnly}</div>
+          <div className={`${CARD} px-[18px] py-4 text-[14px]`}>{copy.adminOnly}</div>
         </div>
       </>
     );
@@ -69,17 +70,17 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
   return (
     <>
       <PageHeader
-        title={TITLE}
-        sub={SUB}
+        title={copy.title}
+        sub={copy.sub}
         secondary={
           <div className="flex basis-full justify-end md:basis-auto">
             {/* Phones pair through the published route or the home route; with neither there is nothing to pair through; the dropdown still works. */}
             <CardMenuButton
-              action={{ label: PAIR_COPY.pairPhone, onPress: () => setPairing(true), disabled: !canPair, testID: "pair-device" }}
+              action={{ label: copy.pairPhone, onPress: () => setPairing(true), disabled: !canPair, testID: "pair-device" }}
               menu={[
-                { label: PAIR_COPY.connectHomeAssistant, onPress: () => setConnectingHomeAssistant(true), testID: "pair-connect-home-assistant" },
+                { label: copy.connectHomeAssistant, onPress: () => setConnectingHomeAssistant(true), testID: "pair-connect-home-assistant" },
               ]}
-              menuLabel={PAIR_COPY.moreWays}
+              menuLabel={copy.moreWays}
               menuAlwaysEnabled
             />
           </div>
@@ -91,14 +92,14 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
             {error}
           </Alert>
         ) : null}
-        {loaded && !canPair ? <NoRouteAlert testID="pair-device-no-route">{NO_ROUTE_COPY.device}</NoRouteAlert> : null}
+        {loaded && !canPair ? <NoRouteAlert testID="pair-device-no-route">{noRouteCopy(words).device}</NoRouteAlert> : null}
 
         <AppStoresCard stores={stores} />
 
         <AppStoresCard
           stores={HOME_ASSISTANT_STORES}
-          title={PAIR_COPY.getHomeAssistant}
-          sub={homeAssistantConnected ? HOME_ASSISTANT_GUIDE_COPY.connected : PAIR_COPY.getHomeAssistantSub}
+          title={copy.getHomeAssistant}
+          sub={homeAssistantConnected ? homeAssistantGuideCopy(words).connected : copy.getHomeAssistantSub}
           testId="home-assistant-store"
           steps={(close) => (
             <HomeAssistantSetupSheet
@@ -125,7 +126,7 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
           canPair={canPair}
           explained
           onRevoke={async (phone) => {
-            if (!(await askConfirm({ ...revokeConfirm(phone), destructive: true }))) return;
+            if (!(await askConfirm({ ...revokeConfirm(phone, words), destructive: true }))) return;
             void run(() => revokePhone(request, phone));
           }}
           onRepair={(phone) => {
@@ -133,11 +134,11 @@ export function PairDevicePage({ stores, connect = null, homeAssistant = "server
             setPairing(true);
           }}
           onRemove={async (phone) => {
-            if (!(await askConfirm({ ...removeConfirm(phone), destructive: true }))) return;
+            if (!(await askConfirm({ ...removeConfirm(phone, words), destructive: true }))) return;
             void run(() => removePhone(request, phone));
           }}
           onRemoveAllRevoked={async (count, shown) => {
-            if (!(await askConfirm({ ...removeAllConfirm(count), destructive: true }))) return;
+            if (!(await askConfirm({ ...removeAllConfirm(count, words), destructive: true }))) return;
             // Only the revoked devices listed here: revoked agents are Pair Agent's to remove.
             void run(() => removeEachRevoked(request, shown));
           }}

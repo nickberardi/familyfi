@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { ApiError, apiErrorNotice, apiErrorOf, errorNotice, TransportError, waitForChange, type ApiRequest } from "@/lib/api-client";
 
 describe("waitForChange", () => {
@@ -31,34 +32,34 @@ describe("API errors", () => {
   const link = { label: "Set up your own", url: "https://github.com/nickberardi/familyfi#install" };
 
   it("reads the code, message and link an error body carries", () => {
-    const error = apiErrorOf({ error: { code: "demo_locked", message: "Locked.", link } }, 403);
+    const error = apiErrorOf({ error: { code: "demo_locked", message: "Locked.", link } }, 403, ENGLISH);
     expect(error).toBeInstanceOf(ApiError);
     expect({ message: error.message, status: error.status, code: error.code, link: error.link }).toEqual({ message: "Locked.", status: 403, code: "demo_locked", link });
   });
 
   it("drops a link it can't use, and reads a body with no error", () => {
-    expect(apiErrorOf({ error: { code: "x", message: "No.", link: { label: "Go" } } }, 400).link).toBeUndefined();
+    expect(apiErrorOf({ error: { code: "x", message: "No.", link: { label: "Go" } } }, 400, ENGLISH).link).toBeUndefined();
     for (const url of ["javascript:alert(1)", "http://example.com", "otherapp://open", "not a url"]) {
-      expect(apiErrorOf({ error: { code: "x", message: "No.", link: { label: "Go", url } } }, 400).link).toBeUndefined();
+      expect(apiErrorOf({ error: { code: "x", message: "No.", link: { label: "Go", url } } }, 400, ENGLISH).link).toBeUndefined();
     }
-    const empty = apiErrorOf(null, 502);
+    const empty = apiErrorOf(null, 502, ENGLISH);
     expect({ message: empty.message, code: empty.code }).toEqual({ message: "Request failed.", code: undefined });
   });
 
   it("reads the sites a gateway test offers, keeping only entries with a text id and name", () => {
     const error = apiErrorOf(
       { error: { code: "unifi_invalid", message: "Choose a site.", sites: [{ id: "a", name: "Home" }, { id: 2, name: "Bad" }, null, { id: "b", name: "Cabin" }] } },
-      400,
+      400, ENGLISH,
     );
     expect(error.sites).toEqual([{ id: "a", name: "Home" }, { id: "b", name: "Cabin" }]);
-    expect(apiErrorOf({ error: { code: "x", message: "No.", sites: "a" } }, 400).sites).toBeUndefined();
-    expect(apiErrorOf({ error: { code: "x", message: "No.", sites: [] } }, 400).sites).toBeUndefined();
+    expect(apiErrorOf({ error: { code: "x", message: "No.", sites: "a" } }, 400, ENGLISH).sites).toBeUndefined();
+    expect(apiErrorOf({ error: { code: "x", message: "No.", sites: [] } }, 400, ENGLISH).sites).toBeUndefined();
   });
 
   it("turns a failure into what a card shows", () => {
-    expect(errorNotice(apiErrorOf({ error: { code: "demo_locked", message: "Locked.", link } }, 403), "Failed.")).toEqual({ text: "Locked.", link });
+    expect(errorNotice(apiErrorOf({ error: { code: "demo_locked", message: "Locked.", link } }, 403, ENGLISH), "Failed.")).toEqual({ text: "Locked.", link });
     expect(errorNotice(new Error("Broke."), "Failed.")).toEqual({ text: "Broke." });
     expect(errorNotice("??", "Failed.")).toEqual({ text: "Failed." });
-    expect(apiErrorNotice(new TransportError(new TypeError("offline")), "Failed.")).toEqual({ text: "Failed." });
+    expect(apiErrorNotice(new TransportError(new TypeError("offline"), ENGLISH), "Failed.")).toEqual({ text: "Failed." });
   });
 });

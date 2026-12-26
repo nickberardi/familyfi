@@ -4,14 +4,15 @@
  * code, and the app treats it the same way: nothing is claimed until the household is confirmed.
  */
 
+import type { PlainKey } from "@/i18n/words";
 import { parsePairingCode } from "./pairing-code";
 
 /** The app's own scheme (familyfi-mobile's `scheme`). */
 const SCHEME = "familyfi:";
 const PAIR = "pair";
 
-export const PAIRING_LINK_LABEL = "Open in the FamilyFi app";
-export const PAIRING_LINK_NOTE = "When the app is on this device, this pairs it without scanning.";
+export const PAIRING_LINK_LABEL: PlainKey = "connect.pairingLink";
+export const PAIRING_LINK_NOTE: PlainKey = "connect.pairingLinkNote";
 
 /** The link for a pairing code. A code is base64url, so it needs no escaping. */
 export function pairingLink(code: string): string {

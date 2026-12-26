@@ -1,5 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { TransportError } from "@/lib/api-client";
 import { lookupRoutes, refreshRoutes, type ConnectionProfile } from "@/lib/companion-pairing";
 import { createCompanionRequest, type Transport, type TransportRequest, type TransportResponse } from "@/lib/companion-request";
@@ -25,7 +26,7 @@ const NEW: ConnectionRoute = { ...OLD, url: "https://new-otter.trycloudflare.com
 const CREDENTIAL: EndpointCredential = { endpointId: "r-edge", version: 1, clientId: "id.access", clientSecret: "secret" };
 
 const json = (status: number, body: unknown): TransportResponse => ({ status, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-const unreachable = () => Promise.reject(new TransportError(new Error("unreachable")));
+const unreachable = () => Promise.reject(new TransportError(new Error("unreachable"), ENGLISH));
 
 function household(instanceId = "ff_home") {
   const keys = generateKeyPairSync("ed25519");
@@ -74,9 +75,9 @@ describe("looking a household up", () => {
     const home = household();
     const stranger = generateKeyPairSync("ed25519");
     const forged = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [NEW], sequence: 2_000 }, stranger.privateKey) }));
-    await expect(lookupRoutes(forged.transport, home.profile, [])).rejects.toThrow(MANIFEST_SIGNATURE_INVALID);
+    await expect(lookupRoutes(forged.transport, home.profile, [])).rejects.toThrow(ENGLISH.t(MANIFEST_SIGNATURE_INVALID));
     const elsewhere = network(() => json(200, { manifest: home.signed({ instanceId: "ff_other", endpoints: [NEW], sequence: 2_000 }) }));
-    await expect(lookupRoutes(elsewhere.transport, home.profile, [])).rejects.toThrow(MANIFEST_WRONG_HOUSEHOLD);
+    await expect(lookupRoutes(elsewhere.transport, home.profile, [])).rejects.toThrow(ENGLISH.t(MANIFEST_WRONG_HOUSEHOLD));
   });
 
   it("takes a route behind Cloudflare Access without its token, and keeps the one it holds", async () => {
@@ -88,7 +89,7 @@ describe("looking a household up", () => {
     expect(found?.edgeCredentials).toEqual([CREDENTIAL]);
     // A copy that does carry Access tokens is not the lookup service's: refused.
     const leaky = network(() => json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [ACCESS], edgeCredentials: [CREDENTIAL], sequence: 2_000 }) }));
-    await expect(lookupRoutes(leaky.transport, home.profile, [CREDENTIAL])).rejects.toThrow(EDGE_CREDENTIAL_INVALID);
+    await expect(lookupRoutes(leaky.transport, home.profile, [CREDENTIAL])).rejects.toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
   });
 
   it("replaces an old domain with the new one, keeping only routes on the home network", async () => {
@@ -232,7 +233,7 @@ describe("a paired phone whose household moved", () => {
     let sequenceNext = 1_000;
     const live: string[] = [];
     const { transport } = network(() => {
-      if (service === "down") throw new TransportError(new Error("unreachable"));
+      if (service === "down") throw new TransportError(new Error("unreachable"), ENGLISH);
       return json(200, { manifest: home.signed({ instanceId: home.instanceId, endpoints: [sequenceNext > 1_000 ? NEW : OLD], sequence: sequenceNext, lookup: LOOKUP }) });
     }, live);
     let now = 0;

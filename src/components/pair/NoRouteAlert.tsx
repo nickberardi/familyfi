@@ -1,7 +1,8 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useRouter } from "next/navigation";
-import { NO_ROUTE_COPY } from "@/lib/pair-device";
+import { noRouteCopy } from "@/lib/pair-device";
 import { Alert } from "@/ui/Alert";
 import { HOME_ACCESS_ANCHOR, HOME_ACCESS_SETTINGS } from "./HomeAccessCard";
 
@@ -12,21 +13,22 @@ import { HOME_ACCESS_ANCHOR, HOME_ACCESS_SETTINGS } from "./HomeAccessCard";
  */
 export function NoRouteAlert({
   children,
-  title = NO_ROUTE_COPY.title,
+  title,
   testID,
 }: {
   children: string;
   title?: string;
   testID: string;
 }) {
+  const copy = noRouteCopy(useWords());
   const router = useRouter();
   return (
     <Alert
       tone="warning"
       role="status"
-      title={title}
+      title={title ?? copy.title}
       action={{
-        label: NO_ROUTE_COPY.openHomeAccess,
+        label: copy.openHomeAccess,
         onPress: () =>
           router.push(`${HOME_ACCESS_SETTINGS}#${HOME_ACCESS_ANCHOR}`),
         testID: `${testID}-home-access`,

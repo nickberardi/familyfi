@@ -1,3 +1,6 @@
+import type { PlainKey, Words } from "@/i18n/words";
+import type { AppStore } from "./pair-device";
+
 /** My Home Assistant's link to add the FamilyFi integration, which opens the person's own Home Assistant. */
 export const HOME_ASSISTANT_ADD_URL = "https://my.home-assistant.io/redirect/config_flow_start/?domain=familyfi";
 
@@ -16,25 +19,25 @@ export const HOME_ASSISTANT_APP_GUIDE_URL = "https://github.com/nickberardi/fami
  * `HOME_ASSISTANT_GUIDES`' steps rather than a link.
  */
 export const HOME_ASSISTANT_STORES = [
-  { id: "home-assistant", label: "Get it for Home Assistant", badge: "/stores/home-assistant.svg", badgeWidth: 171, url: HOME_ASSISTANT_GUIDE_URL, steps: true },
-] as const;
+  { id: "home-assistant", label: "connect.haStore", badge: "/stores/home-assistant.svg", badgeWidth: 171, url: HOME_ASSISTANT_GUIDE_URL, steps: true },
+] as const satisfies readonly AppStore[];
 
 /**
  * Home Assistant's own My Home Assistant buttons, as Home Assistant draws them (`public/stores/my-home-assistant/`,
  * unchanged), each opening that page in the person's own Home Assistant. `width` is the button drawn 32 points tall.
  */
 export const MY_HOME_ASSISTANT_BUTTONS = {
-  marketplace: { url: HOME_ASSISTANT_MARKETPLACE_URL, src: "/stores/my-home-assistant/marketplace-repository.svg", label: "Open FamilyFi in Home Assistant's Marketplace", width: 283 },
-  addIntegration: { url: HOME_ASSISTANT_ADD_URL, src: "/stores/my-home-assistant/config-flow-start.svg", label: "Add the FamilyFi integration to Home Assistant", width: 194 },
+  marketplace: { url: HOME_ASSISTANT_MARKETPLACE_URL, src: "/stores/my-home-assistant/marketplace-repository.svg", label: "connect.haButtonMarketplace", width: 283 },
+  addIntegration: { url: HOME_ASSISTANT_ADD_URL, src: "/stores/my-home-assistant/config-flow-start.svg", label: "connect.haButtonAdd", width: 194 },
   addAppRepository: {
     url: "https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fnickberardi%2Ffamilyfi-home-assistant",
     src: "/stores/my-home-assistant/supervisor-add-addon-repository.svg",
-    label: "Add FamilyFi's app repository to Home Assistant",
+    label: "connect.haButtonRepository",
     width: 213,
   },
-  appStore: { url: "https://my.home-assistant.io/redirect/supervisor_store/", src: "/stores/my-home-assistant/supervisor-store.svg", label: "Open Home Assistant's app store", width: 186 },
-  integrations: { url: "https://my.home-assistant.io/redirect/integrations/", src: "/stores/my-home-assistant/integrations.svg", label: "Open Home Assistant's integrations", width: 174 },
-} as const;
+  appStore: { url: "https://my.home-assistant.io/redirect/supervisor_store/", src: "/stores/my-home-assistant/supervisor-store.svg", label: "connect.haButtonAppStore", width: 186 },
+  integrations: { url: "https://my.home-assistant.io/redirect/integrations/", src: "/stores/my-home-assistant/integrations.svg", label: "connect.haButtonIntegrations", width: 174 },
+} as const satisfies Record<string, { url: string; src: string; label: PlainKey; width: number }>;
 
 export type MyHomeAssistantButton = (typeof MY_HOME_ASSISTANT_BUTTONS)[keyof typeof MY_HOME_ASSISTANT_BUTTONS];
 
@@ -42,17 +45,17 @@ export type MyHomeAssistantButton = (typeof MY_HOME_ASSISTANT_BUTTONS)[keyof typ
 export type HomeAssistantSetupKind = "server" | "app" | "demo";
 
 type Guide = {
-  title: string;
-  sub: string;
-  steps: readonly { text: string; button?: MyHomeAssistantButton }[];
+  title: PlainKey;
+  sub: PlainKey;
+  steps: readonly { text: PlainKey; button?: MyHomeAssistantButton }[];
   /** The full steps, in the integration's README. */
   guide: string;
   /** Whether the guide ends at Connect Home Assistant's code. */
   connects: boolean;
 };
 
-const RESTART = "Restart Home Assistant. In Settings, open the menu at the top right and choose Restart Home Assistant.";
-const DISCOVERED = "Home Assistant now shows FamilyFi under Discovered on its integrations page. Choose Add, and it connects as you, with no code to copy.";
+const RESTART = "connect.haStepRestart";
+const DISCOVERED = "connect.haStepDiscovered";
 
 /**
  * Get it for Home Assistant's guide, for each place FamilyFi runs. Home Assistant runs only the
@@ -63,22 +66,22 @@ const DISCOVERED = "Home Assistant now shows FamilyFi under Discovered on its in
  */
 export const HOME_ASSISTANT_GUIDES: Record<HomeAssistantSetupKind, Guide> = {
   server: {
-    title: "Add FamilyFi to Home Assistant",
-    sub: "You do this once. Each button opens the right page in your own Home Assistant.",
+    title: "connect.haGuideTitle",
+    sub: "connect.haGuideServer",
     steps: [
-      { text: "Download FamilyFi from Home Assistant's Marketplace.", button: MY_HOME_ASSISTANT_BUTTONS.marketplace },
+      { text: "connect.haStepDownload", button: MY_HOME_ASSISTANT_BUTTONS.marketplace },
       { text: RESTART },
-      { text: "Add the FamilyFi integration.", button: MY_HOME_ASSISTANT_BUTTONS.addIntegration },
-      { text: "Choose Connect Home Assistant below, and paste its code into Home Assistant." },
+      { text: "connect.haStepAdd", button: MY_HOME_ASSISTANT_BUTTONS.addIntegration },
+      { text: "connect.haStepConnect" },
     ],
     guide: HOME_ASSISTANT_GUIDE_URL,
     connects: true,
   },
   app: {
-    title: "Add FamilyFi to Home Assistant",
-    sub: "FamilyFi is already running inside your Home Assistant. Home Assistant needs FamilyFi's integration to show your family's controls.",
+    title: "connect.haGuideTitle",
+    sub: "connect.haGuideApp",
     steps: [
-      { text: "Download FamilyFi from Home Assistant's Marketplace.", button: MY_HOME_ASSISTANT_BUTTONS.marketplace },
+      { text: "connect.haStepDownload", button: MY_HOME_ASSISTANT_BUTTONS.marketplace },
       { text: RESTART },
       { text: DISCOVERED, button: MY_HOME_ASSISTANT_BUTTONS.integrations },
     ],
@@ -86,12 +89,12 @@ export const HOME_ASSISTANT_GUIDES: Record<HomeAssistantSetupKind, Guide> = {
     connects: false,
   },
   demo: {
-    title: "Run FamilyFi in Home Assistant",
-    sub: "FamilyFi can run inside Home Assistant OS, where Home Assistant backs it up and keeps it up to date.",
+    title: "connect.haGuideDemoTitle",
+    sub: "connect.haGuideDemo",
     steps: [
-      { text: "Add FamilyFi's app repository to Home Assistant.", button: MY_HOME_ASSISTANT_BUTTONS.addAppRepository },
-      { text: "Install the FamilyFi app and start it. Open its web UI to create your administrator and connect your UniFi gateway.", button: MY_HOME_ASSISTANT_BUTTONS.appStore },
-      { text: "Download FamilyFi's integration from Home Assistant's Marketplace, then restart Home Assistant.", button: MY_HOME_ASSISTANT_BUTTONS.marketplace },
+      { text: "connect.haStepRepository", button: MY_HOME_ASSISTANT_BUTTONS.addAppRepository },
+      { text: "connect.haStepInstall", button: MY_HOME_ASSISTANT_BUTTONS.appStore },
+      { text: "connect.haStepIntegration", button: MY_HOME_ASSISTANT_BUTTONS.marketplace },
       { text: DISCOVERED, button: MY_HOME_ASSISTANT_BUTTONS.integrations },
     ],
     guide: HOME_ASSISTANT_APP_GUIDE_URL,
@@ -99,4 +102,6 @@ export const HOME_ASSISTANT_GUIDES: Record<HomeAssistantSetupKind, Guide> = {
   },
 };
 
-export const HOME_ASSISTANT_GUIDE_COPY = { more: "Full instructions", connect: "Connect Home Assistant", connected: "Home Assistant is connected. You'll find it under Paired devices below." } as const;
+export function homeAssistantGuideCopy({ t }: Words) {
+  return { more: t("connect.fullInstructions"), connect: t("connect.connectHomeAssistant"), connected: t("connect.haConnected") } as const;
+}

@@ -1,3 +1,4 @@
+import type { Words } from "@/i18n/words";
 import { ApiError, type ApiRequest } from "./api-client";
 import type { EndpointCredential } from "./companion-trust";
 import {
@@ -103,6 +104,8 @@ export function createCompanionSession(deps: {
   client?: PairingClient;
   /** The installed app's version, sent when pairing and refreshing so the household knows what each device runs. */
   appVersion?: string | null;
+  /** The language on screen, asked as a request fails; English when absent, as before a language is known. */
+  words?: () => Words;
 }) {
   const { transport, deviceName } = deps;
   const client = deps.client ?? "app";
@@ -119,6 +122,7 @@ export function createCompanionSession(deps: {
   };
 
   const connection = {
+    words: deps.words,
     routes: () => state.profile?.endpoints ?? [],
     edgeCredentials: () => credentials,
     activeRouteId: () => state.activeRouteId,
@@ -204,7 +208,7 @@ export function createCompanionSession(deps: {
     renewing ??= (async () => {
       const asked = state.profile;
       const held = state.session;
-      if (!asked || !held?.refreshToken) throw new ApiError("Signed out.", 401, "unauthorized");
+      if (!asked || !held?.refreshToken) throw new ApiError("Signed out.", 401, "unauthorized"); // not shown: the pairing screen replaces it
       try {
         const next = await renewPaired(sendUnsigned, held.refreshToken, deps.appVersion);
         // Forgotten or paired again while it was asked: the answer is for a session the phone no longer holds.
@@ -278,6 +282,7 @@ export function createCompanionSession(deps: {
   ) => {
     const over = (token: string | null) =>
       createCompanionRequest(transport, {
+        words: deps.words,
         routes: () => profile.endpoints,
         edgeCredentials: () => edge,
         token: () => token,

@@ -44,7 +44,7 @@ export function DeviceAssignControl({
   const app = device.pairedApp;
   if (app?.person && pairedAppLocked(device)) {
     return (
-      <View accessible accessibilityLabel={pairedAppCopy(app.clientType).ownerLabel(app.person, pairedAppMark({ clientType: app.clientType }))} style={styles.owner} testID={`device-group-${device.mac}`}>
+      <View accessible accessibilityLabel={pairedAppCopy(app.clientType, words).ownerLabel(app.person, pairedAppMark({ clientType: app.clientType }, words))} style={styles.owner} testID={`device-group-${device.mac}`}>
         <ui.Icon name="lock-simple" size={15} color={ui.color("locked")} />
         <Text numberOfLines={1} style={[styles.ownerText, { fontFamily: ui.font, color: ui.color("ink") }]}>
           {app.person}

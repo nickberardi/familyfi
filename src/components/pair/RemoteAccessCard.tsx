@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState, type ReactNode } from "react";
 import { ErrorNote } from "@/ui/ErrorNote";
 import { api } from "@/lib/api";
@@ -20,9 +21,10 @@ import {
   transportLabel,
   type RemoteChoice,
 } from "@/lib/connection-routes";
-import { pairedHereLabel, PAIR_COPY, quickTunnelNote } from "@/lib/pair-device";
+import { pairCopy, pairedHereLabel, quickTunnelNote } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess, RouteReachability } from "@/lib/types";
 import { Icon } from "@/components/ui/Icon";
+import { Marked, VALUE } from "@/ui/Marked";
 import { Segmented } from "@/components/ui/Segmented";
 import { CloudflareAdvanced } from "./CloudflareAdvanced";
 import { PinCheck } from "./PinCheck";
@@ -45,6 +47,21 @@ function Guide({ href, children }: { href: string; children: string }) {
       <Icon name="arrow-square-out" size={14} />
     </a>
   );
+}
+
+function mono(text: string): ReactNode {
+  return <span className="font-mono">{text}</span>;
+}
+
+/** The part of a sentence that opens Cloudflare's sign-in. */
+function cloudflareLink(url: string) {
+  return function link(text: string): ReactNode {
+    return (
+      <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-[var(--ff-accent)] underline">
+        {text}
+      </a>
+    );
+  };
 }
 
 /**
@@ -74,6 +91,9 @@ export function RemoteAccessCard({
   /** Settings › Household › Finding home; unknown (undefined) on a server before it. */
   routeLookup?: boolean;
 }) {
+  const words = useWords();
+  const { t } = words;
+  const copy = pairCopy(words);
   const [choice, setChoice] = useState<RemoteChoice>("off");
   /** The saved route open in its form, if any. */
   const [editing, setEditing] = useState<string | null>(null);
@@ -102,9 +122,9 @@ export function RemoteAccessCard({
     const count = pairedThrough(published.id);
     if (!count) return true;
     return askConfirm({
-      title: `Switch away from ${published.url}?`,
-      message: `${count} device${count === 1 ? "" : "s"} paired through it. They can't reach FamilyFi once you switch, and must be paired again over the new route.`,
-      confirmLabel: "Switch",
+      title: t("connect.switchTitle", { address: published.url }),
+      message: t("connect.switchMessage", { count }),
+      confirmLabel: t("connect.switch"),
     });
   }
 
@@ -118,7 +138,7 @@ export function RemoteAccessCard({
       setSeen(null);
       setEditing(null);
     } catch (caught) {
-      setError(apiErrorNotice(caught, "Could not change remote access."));
+      setError(apiErrorNotice(caught, t("connect.remoteChangeFailed")));
     } finally {
       setBusy(false);
       await onChange();
@@ -148,7 +168,7 @@ export function RemoteAccessCard({
   }
 
   const noBinary = tunnel !== null && !tunnel.cloudflared;
-  const status = remoteStatus(tunnel);
+  const status = remoteStatus(tunnel, undefined, words);
   const settingUp = tunnel?.status === "signing-in";
   const domainReady = Boolean(tunnel?.hostname) && hostname.trim().toLowerCase() === tunnel?.hostname;
   const isPublished = choice === publishedChoice && publishedChoice !== "off";
@@ -157,9 +177,9 @@ export function RemoteAccessCard({
 
   async function turnOffAccess(route: ConnectionRoute) {
     const go = await askConfirm({
-      title: "Turn off Cloudflare Access for this route?",
-      message: "Phones stop sending the token, so remove the Access application in Cloudflare too, or it turns them away.",
-      confirmLabel: "Turn off Access",
+      title: t("connect.accessOffTitle"),
+      message: t("connect.accessOffMessage"),
+      confirmLabel: t("connect.accessOffConfirm"),
       destructive: true,
     });
     if (!go) return;
@@ -168,7 +188,7 @@ export function RemoteAccessCard({
     try {
       await api(`/api/v1/connection/endpoints/${route.id}`, { method: "PUT", body: JSON.stringify({ edgeAuth: "none" }) });
     } catch (caught) {
-      setError(apiErrorNotice(caught, "Could not turn off Cloudflare Access."));
+      setError(apiErrorNotice(caught, t("connect.accessOffFailed")));
     } finally {
       setBusy(false);
       await onChange();
@@ -177,13 +197,13 @@ export function RemoteAccessCard({
 
   /** Removing the published route leaves nothing published: the server turns remote access off. */
   async function removeRoute(route: ConnectionRoute) {
-    if (!(await askConfirm({ ...removeRouteConfirm(route, { published: route.id === published?.id, pairedCount: pairedThrough(route.id) }), destructive: true }))) return;
+    if (!(await askConfirm({ ...removeRouteConfirm(route, { published: route.id === published?.id, pairedCount: pairedThrough(route.id) }, words), destructive: true }))) return;
     setBusy(true);
     setError(null);
     try {
       await api(`/api/v1/connection/endpoints/${route.id}`, { method: "DELETE" });
     } catch (caught) {
-      setError(apiErrorNotice(caught, "Could not remove this route."));
+      setError(apiErrorNotice(caught, t("connect.routeRemoveFailed")));
     } finally {
       setBusy(false);
       await onChange();
@@ -199,7 +219,7 @@ export function RemoteAccessCard({
       const { reachability } = await api<{ reachability: RouteReachability }>(`/api/v1/connection/endpoints/${route.id}/check`, { method: "POST" });
       if (tunnel) onTunnel({ ...tunnel, reachability });
     } catch (caught) {
-      setError(apiErrorNotice(caught, "Could not check this route."));
+      setError(apiErrorNotice(caught, t("connect.routeCheckFailed")));
     } finally {
       setChecking(false);
     }
@@ -211,7 +231,7 @@ export function RemoteAccessCard({
     if (route.id === published?.id && tunnel?.reachability) {
       return (
         <button type="button" data-testid="route-check" className="font-semibold text-[var(--ff-accent)] disabled:opacity-40" disabled={busy || checking} onClick={() => void checkPublished(route)}>
-          {checking ? "Checking…" : "Check"}
+          {checking ? t("connect.checking") : t("connect.check")}
         </button>
       );
     }
@@ -228,15 +248,15 @@ export function RemoteAccessCard({
         </div>
         {route.id === published?.id ? null : (
           <button type="button" className={PRIMARY_BUTTON} disabled={busy} onClick={() => void publishRoute(route)}>
-            Use this route
+            {t("connect.useThisRoute")}
           </button>
         )}
         <button type="button" className="font-semibold text-[var(--ff-accent)]" disabled={busy} onClick={() => setEditing(route.id)}>
-          Edit
+          {t("connect.edit")}
         </button>
         {more}
         <button type="button" className="font-semibold text-[var(--ff-danger)]" disabled={busy} onClick={() => void removeRoute(route)}>
-          Remove
+          {t("connect.remove")}
         </button>
       </div>
     );
@@ -248,8 +268,8 @@ export function RemoteAccessCard({
     <section data-testid="remote-access" className="overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <div className="min-w-[200px] flex-1">
-          <div className="text-[14px] font-semibold">Remote access</div>
-          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">{PAIR_COPY.remoteChoose}</div>
+          <div className="text-[14px] font-semibold">{t("connect.remoteTitle")}</div>
+          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">{copy.remoteChoose}</div>
         </div>
         {tunnel && tunnel.status !== "off" ? (
           <span data-testid="remote-status" className="text-[14px] font-semibold" style={{ color: status.ink }}>
@@ -259,53 +279,50 @@ export function RemoteAccessCard({
       </div>
       <div className="flex flex-col gap-3 px-[18px] py-3 text-[14px] leading-5">
         <Segmented
-          name="Remote access"
+          name={t("connect.remoteTitle")}
           value={top(choice)}
           grow
           onChange={pickTop}
           // Nothing is pickable until the server has said what is on, or its answer would undo the pick.
           segments={[
-            { value: "off", label: "Off", disabled: busy || loading },
-            { value: "quick", label: "Quick tunnel", disabled: busy || loading || noBinary },
-            { value: "cloudflare", label: "Cloudflare", disabled: busy || loading },
-            { value: "tailscale", label: "Tailscale", disabled: busy || loading || settingUp },
-            { value: "myDomain", label: "My domain", disabled: busy || loading || settingUp },
+            { value: "off", label: t("connect.off"), disabled: busy || loading },
+            { value: "quick", label: t("connect.wayQuick"), disabled: busy || loading || noBinary },
+            { value: "cloudflare", label: t("connect.cloudflare"), disabled: busy || loading },
+            { value: "tailscale", label: t("connect.wayTailscale"), disabled: busy || loading || settingUp },
+            { value: "myDomain", label: t("connect.wayMyDomain"), disabled: busy || loading || settingUp },
           ]}
         />
 
-        {choice === "off" ? <p className="text-[var(--ff-muted)]">{tunnel?.homeEndpointId ? PAIR_COPY.pairAtHome : PAIR_COPY.remoteOff}</p> : null}
+        {choice === "off" ? <p className="text-[var(--ff-muted)]">{tunnel?.homeEndpointId ? copy.pairAtHome : copy.remoteOff}</p> : null}
         {choice === "off" && (settingUp || tunnel?.status === "starting") ? (
           // Forget domain's last step: one more sign-in, so FamilyFi can delete its tunnel and DNS record.
           <div data-testid="remote-login" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5">
             {settingUp ? (
               <>
                 <div className="min-w-[200px] flex-1">
-                  {forgotten || "Your domain"} is forgotten. FamilyFi&rsquo;s tunnel and DNS record for it are still in Cloudflare.{" "}
                   {tunnel?.loginUrl ? (
-                    <>
-                      <a href={tunnel.loginUrl} target="_blank" rel="noreferrer" className="font-semibold text-[var(--ff-accent)] underline">
-                        Sign in to Cloudflare to delete them
-                      </a>
-                      , choose the domain it&rsquo;s on, then come back here.
-                    </>
+                    <Marked text={forgotten ? t("connect.forgottenSignIn", { domain: VALUE }) : t("connect.forgottenSignInUnknown")} mark={cloudflareLink(tunnel.loginUrl)} value={forgotten} />
                   ) : (
-                    <span className="text-[var(--ff-muted)]">Asking Cloudflare for a sign-in link…</span>
+                    <>
+                      {forgotten ? t("connect.forgotten", { domain: forgotten }) : t("connect.forgottenUnknown")}{" "}
+                      <span className="text-[var(--ff-muted)]">{t("connect.askingCloudflare")}</span>
+                    </>
                   )}
                 </div>
                 <button type="button" className={SECONDARY_BUTTON} disabled={busy} onClick={() => void put({ mode: "off" })}>
-                  Keep them
+                  {t("connect.keepThem")}
                 </button>
               </>
             ) : (
-              <span className="text-[var(--ff-muted)]">Deleting FamilyFi&rsquo;s tunnel and DNS record in Cloudflare…</span>
+              <span className="text-[var(--ff-muted)]">{t("connect.deletingTunnel")}</span>
             )}
           </div>
         ) : null}
 
         {choice === "quick" ? (
           <p className="text-[var(--ff-muted)]">
-            {quickTunnelNote({ routeLookup, home: Boolean(tunnel?.homeEndpointId) })}{" "}
-            <Guide href={CLOUDFLARE_AUTOMATIC_GUIDE}>Set up Cloudflare on your domain</Guide>
+            {quickTunnelNote({ routeLookup, home: Boolean(tunnel?.homeEndpointId) }, words)}{" "}
+            <Guide href={CLOUDFLARE_AUTOMATIC_GUIDE}>{t("connect.alertCloudflareGuide")}</Guide>
           </p>
         ) : null}
 
@@ -313,14 +330,13 @@ export function RemoteAccessCard({
           <>
             {choice === "myDomain" ? (
               <p className="text-[var(--ff-muted)]">
-                An address you publish yourself, through your own reverse proxy or tunnel. You provide its HTTPS certificate.{" "}
-                <Guide href={MY_DOMAIN_GUIDE}>Set up a reverse proxy</Guide>
+                {t("connect.myDomainNote")}{" "}
+                <Guide href={MY_DOMAIN_GUIDE}>{t("connect.myDomainGuide")}</Guide>
               </p>
             ) : null}
             {choice === "tailscale" ? (
               <p className="text-[var(--ff-muted)]">
-                A <span className="font-mono">https://…ts.net</span> address from Tailscale Serve. Each device needs the Tailscale app in the
-                same tailnet. Use Serve, never Funnel. <Guide href={TAILSCALE_GUIDE}>Set up the Tailscale sidecar</Guide>
+                <Marked text={t("connect.tailscaleNote")} mark={mono} /> <Guide href={TAILSCALE_GUIDE}>{t("connect.tailscaleGuide")}</Guide>
               </p>
             ) : null}
 
@@ -340,11 +356,9 @@ export function RemoteAccessCard({
                     savedCard(
                       route,
                       route.trustMode === "pinned" && route.spkiSha256 ? (
-                        <>
-                          Pinned <span className="font-mono">{shortPin(route.spkiSha256)}</span>
-                        </>
+                        <Marked text={t("connect.savedPinned", { pin: VALUE })} value={mono(shortPin(route.spkiSha256))} />
                       ) : (
-                        "Ordinary certificate checks"
+                        t("connect.savedSystem")
                       ),
                       routeCheck(route),
                     )
@@ -357,7 +371,7 @@ export function RemoteAccessCard({
 
             {top(choice) === "cloudflare" ? (
               <Segmented
-                name="Cloudflare setup"
+                name={t("connect.cloudflareSetup")}
                 value={choice === "cloudflareAdvanced" ? "advanced" : ("automatic" as Cloudflare)}
                 grow
                 onChange={(next: Cloudflare) => {
@@ -365,8 +379,8 @@ export function RemoteAccessCard({
                   setChoice(next === "advanced" ? "cloudflareAdvanced" : "cloudflareAutomatic");
                 }}
                 segments={[
-                  { value: "automatic", label: "Automatic", disabled: busy || settingUp || noBinary },
-                  { value: "advanced", label: "Advanced", disabled: busy || settingUp },
+                  { value: "automatic", label: t("connect.automatic"), disabled: busy || settingUp || noBinary },
+                  { value: "advanced", label: t("connect.advanced"), disabled: busy || settingUp },
                 ]}
               />
             ) : null}
@@ -387,12 +401,12 @@ export function RemoteAccessCard({
                   ) : (
                     savedCard(
                       route,
-                      protectedRoute ? <AccessLine route={route} phones={phones} /> : "No Cloudflare Access: the tunnel alone guards this address",
+                      protectedRoute ? <AccessLine route={route} phones={phones} /> : t("connect.savedNoAccess"),
                       <>
                         {routeCheck(route)}
                         {protectedRoute ? (
                           <button type="button" className="font-semibold text-[var(--ff-danger)]" disabled={busy} onClick={() => void turnOffAccess(route)}>
-                            Turn off Access
+                            {t("connect.accessOffConfirm")}
                           </button>
                         ) : null}
                       </>,
@@ -407,12 +421,10 @@ export function RemoteAccessCard({
             {choice === "cloudflareAutomatic" ? (
               <div className="flex flex-col gap-2">
                 <p className="text-[var(--ff-muted)]">
-                  A permanent address on a domain in your Cloudflare account. FamilyFi asks Cloudflare once for permission, creates the
-                  tunnel and its DNS record, then keeps only that tunnel&rsquo;s key, encrypted. The Cloudflare sign-in itself is thrown
-                  away straight after.
+                  {t("connect.automaticNote")}
                 </p>
                 <label className="font-semibold text-[var(--ff-muted)]">
-                  Hostname
+                  {t("connect.hostname")}
                   <input
                     className={`${FIELD} font-mono`}
                     value={hostname}
@@ -426,7 +438,7 @@ export function RemoteAccessCard({
                 <div className="flex flex-wrap gap-2">
                   {settingUp ? (
                     <button type="button" className={CANCEL_BUTTON} disabled={busy} onClick={() => void put({ mode: "off" })}>
-                      Cancel
+                      {t("connect.cancel")}
                     </button>
                   ) : domainReady && isPublished ? null : (
                     <button
@@ -438,7 +450,7 @@ export function RemoteAccessCard({
                         if (await leaving(domainReady ? (domain?.id ?? null) : null)) void put({ mode: "named", hostname: hostname.trim() });
                       }}
                     >
-                      {domainReady ? "Turn on" : "Connect with Cloudflare"}
+                      {domainReady ? t("connect.turnOn") : t("connect.connectCloudflare")}
                     </button>
                   )}
                   {tunnel?.hostname && !settingUp ? (
@@ -448,9 +460,9 @@ export function RemoteAccessCard({
                       disabled={busy}
                       onClick={async () => {
                         const go = await askConfirm({
-                          title: `Forget ${tunnel.hostname}?`,
-                          message: "FamilyFi deletes its tunnel key and turns remote access off, then asks you to sign in to Cloudflare once more so it can delete its tunnel and DNS record there.",
-                          confirmLabel: "Forget domain",
+                          title: t("connect.forgetTitle", { address: tunnel.hostname ?? "" }),
+                          message: t("connect.forgetMessage"),
+                          confirmLabel: t("connect.forget"),
                           destructive: true,
                         });
                         if (!go) return;
@@ -459,21 +471,18 @@ export function RemoteAccessCard({
                         void put({ mode: "off", forget: true });
                       }}
                     >
-                      Forget domain
+                      {t("connect.forget")}
                     </button>
                   ) : null}
                 </div>
                 {settingUp ? (
                   <div data-testid="remote-login" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5">
                     {tunnel?.loginUrl ? (
-                      <>
-                        <a href={tunnel.loginUrl} target="_blank" rel="noreferrer" className="font-semibold text-[var(--ff-accent)] underline">
-                          Open Cloudflare to authorize FamilyFi
-                        </a>
-                        <span className="text-[var(--ff-muted)]"> — pick the domain for {hostname.trim()}, then come back. This page updates by itself.</span>
-                      </>
+                      <span className="text-[var(--ff-muted)]">
+                        <Marked text={t("connect.authorize", { hostname: VALUE })} mark={cloudflareLink(tunnel.loginUrl)} value={hostname.trim()} />
+                      </span>
                     ) : (
-                      <span className="text-[var(--ff-muted)]">Asking Cloudflare for a sign-in link…</span>
+                      <span className="text-[var(--ff-muted)]">{t("connect.askingCloudflare")}</span>
                     )}
                   </div>
                 ) : null}
@@ -487,20 +496,27 @@ export function RemoteAccessCard({
             {published.kind === "quick" ? (
               // Cloudflare picks this address, so it reads as a field nobody can edit, and wraps rather than cutting off on a phone.
               <div className="font-semibold text-[var(--ff-muted)]">
-                Devices reach home at
+                {t("connect.reachHomeAt")}
                 <div data-testid="remote-url" className={`${FIELD} bg-[var(--ff-note-fill)] font-mono break-all select-all`}>
                   {tunnel.url}
                 </div>
               </div>
             ) : (
               <>
-                Devices reach home at <span data-testid="remote-url" className="font-mono break-all">{tunnel.url}</span>{" "}
+                <Marked
+                  text={t("connect.reachHomeAtAddress", { address: VALUE })}
+                  value={
+                    <span data-testid="remote-url" className="font-mono break-all">
+                      {tunnel.url}
+                    </span>
+                  }
+                />{" "}
               </>
             )}
             <span className={published.kind === "quick" ? "mt-1 block text-[var(--ff-muted)]" : "text-[var(--ff-muted)]"}>
               {published.kind === "quick" ? "" : "· "}
-              {published.kind === "own" ? transportLabel(published.transport) : published.kind === "quick" ? "Quick tunnel" : "Cloudflare Tunnel"}
-              {pairedHereLabel(pairedThrough(published.id), phones.filter((phone) => phone.clientType === "me" && !phone.revokedAt && phone.pairedVia?.endpointId === published.id).length)}
+              {published.kind === "own" ? transportLabel(published.transport, words) : published.kind === "quick" ? t("connect.wayQuick") : t("connect.transportCloudflare")}
+              {pairedHereLabel(pairedThrough(published.id), phones.filter((phone) => phone.clientType === "me" && !phone.revokedAt && phone.pairedVia?.endpointId === published.id).length, words)}
             </span>
             {status.detail ? (
               <div data-testid="remote-detail" className="mt-0.5 text-[var(--ff-muted)]">
@@ -513,13 +529,12 @@ export function RemoteAccessCard({
         {error ? <ErrorNote notice={error} style={{ fontWeight: "600" }} /> : null}
         {noBinary && tunnelChoice ? (
           <div className="text-[var(--ff-muted)]">
-            This server doesn&rsquo;t have cloudflared. The FamilyFi Docker image includes it; for development, install it with Homebrew.
+            {t("connect.noCloudflared")}
           </div>
         ) : null}
         {tunnelChoice ? (
           <p className="text-[var(--ff-muted)]">
-            Only the app&rsquo;s own requests go through the tunnel — this web page and its sign-in stay on your home network, and signing
-            in from outside needs a paired phone.
+            {t("connect.tunnelOnlyApp")}
           </p>
         ) : null}
       </div>
@@ -529,15 +544,17 @@ export function RemoteAccessCard({
 
 /** The Access badge, the token's version, and how far it has reached the household's phones. */
 function AccessLine({ route, phones }: { route: ConnectionRoute; phones: PairedPhone[] }) {
-  const rollout = accessRollout(route, phones);
+  const words = useWords();
+  const { t } = words;
+  const rollout = accessRollout(route, phones, undefined, words);
   return (
     <span className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span data-testid="access-badge" className="inline-flex items-center gap-1 rounded-full bg-[var(--ff-note-fill)] px-2 py-0.5 font-semibold text-[var(--ff-ink)]">
           <Icon name="shield-check" size={14} />
-          Cloudflare Access
+          {t("connect.cloudflareAccess")}
         </span>
-        <span>Token {route.edgeTokenVersion}</span>
+        <span>{t("connect.accessToken", { version: route.edgeTokenVersion ?? "" })}</span>
       </span>
       <span data-testid="access-rollout" className={rollout.done ? undefined : "font-semibold text-[var(--ff-paused)]"}>
         {rollout.text}
