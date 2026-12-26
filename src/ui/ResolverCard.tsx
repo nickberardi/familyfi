@@ -117,7 +117,7 @@ export function ResolverCard({
         {resolver ? (
           <View style={[styles.schedule, { borderTopColor: ui.color("hairline") }]}>
             <View style={styles.scheduleHead}>
-              <View style={styles.grow}>
+              <View style={[styles.grow, styles.scheduleWords]}>
                 <Text style={[small(14, 20, "ink"), styles.bold]}>{copy.schedule}</Text>
                 <Text style={[small(14, 20), styles.scheduleLine]}>{resolverScheduleLine(resolver, timezone, new Date(), words)}</Text>
               </View>
@@ -181,6 +181,8 @@ const styles = StyleSheet.create({
   schedule: { marginTop: 14, paddingTop: 14, borderTopWidth: 1 },
   scheduleHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
   grow: { flex: 1, minWidth: 0 },
+  // With less than this the time goes under the words, which would otherwise break inside.
+  scheduleWords: { minWidth: 100 },
   scheduleLine: { marginTop: 2 },
   days: { marginTop: 10 },
   paste: { marginTop: 12, gap: 8 },

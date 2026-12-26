@@ -17,6 +17,7 @@ import {
 } from "@/lib/day-timeline";
 
 import { useUI } from "./UIContext";
+import { Unbroken } from "./Unbroken";
 import { useLargeText } from "./use-large-text";
 
 /**
@@ -120,7 +121,7 @@ export function DayTimeline({
       <Text aria-live="polite" style={[text, !picked && styles.empty]}>
         {picked ? (
           <>
-            <Text style={{ fontWeight: "600", color: ui.color("ink") }}>{picked.label}</Text> · {bandTimes(picked, words)}
+            <Text style={{ fontWeight: "600", color: ui.color("ink") }}>{picked.label}</Text> · <Unbroken>{bandTimes(picked, words)}</Unbroken>
             {picked.source && picked.source !== picked.label ? ` · ${picked.source}` : null}
           </>
         ) : null}
@@ -131,7 +132,7 @@ export function DayTimeline({
             <View role="listitem" key={`${item.kind}:${item.label}:${item.source}`} style={styles.legendItem}>
               <View aria-hidden style={[styles.swatch, fill(item)]} />
               <Text style={[text, { flexShrink: 1 }]}>
-                {item.label} {item.times}
+                {item.label} <Unbroken>{item.times}</Unbroken>
               </Text>
             </View>
           ))}

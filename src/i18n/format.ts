@@ -24,17 +24,29 @@ export function prefersHour12(locale: string): boolean {
   return new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hour12 ?? false;
 }
 
+/** Far more than one household's languages, clocks and time zones need. */
+const FORMATS_KEPT = 100;
+
+/**
+ * The format under `key`, made once and reused. A key holds the language a request asks for, and a
+ * request can make up any number of tags (`de-x0001`), so past the limit the oldest is dropped.
+ */
+export function keptFormat(kept: Map<string, Intl.DateTimeFormat>, key: string, make: () => Intl.DateTimeFormat): Intl.DateTimeFormat {
+  let format = kept.get(key);
+  if (!format) {
+    format = make();
+    if (kept.size >= FORMATS_KEPT) kept.delete(kept.keys().next().value!);
+    kept.set(key, format);
+  }
+  return format;
+}
+
 const weekdays = new Map<string, Intl.DateTimeFormat>();
 
 /** "Mon" or "Monday"; 0 is Sunday. */
 export function weekdayName(day: number, width: "short" | "long", words: Words): string {
   const locale = dateLocale(words);
-  const key = `${locale}|${width}`;
-  let format = weekdays.get(key);
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" });
-    weekdays.set(key, format);
-  }
+  const format = keptFormat(weekdays, `${locale}|${width}`, () => new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" }));
   // 1 January 2023 was a Sunday.
   return format.format(new Date(Date.UTC(2023, 0, 1 + day)));
 }

@@ -1,6 +1,18 @@
 /** Every language's text, for the server, and writing in any of them. */
 import { canonicalTag } from "./languages";
+import deAlerts from "./de/alerts.json";
+import deChild from "./de/child.json";
+import deConnect from "./de/connect.json";
+import deCountries from "./de/countries.json";
+import deDevices from "./de/devices.json";
+import deErrors from "./de/errors.json";
+import deGroups from "./de/groups.json";
 import deLengths from "./de/lengths.json";
+import deRules from "./de/rules.json";
+import deSettings from "./de/settings.json";
+import deSetup from "./de/setup.json";
+import deShell from "./de/shell.json";
+import deTime from "./de/time.json";
 import deWaits from "./de/waits.json";
 import { ENGLISH_TABLE } from "./english";
 import { layered } from "./layers";
@@ -12,7 +24,22 @@ import { createWords, type Area, type Table, type Words } from "./words";
  */
 export const FILES: Record<string, Table> = {
   en: ENGLISH_TABLE,
-  de: { lengths: deLengths, waits: deWaits },
+  de: {
+    alerts: deAlerts,
+    child: deChild,
+    connect: deConnect,
+    countries: deCountries,
+    devices: deDevices,
+    errors: deErrors,
+    groups: deGroups,
+    lengths: deLengths,
+    rules: deRules,
+    settings: deSettings,
+    setup: deSetup,
+    shell: deShell,
+    time: deTime,
+    waits: deWaits,
+  },
 };
 
 /** A language's text, in `areas` or in all of them. */

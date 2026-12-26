@@ -304,7 +304,8 @@ export type EntryValues = {
   "child.meWatchThings": Nothing;
   "child.meWatchNextChange": Nothing;
   "child.meWatchNextChangeAbout": Nothing;
-  "child.watchTitle": Nothing;
+  "child.watchTitleApple": Nothing;
+  "child.watchTitleWear": Nothing;
   "child.watchSectionApple": Nothing;
   "child.watchSectionWear": Nothing;
   "child.watchIntroApple": Nothing;
@@ -2182,6 +2183,8 @@ export type EntryValues = {
   "groups.bandPausedForAll": Nothing;
   "groups.bandPausedUntil": { time: Shown };
   "groups.bandPaused": Nothing;
+  "groups.bandUnblockedUntil": { time: Shown };
+  "groups.bandUnblocked": Nothing;
   "groups.pageFamily": Nothing;
   "groups.pageThings": Nothing;
   "groups.pageThingsSummary": Nothing;
@@ -3177,6 +3180,7 @@ export type EntryValues = {
   "settings.wifiWpa3Only": Nothing;
   "settings.checkupSomeRule": Nothing;
   "settings.checkupSomeNetwork": Nothing;
+  "settings.checkupThisNetwork": Nothing;
   "settings.checkupSomeWifi": Nothing;
   "settings.checkupLeftoverTitleOne": Nothing;
   "settings.checkupLeftoverTitle": { count: number };

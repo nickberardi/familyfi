@@ -801,6 +801,12 @@
         "contracts"
       ]
     },
+    "tests/integration/german-answers.test.ts": {
+      "categories": [
+        "sync",
+        "contracts"
+      ]
+    },
     "tests/integration/response-language.test.ts": {
       "categories": [
         "contracts"
@@ -1742,6 +1748,11 @@
       ]
     },
     "tests/unit/i18n-message.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-german.test.ts": {
       "categories": [
         "display"
       ]

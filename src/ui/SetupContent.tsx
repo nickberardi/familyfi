@@ -13,6 +13,8 @@ import { useUI } from "./UIContext";
 
 /** A phone's controls are 44pt tall; the web's anchor and `md` button are their own targets. */
 const PHONE = Platform.OS !== "web";
+/** The space inside a button beside its label (`Button`), at the size used here. */
+const SKIP_INSET = PHONE ? 16 : 14;
 
 export type SetupRow = { id: SetupStepId; state: SetupStepState; view: SetupStepView };
 
@@ -80,6 +82,7 @@ export function SetupCard({
                   disabled={disabled}
                   onPress={() => onSkip(id)}
                   testID={`setup-skip-${id}`}
+                  style={styles.skip}
                 />
               ) : null}
             </View>
@@ -122,6 +125,8 @@ const styles = StyleSheet.create({
   action: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   // A link as tall as the Button beside it: 44pt on a phone, the web's 36px `md` (20 of text and the rest padding).
   target: { paddingVertical: PHONE ? 12 : 8 },
-  actions: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 },
+  actions: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16 + SKIP_INSET, rowGap: 4 },
+  // Its words, not its empty padding, line up with the link when it goes under it.
+  skip: { marginLeft: -SKIP_INSET },
   doneList: { gap: 4, paddingHorizontal: 16, paddingBottom: 12 },
 });

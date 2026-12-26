@@ -12,7 +12,7 @@ import { internetMarkLabel, internetMarkLook, type InternetRuleState } from "@/l
 import { lockDnsCopy, lockDnsOpenLabel, lockDnsSummary, lockDnsWrites, saveLockDns, validateLockDnsDraft } from "@/lib/lock-dns";
 import { rulePauseSheetTitle } from "@/lib/pause-sheet";
 import { ruleGroupStateLines, ruleStateLine } from "@/lib/rule-actions";
-import { catalogCopy, catalogFamiliar } from "@/lib/rule-catalog";
+import { catalogCopy, catalogFamiliar, searchByShownName } from "@/lib/rule-catalog";
 import {
   addDomain,
   blankDraft,
@@ -141,6 +141,28 @@ describe("names a family saves", () => {
     // Typed without its accents, or with them.
     const accented = wordsWith({ categorySocial: "Österreich" });
     for (const query of ["osterreich", "ÖSTER"]) expect(catalogFamiliar("category", query, accented).map((item) => item.id), query).toEqual([24]);
+  });
+
+  it("finds the gateway's Adult category by the name shown, and asks in English only what was typed", async () => {
+    const catalog = [{ id: 22, name: "Adult" }, { id: 23, name: "Young adult books" }, { id: 40, name: "Rotary clubs" }];
+    const search = async (kind: "category" | "app", filter: string, words: Words) => {
+      const asked: string[] = [];
+      const request = async <T,>(path: string) => {
+        asked.push(path);
+        const typed = new URL(path, "http://home").searchParams.get("filter")?.toLowerCase() ?? "";
+        const items = catalog.filter((item) => item.name.toLowerCase().includes(typed));
+        return { categories: items, applications: items } as T;
+      };
+      const found = await searchByShownName(request, kind, filter, words);
+      return { asked: asked.map((path) => path.split("?filter=")[1]), found: found.map((item) => item.id) };
+    };
+    const words = wordsWith({ categoryAdult: "Erotik" });
+    expect(await search("category", "EROT", words)).toEqual({ asked: ["EROT", "Adult"], found: [22] });
+    // Its other answers to "Adult" are not what was typed, and an answer to both comes once.
+    expect(await search("category", "rot", words)).toEqual({ asked: ["rot", "Adult"], found: [22, 40] });
+    expect(await search("category", "adult", words)).toEqual({ asked: ["adult"], found: [22, 23] });
+    expect(await search("app", "erot", words)).toEqual({ asked: ["erot"], found: [] });
+    for (const filter of ["adult", "a", "Adult", "erotik"]) expect((await search("category", filter, ENGLISH)).asked, filter).toEqual([filter]);
   });
 
   it("shows text a family typed exactly as typed", () => {

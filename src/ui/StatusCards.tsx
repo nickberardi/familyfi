@@ -2,6 +2,7 @@
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import { noMembersAttention, syncStatusCard } from "@/lib/sync-copy";
@@ -117,19 +118,22 @@ export function DeviceAttentionCard({ sync }: { sync: SyncStatus | null }) {
   );
 }
 
-/** Who is signed in, and Sign out. */
+/**
+ * Who is signed in, and Sign out. In the web's rail a longer "Sign out" leaves the name a few
+ * letters, so outside English it goes under a name that doesn't fit beside it.
+ */
 export function AccountCard({ session, onSignOut, label }: { session: Pick<Session, "displayName" | "username"> | null; onSignOut: () => void; label?: string }) {
   const ui = useUI();
   const text = useText();
   const words = useWords();
   return (
-    <View style={[styles.account, { backgroundColor: ui.color("card-veil") }]} testID="account-card">
+    <View style={[styles.account, !isEnglish(words) && styles.accountWraps, { backgroundColor: ui.color("card-veil") }]} testID="account-card">
       <View style={[styles.avatar, { backgroundColor: ui.color("person-fill") }]}>
         <Text maxFontSizeMultiplier={1.2} style={[text(14, 20, "on"), styles.bold]}>
           {initials(session?.displayName ?? "A")}{/* not shown: one letter until the name loads, not a word */}
         </Text>
       </View>
-      <View style={styles.who}>
+      <View style={[styles.who, !isEnglish(words) && styles.whoWhole]}>
         <Text style={[text(14, 20, "ink"), styles.bold]} numberOfLines={1}>
           {session?.displayName ?? "…"}
         </Text>
@@ -158,5 +162,7 @@ const styles = StyleSheet.create({
   account: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 10, padding: 10 },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   who: { flex: 1, minWidth: 0 },
+  accountWraps: { flexWrap: "wrap" },
+  whoWhole: { flexBasis: "auto" },
   signOut: { flexShrink: 0, borderRadius: 7, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4 },
 });

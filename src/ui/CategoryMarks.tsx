@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { CategorySlotState } from "@/lib/category-marks";
-import { MARK_WIDTH, moreMarkLabels } from "@/lib/category-marks";
+import { MARK_ROW_GAP, MARK_WIDTH, moreMarkLabels } from "@/lib/category-marks";
 import { categoryMarkLabel, categoryMarkStyle, categoryMarkWord, type CategoryMarkState } from "@/lib/upstream";
 import { CURATED_SLOT_ICONS } from "@/lib/rules";
 
@@ -70,7 +70,8 @@ export function MarkButton({
         {label}
         <MarkTextBreak />
       </Text>
-      {/* Always rendered, even when wordless, so marks in a row keep one baseline. */}
+      {/* Always rendered, even when wordless, and at the foot of the row's tallest mark, so the state
+          words of a row keep one baseline when a label takes two lines. */}
       <Text style={[small, styles.word]}>{word || " "}</Text>
     </Pressable>
   );
@@ -144,7 +145,8 @@ const styles = StyleSheet.create({
   circle: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   dashed: { borderWidth: 1, borderStyle: "dashed" },
   addDashed: { borderWidth: 1.5, borderStyle: "dashed" },
-  label: { fontSize: 10, lineHeight: 15 },
-  word: { fontSize: 9, lineHeight: 13.5 },
+  // A word a little longer than the column ("Glücksspiel") runs into the gap beside it on the web, up to the next mark's.
+  label: { fontSize: 10, lineHeight: 15, ...(Platform.OS === "web" ? ({ minWidth: "min-content", maxWidth: MARK_WIDTH + MARK_ROW_GAP } as object) : null) },
+  word: { fontSize: 9, lineHeight: 13.5, marginTop: "auto" },
   break: { fontSize: 0, lineHeight: 0 },
 });

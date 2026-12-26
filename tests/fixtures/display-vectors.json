@@ -37485,6 +37485,4636 @@
           "unknown": true
         }
       ]
+    },
+    {
+      "fn": "accessLabel",
+      "name": "paused, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "access": "paused"
+      },
+      "expected": "Pausiert · gesamtes Internet aus"
+    },
+    {
+      "fn": "accessLabel",
+      "name": "blocked, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "access": "blocked"
+      },
+      "expected": "Kein Internet · nach Zeitplan"
+    },
+    {
+      "fn": "roleLabel",
+      "name": "child, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "role": "child"
+      },
+      "expected": "Kind"
+    },
+    {
+      "fn": "roleLabel",
+      "name": "adult, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "role": "adult"
+      },
+      "expected": "Erwachsen"
+    },
+    {
+      "fn": "roleTag",
+      "name": "things group, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "kind": "things",
+          "familyRole": null
+        }
+      },
+      "expected": "Gerätegruppe"
+    },
+    {
+      "fn": "roleTag",
+      "name": "adult, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "kind": "family",
+          "familyRole": "adult"
+        }
+      },
+      "expected": "erwachsen"
+    },
+    {
+      "fn": "deviceKindLabel",
+      "name": "iPhone, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "hostname": "Abby's iPhone"
+      },
+      "expected": "Handy"
+    },
+    {
+      "fn": "deviceKindLabel",
+      "name": "Apple TV before Mac, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "hostname": "Living Room Apple TV"
+      },
+      "expected": "Fernseher"
+    },
+    {
+      "fn": "deviceKindLabel",
+      "name": "watch, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "hostname": "Betsy's Watch"
+      },
+      "expected": "Uhr"
+    },
+    {
+      "fn": "formatHhmm",
+      "name": "afternoon on the hour, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "value": "13:00"
+      },
+      "expected": "13:00"
+    },
+    {
+      "fn": "formatHhmm",
+      "name": "midnight, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "value": "00:00"
+      },
+      "expected": "00:00"
+    },
+    {
+      "fn": "formatClock",
+      "name": "evening in New York, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "date": "2026-09-15T00:00:00Z",
+        "timeZone": "America/New_York"
+      },
+      "expected": "20:00"
+    },
+    {
+      "fn": "formatClock",
+      "name": "evening in New York, in German on a 12-hour clock",
+      "language": "de",
+      "hour12": true,
+      "input": {
+        "date": "2026-09-15T00:00:00Z",
+        "timeZone": "America/New_York"
+      },
+      "expected": "8:00 PM"
+    },
+    {
+      "fn": "cardNoteLine",
+      "name": "one device, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Betsy",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 1,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "dohOverrideUrl": null,
+          "access": "available",
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r1"
+          ]
+        },
+        "windows": [
+          {
+            "name": "Bedtime",
+            "days": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "start": "21:30",
+            "end": "06:45",
+            "ruleName": "Bedtime"
+          }
+        ]
+      },
+      "expected": "1 Gerät · offline 21:30–06:45, Bedtime"
+    },
+    {
+      "fn": "cardNoteLine",
+      "name": "two internet windows, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Betsy",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 4,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r1"
+          ],
+          "dohOverrideUrl": null,
+          "access": "available"
+        },
+        "windows": [
+          {
+            "name": "",
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "start": "21:30",
+            "end": "06:45",
+            "ruleName": "Bedtime"
+          },
+          {
+            "name": "Homework",
+            "days": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "start": "15:00",
+            "end": "18:00",
+            "ruleName": "School days"
+          }
+        ]
+      },
+      "expected": "4 Geräte · 2 Zeitfenster ohne Internet"
+    },
+    {
+      "fn": "cardStateLabel",
+      "name": "available, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Betsy",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 4,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "dohOverrideUrl": null,
+          "access": "available",
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r1"
+          ]
+        },
+        "timeZone": "America/New_York",
+        "windows": [
+          {
+            "name": "Bedtime",
+            "days": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "start": "21:30",
+            "end": "06:45",
+            "ruleName": "Bedtime"
+          }
+        ],
+        "now": "2026-09-14T19:00:00-04:00"
+      },
+      "expected": "Online · Bedtime ab 21:30"
+    },
+    {
+      "fn": "cardStateLabel",
+      "name": "paused with an end time, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Betsy",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 4,
+          "suspension": {
+            "active": true,
+            "until": "2026-09-14T20:00:00-04:00",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "dohOverrideUrl": null,
+          "access": "paused",
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r1"
+          ]
+        },
+        "timeZone": "America/New_York",
+        "windows": [
+          {
+            "name": "Bedtime",
+            "days": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "start": "21:30",
+            "end": "06:45",
+            "ruleName": "Bedtime"
+          }
+        ],
+        "now": "2026-09-14T19:00:00-04:00"
+      },
+      "expected": "Von Nick pausiert: gesamtes Internet bis 20:00"
+    },
+    {
+      "fn": "cardStateLabel",
+      "name": "last night's bedtime still blocking, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Betsy",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 4,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r1"
+          ],
+          "dohOverrideUrl": null,
+          "access": "blocked"
+        },
+        "windows": [
+          {
+            "name": "",
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "start": "21:30",
+            "end": "06:45",
+            "ruleName": "Bedtime"
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-09-15T05:00:00-04:00"
+      },
+      "expected": "Kein Internet · Bedtime bis 06:45"
+    },
+    {
+      "fn": "relativeDayLabel",
+      "name": "next local day, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "instant": "2026-09-15T10:45:00Z",
+        "timeZone": "America/New_York",
+        "now": "2026-09-14T16:00:00Z"
+      },
+      "expected": "morgen"
+    },
+    {
+      "fn": "relativeDayLabel",
+      "name": "later this week, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "instant": "2026-09-17T10:45:00Z",
+        "timeZone": "America/New_York",
+        "now": "2026-09-14T16:00:00Z"
+      },
+      "expected": "Do"
+    },
+    {
+      "fn": "pauseSheetTitle",
+      "name": "family pause, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "kind": "family",
+          "name": "Betsy"
+        },
+        "mode": "pause"
+      },
+      "expected": "Gesamtes Internet für Betsy blockieren?"
+    },
+    {
+      "fn": "pauseSheetTitle",
+      "name": "family extend, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "kind": "family",
+          "name": "Betsy"
+        },
+        "mode": "extend"
+      },
+      "expected": "Betsy länger blockieren?"
+    },
+    {
+      "fn": "pauseSheetBody",
+      "name": "pause, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "mode": "pause",
+        "group": {
+          "kind": "family",
+          "deviceCount": 4
+        }
+      },
+      "expected": "Alle 4 Geräte haben dann kein Internet mehr. Regeln für Kategorien, Apps und Websites bleiben, wie sie sind. Mobile Daten sind nicht betroffen."
+    },
+    {
+      "fn": "pauseSheetBody",
+      "name": "pause names the first device, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "kind": "family",
+          "deviceCount": 2
+        },
+        "mode": "pause",
+        "deviceNames": [
+          "Cassie's iPhone",
+          "Cassie's iPad"
+        ]
+      },
+      "expected": "Cassie's iPhone und 1 weiteres Gerät haben dann kein Internet mehr. Regeln für Kategorien, Apps und Websites bleiben, wie sie sind. Mobile Daten sind nicht betroffen."
+    },
+    {
+      "fn": "pauseSheetOptions",
+      "name": "pause on a school night, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Betsy",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 4,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "dohOverrideUrl": null,
+          "access": "available",
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r1"
+          ]
+        },
+        "mode": "pause",
+        "timeZone": "America/New_York",
+        "now": "2026-09-14T23:00:00Z",
+        "windows": [
+          {
+            "name": "Bedtime",
+            "days": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "start": "21:30",
+            "end": "06:45",
+            "ruleName": "Bedtime"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "label": "Für 30 Minuten",
+          "note": "wieder online ab 19:30",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 30
+          }
+        },
+        {
+          "label": "Für eine Stunde",
+          "note": "wieder online ab 20:00",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 60
+          }
+        },
+        {
+          "label": "Bis zum Ende von „Bedtime“",
+          "note": "wieder online ab 06:45",
+          "request": {
+            "kind": "pauseUntil",
+            "until": "2026-09-15T10:45:00.000Z"
+          }
+        },
+        {
+          "label": "Bis ich es freigebe",
+          "note": "kein Ende festgelegt",
+          "request": {
+            "kind": "pauseUntil",
+            "until": null
+          }
+        }
+      ]
+    },
+    {
+      "fn": "daysLabel",
+      "name": "every day, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "days": [
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ]
+      },
+      "expected": "Jeden Tag"
+    },
+    {
+      "fn": "daysLabel",
+      "name": "weekdays, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "days": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "expected": "Mo–Fr"
+    },
+    {
+      "fn": "daysLabel",
+      "name": "weekends, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "days": [
+          0,
+          6
+        ]
+      },
+      "expected": "Am Wochenende"
+    },
+    {
+      "fn": "windowTimes",
+      "name": "across midnight, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "start": "21:30",
+        "end": "06:45"
+      },
+      "expected": "21:30–06:45"
+    },
+    {
+      "fn": "internetDayBands",
+      "name": "an allowance over its window, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Betsy",
+          "monogram": null,
+          "familyRole": "child",
+          "deviceCount": 4,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": true,
+            "until": "2026-09-14T18:00:00-04:00",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "internetRuleIds": [
+            "r1"
+          ],
+          "dohOverrideUrl": null,
+          "access": "available"
+        },
+        "windows": [
+          {
+            "name": "Homework",
+            "days": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "start": "15:00",
+            "end": "18:00",
+            "ruleName": "School days"
+          }
+        ],
+        "now": "2026-09-14T16:00:00-04:00",
+        "timeZone": "America/New_York"
+      },
+      "expected": [
+        {
+          "kind": "window",
+          "from": 900,
+          "to": 1080,
+          "carried": false,
+          "label": "Homework",
+          "source": "Regel „School days“ · Homework"
+        },
+        {
+          "kind": "allowance",
+          "from": 960,
+          "to": 1080,
+          "label": "Freigegeben",
+          "source": "Von Nick freigegeben bis 18:00",
+          "carried": false
+        }
+      ]
+    },
+    {
+      "fn": "ruleActionSpecs",
+      "name": "paused with an end time, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "id": "r1",
+          "name": "TV Video",
+          "kind": "category",
+          "scope": "group",
+          "groupIds": [
+            "g1",
+            "g2"
+          ],
+          "networkIds": [],
+          "targetIds": [
+            4
+          ],
+          "domains": [],
+          "enabled": true,
+          "pause": {
+            "active": true,
+            "until": "2026-09-15T17:00:00Z",
+            "kind": "pause",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "groupPauses": [],
+          "mode": "always",
+          "windows": [],
+          "useGeneratedName": false,
+          "policyNames": []
+        },
+        "timeZone": "America/New_York",
+        "now": "2026-09-15T16:00:00Z"
+      },
+      "expected": [
+        {
+          "label": "Fortsetzen",
+          "strong": true,
+          "run": "resume"
+        },
+        {
+          "label": "Mehr Zeit",
+          "run": "extend"
+        }
+      ]
+    },
+    {
+      "fn": "ruleStateLine",
+      "name": "paused with an end time by Nick, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "id": "r1",
+          "name": "TV Video",
+          "kind": "category",
+          "scope": "group",
+          "groupIds": [
+            "g1",
+            "g2"
+          ],
+          "networkIds": [],
+          "targetIds": [
+            4
+          ],
+          "domains": [],
+          "enabled": true,
+          "pause": {
+            "active": true,
+            "until": "2026-09-15T17:30:00Z",
+            "kind": "pause",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "groupPauses": [],
+          "mode": "always",
+          "windows": [],
+          "useGeneratedName": false,
+          "policyNames": []
+        },
+        "timeZone": "America/New_York",
+        "now": "2026-09-15T16:00:00Z"
+      },
+      "expected": "Von Nick pausiert bis 13:30"
+    },
+    {
+      "fn": "ruleStateLine",
+      "name": "allowed until disallowed, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "id": "r1",
+          "name": "TV Video",
+          "kind": "category",
+          "scope": "group",
+          "groupIds": [
+            "g1",
+            "g2"
+          ],
+          "networkIds": [],
+          "targetIds": [
+            4
+          ],
+          "domains": [],
+          "enabled": true,
+          "pause": {
+            "active": true,
+            "until": null,
+            "kind": "allow",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "groupPauses": [],
+          "mode": "always",
+          "windows": [],
+          "useGeneratedName": false,
+          "policyNames": []
+        },
+        "timeZone": "America/New_York",
+        "now": "2026-09-15T16:00:00Z"
+      },
+      "expected": "Von Nick erlaubt, bis du den Zeitplan fortsetzt"
+    },
+    {
+      "fn": "ruleGroupStateLines",
+      "name": "two groups, one allowed until disallowed, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "id": "r1",
+          "name": "TV Video",
+          "kind": "category",
+          "scope": "group",
+          "groupIds": [
+            "g1",
+            "g2"
+          ],
+          "networkIds": [],
+          "targetIds": [
+            4
+          ],
+          "domains": [],
+          "enabled": true,
+          "pause": {
+            "active": false,
+            "until": null,
+            "kind": "pause",
+            "by": null
+          },
+          "groupPauses": [
+            {
+              "groupId": "g1",
+              "pause": {
+                "active": true,
+                "until": "2026-09-15T17:30:00Z",
+                "kind": "pause",
+                "by": {
+                  "accountId": "a1",
+                  "name": "Nick"
+                }
+              }
+            },
+            {
+              "groupId": "g2",
+              "pause": {
+                "active": true,
+                "until": null,
+                "kind": "allow",
+                "by": {
+                  "accountId": "a1",
+                  "name": "Nick"
+                }
+              }
+            }
+          ],
+          "mode": "always",
+          "windows": [],
+          "useGeneratedName": false,
+          "policyNames": []
+        },
+        "groupNames": {
+          "g1": "Emma",
+          "g2": "Ava"
+        },
+        "timeZone": "America/New_York",
+        "now": "2026-09-15T16:00:00Z"
+      },
+      "expected": [
+        "Für Emma von Nick pausiert bis 13:30",
+        "Für Ava von Nick aufgehoben, bis du fortsetzt"
+      ]
+    },
+    {
+      "fn": "rulePauseSheetTitle",
+      "name": "pause, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "name": "TV Video"
+        },
+        "mode": "pause"
+      },
+      "expected": "„TV Video“ pausieren?"
+    },
+    {
+      "fn": "rulePauseSheetBody",
+      "name": "pause, one group, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "scope": "group",
+          "groupIds": [
+            "g1"
+          ]
+        },
+        "mode": "pause"
+      },
+      "expected": "Die Regel blockiert dann nichts mehr für ihre Gruppe. Andere Regeln und Pausen von Gruppen bleiben, wie sie sind."
+    },
+    {
+      "fn": "rulePauseSheetOptions",
+      "name": "inside its window, until it ends, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "id": "r1",
+          "name": "TV Video",
+          "kind": "category",
+          "scope": "group",
+          "groupIds": [
+            "g1",
+            "g2"
+          ],
+          "networkIds": [],
+          "targetIds": [
+            4
+          ],
+          "domains": [],
+          "enabled": true,
+          "pause": {
+            "active": false,
+            "until": null,
+            "kind": "pause",
+            "by": null
+          },
+          "groupPauses": [],
+          "mode": "scheduled",
+          "windows": [
+            {
+              "id": "w1",
+              "name": "Bedtime",
+              "days": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "start": "21:00",
+              "end": "07:00"
+            }
+          ],
+          "useGeneratedName": false,
+          "policyNames": []
+        },
+        "windows": [
+          {
+            "id": "w1",
+            "name": "Bedtime",
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "start": "21:00",
+            "end": "07:00",
+            "ruleName": "TV Video"
+          }
+        ],
+        "mode": "pause",
+        "timeZone": "America/New_York",
+        "now": "2026-09-15T02:00:00Z"
+      },
+      "expected": [
+        {
+          "label": "Für 30 Minuten",
+          "note": "ab 22:30 wieder blockiert",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 30
+          }
+        },
+        {
+          "label": "Für eine Stunde",
+          "note": "ab 23:00 wieder blockiert",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 60
+          }
+        },
+        {
+          "label": "Bis zum Ende von „Bedtime“",
+          "note": "ab 07:00 wieder blockiert",
+          "request": {
+            "kind": "pauseUntil",
+            "until": "2026-09-15T11:00:00.000Z"
+          }
+        },
+        {
+          "label": "Bis ich fortsetze",
+          "note": "kein Ende festgelegt",
+          "request": {
+            "kind": "pauseUntil",
+            "until": null
+          }
+        }
+      ]
+    },
+    {
+      "fn": "groupStatus",
+      "name": "two category rules blocking, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-social",
+            "name": "No social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              24
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w4",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "19:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": {
+        "tone": "rule",
+        "label": "Online · No social und TV video evenings blockiert bis 19:00"
+      }
+    },
+    {
+      "fn": "groupStatus",
+      "name": "blocked by an adult with nothing else blocking, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": true,
+            "until": null,
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T16:00:00.000Z"
+      },
+      "expected": {
+        "tone": "paused",
+        "label": "Von Nick blockiert, bis du es freigibst"
+      }
+    },
+    {
+      "fn": "groupStatus",
+      "name": "unblocked until the category rule ends, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [
+              {
+                "groupId": "g1",
+                "pause": {
+                  "active": true,
+                  "until": "2026-10-15T22:00:00.000Z",
+                  "kind": "allow",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": {
+        "tone": "on",
+        "label": "Online · von Nick freigegeben bis 18:00"
+      }
+    },
+    {
+      "fn": "groupHeaderActions",
+      "name": "a category rule paused for the group, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [
+              {
+                "groupId": "g1",
+                "pause": {
+                  "active": true,
+                  "until": "2026-10-15T22:00:00.000Z",
+                  "kind": "pause",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Blockieren",
+          "run": "block"
+        },
+        "more": null,
+        "menu": [
+          {
+            "label": "TV video evenings fortsetzen",
+            "run": "resume",
+            "ruleIds": [
+              "r-video"
+            ],
+            "name": "TV video evenings"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "groupHeaderActions",
+      "name": "blocked by an adult while a category rule blocks, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": true,
+            "until": "2026-10-15T21:00:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Freigeben",
+          "run": "unblock"
+        },
+        "more": {
+          "label": "Mehr Zeit",
+          "run": "moreBlock"
+        },
+        "menu": [
+          {
+            "label": "TV video evenings vorübergehend aufheben",
+            "run": "pause",
+            "ruleIds": [
+              "r-video"
+            ],
+            "name": "TV video evenings"
+          }
+        ]
+      }
+    },
+    {
+      "fn": "groupRuleActions",
+      "name": "the category zone paused for the group, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [
+              {
+                "groupId": "g1",
+                "pause": {
+                  "active": true,
+                  "until": "2026-10-15T22:00:00.000Z",
+                  "kind": "pause",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": {
+        "action": {
+          "label": "Fortsetzen",
+          "run": "resume"
+        },
+        "more": {
+          "label": "Mehr Zeit",
+          "run": "extend"
+        }
+      }
+    },
+    {
+      "fn": "groupStatusParts",
+      "name": "Block button default unblocked for a while, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [],
+          "access": "available",
+          "dohOverrideUrl": null,
+          "blockButtonRuleId": "r-video"
+        },
+        "rules": [
+          {
+            "id": "r-video",
+            "name": "TV video",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [
+              {
+                "groupId": "g1",
+                "pause": {
+                  "active": true,
+                  "until": "2026-10-15T16:00:00.000Z",
+                  "kind": "pause",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "Nick"
+                  }
+                }
+              }
+            ],
+            "mode": "always",
+            "windows": [],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-social",
+            "name": "Social",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              24
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "always",
+            "windows": [],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T15:00:00.000Z"
+      },
+      "expected": {
+        "badge": "unblocked",
+        "detail": "TV video von Nick aufgehoben bis 12:00",
+        "change": "unblocked"
+      }
+    },
+    {
+      "fn": "groupStatusParts",
+      "name": "a pause on a break, from a yes to an ask for a length, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": "2026-10-15T19:00:00.000Z",
+            "by": {
+              "name": "Nick"
+            },
+            "resumesAt": "2026-10-15T16:30:00.000Z"
+          },
+          "allowance": {
+            "active": true,
+            "until": "2026-10-15T16:30:00.000Z",
+            "by": {
+              "name": "Nick"
+            }
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T16:00:00.000Z"
+      },
+      "expected": {
+        "badge": "unblocked",
+        "detail": "Von Nick freigegeben bis 12:30, danach wieder blockiert",
+        "change": "unblocked"
+      }
+    },
+    {
+      "fn": "groupBadge",
+      "name": "limited, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "badge": "limited"
+      },
+      "expected": {
+        "label": "Eingeschränkt",
+        "ink": "var(--ff-status-limited-ink)",
+        "fill": "var(--ff-status-limited-fill)"
+      }
+    },
+    {
+      "fn": "unblockSheetTitle",
+      "name": "unblock, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "mode": "pause"
+      },
+      "expected": "Internet für TV freigeben?"
+    },
+    {
+      "fn": "unblockSheetBody",
+      "name": "blocked by an adult and two rules blocking, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": true,
+            "until": "2026-10-15T21:00:00.000Z",
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "blocking": [
+          {
+            "name": "Dinner"
+          },
+          {
+            "name": "Video"
+          }
+        ],
+        "mode": "pause"
+      },
+      "expected": "Beendet die Blockierung und hebt Dinner und Video nur für TV auf. „Für …“ und „Bis …“ heben für diese Zeit alle Regeln für TV auf. Ausgenommen sind Regeln, die eine Kategorie, App oder Website immer blockieren. Für alle anderen bleiben die Regeln, wie sie sind."
+    },
+    {
+      "fn": "unblockSheetOptions",
+      "name": "until the last of two ends, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "unblock": null,
+        "blocking": [
+          {
+            "name": "Dinner",
+            "until": "2026-10-16T00:00:00.000Z"
+          },
+          {
+            "name": "Video",
+            "until": "2026-10-15T22:00:00.000Z"
+          }
+        ],
+        "mode": "pause",
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T23:00:00.000Z"
+      },
+      "expected": [
+        {
+          "label": "Bis 20:00",
+          "note": "wenn diese Regeln enden",
+          "request": {
+            "kind": "current"
+          }
+        }
+      ]
+    },
+    {
+      "fn": "groupRuleSheetTitle",
+      "name": "unblock from the card, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "name": "Video",
+        "mode": "pause",
+        "wording": "unblock"
+      },
+      "expected": "„Video“ für TV aufheben?"
+    },
+    {
+      "fn": "groupRuleSheetBody",
+      "name": "more time worded as an unblock, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "name": "Video",
+        "mode": "extend",
+        "wording": "unblock"
+      },
+      "expected": "„Video“ bleibt länger aufgehoben. Mit „Blockieren“ gilt die Regel früher wieder."
+    },
+    {
+      "fn": "groupScheduleRuleRows",
+      "name": "unblocked for the group until a time, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Teen",
+          "monogram": "T",
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-internet"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-homework",
+            "name": "Homework",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4,
+              24
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [
+              {
+                "groupId": "g1",
+                "pause": {
+                  "active": true,
+                  "until": "2026-10-15T21:00:00.000Z",
+                  "kind": "allow",
+                  "by": {
+                    "accountId": "a1",
+                    "name": "An adult"
+                  }
+                }
+              }
+            ],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w4",
+                "name": "Homework",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "15:00",
+                "end": "17:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": [
+        {
+          "ruleId": "r-homework",
+          "tone": 0,
+          "title": "Homework",
+          "times": "15:00–17:00 · Mo–Fr",
+          "state": "Aufgehoben bis 17:00",
+          "live": false,
+          "action": null,
+          "more": null
+        }
+      ]
+    },
+    {
+      "fn": "groupScheduleRuleRows",
+      "name": "a category the client has no name for, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Teen",
+          "monogram": "T",
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-internet"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-shop",
+            "name": "Shopping",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              99
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w5",
+                "name": "",
+                "days": [
+                  0,
+                  6
+                ],
+                "start": "09:00",
+                "end": "12:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": [
+        {
+          "ruleId": "r-shop",
+          "tone": 0,
+          "title": "Shopping",
+          "times": "09:00–12:00 · Am Wochenende",
+          "state": null,
+          "live": false,
+          "action": {
+            "label": "Pausieren",
+            "run": "pause"
+          },
+          "more": null
+        }
+      ]
+    },
+    {
+      "fn": "customPauseLabel",
+      "name": "one hour, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "custom": {
+          "kind": "for",
+          "minutes": 60
+        }
+      },
+      "expected": "Für eine Stunde"
+    },
+    {
+      "fn": "customPauseLabel",
+      "name": "hour and minutes, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "custom": {
+          "kind": "for",
+          "minutes": 90
+        }
+      },
+      "expected": "Für 1 Stunde 30 Minuten"
+    },
+    {
+      "fn": "customPauseLabel",
+      "name": "evening time, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "custom": {
+          "kind": "until",
+          "clock": "21:00"
+        }
+      },
+      "expected": "Bis 21:00"
+    },
+    {
+      "fn": "pauseSheetCustom",
+      "name": "for a duration from now, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          }
+        },
+        "custom": {
+          "kind": "for",
+          "minutes": 180
+        },
+        "mode": "pause",
+        "timeZone": "America/New_York",
+        "now": "2026-09-28T16:00:00Z"
+      },
+      "expected": {
+        "label": "Für 3 Stunden",
+        "note": "wieder online ab 15:00",
+        "request": {
+          "kind": "pauseFor",
+          "minutes": 180
+        }
+      }
+    },
+    {
+      "fn": "pauseSheetCustom",
+      "name": "until a time tomorrow, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          }
+        },
+        "custom": {
+          "kind": "until",
+          "clock": "08:00"
+        },
+        "mode": "pause",
+        "timeZone": "America/New_York",
+        "now": "2026-09-28T16:00:00Z"
+      },
+      "expected": {
+        "label": "Bis 08:00",
+        "note": "morgen",
+        "request": {
+          "kind": "pauseUntil",
+          "until": "2026-09-29T12:00:00.000Z"
+        }
+      }
+    },
+    {
+      "fn": "rulePauseSheetCustom",
+      "name": "for a duration, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "rule": {
+          "pause": {
+            "active": false,
+            "until": null,
+            "kind": null,
+            "by": null
+          }
+        },
+        "custom": {
+          "kind": "for",
+          "minutes": 30
+        },
+        "mode": "pause",
+        "timeZone": "America/New_York",
+        "now": "2026-09-28T16:00:00Z"
+      },
+      "expected": {
+        "label": "Für 30 Minuten",
+        "note": "ab 12:30 wieder blockiert",
+        "request": {
+          "kind": "pauseFor",
+          "minutes": 30
+        }
+      }
+    },
+    {
+      "fn": "unblockSheetCustom",
+      "name": "for a duration, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "unblock": null,
+        "custom": {
+          "kind": "for",
+          "minutes": 45
+        },
+        "mode": "pause",
+        "timeZone": "America/New_York",
+        "now": "2026-09-28T16:00:00Z"
+      },
+      "expected": {
+        "label": "Für 45 Minuten",
+        "note": "ab 12:45 wieder blockiert",
+        "request": {
+          "kind": "pauseFor",
+          "minutes": 45
+        }
+      }
+    },
+    {
+      "fn": "withCustomChoices",
+      "name": "the last choice leads, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "options": [
+          {
+            "label": "Für 30 Minuten",
+            "note": "wieder online ab 12:30",
+            "request": {
+              "kind": "pauseFor",
+              "minutes": 30
+            }
+          },
+          {
+            "label": "Für eine Stunde",
+            "note": "wieder online ab 13:00",
+            "request": {
+              "kind": "pauseFor",
+              "minutes": 60
+            }
+          },
+          {
+            "label": "Bis zum Ende von „Bedtime“",
+            "note": "wieder online ab 07:00",
+            "request": {
+              "kind": "pauseUntil",
+              "until": "2026-09-29T11:00:00.000Z"
+            }
+          },
+          {
+            "label": "Bis ich es freigebe",
+            "note": "kein Ende festgelegt",
+            "request": {
+              "kind": "pauseUntil",
+              "until": null
+            }
+          }
+        ],
+        "recent": {
+          "label": "Für 3 Stunden",
+          "note": "wieder online ab 15:00",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 180
+          }
+        }
+      },
+      "expected": [
+        {
+          "label": "Für 3 Stunden",
+          "note": "wieder online ab 15:00",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 180
+          }
+        },
+        {
+          "label": "Für 30 Minuten",
+          "note": "wieder online ab 12:30",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 30
+          }
+        },
+        {
+          "label": "Für eine Stunde",
+          "note": "wieder online ab 13:00",
+          "request": {
+            "kind": "pauseFor",
+            "minutes": 60
+          }
+        },
+        {
+          "label": "Bis zum Ende von „Bedtime“",
+          "note": "wieder online ab 07:00",
+          "request": {
+            "kind": "pauseUntil",
+            "until": "2026-09-29T11:00:00.000Z"
+          }
+        },
+        {
+          "label": "Für …",
+          "note": "Dauer wählen",
+          "picker": "for"
+        },
+        {
+          "label": "Bis …",
+          "note": "Uhrzeit wählen",
+          "picker": "until"
+        },
+        {
+          "label": "Bis ich es freigebe",
+          "note": "kein Ende festgelegt",
+          "request": {
+            "kind": "pauseUntil",
+            "until": null
+          }
+        }
+      ]
+    },
+    {
+      "fn": "watchNoun",
+      "name": "wear, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "platform": "wear"
+      },
+      "expected": "Uhr"
+    },
+    {
+      "fn": "watchPhoneNoun",
+      "name": "wear, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "platform": "wear"
+      },
+      "expected": "Handy"
+    },
+    {
+      "fn": "watchAppCopy",
+      "name": "apple, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "platform": "apple"
+      },
+      "expected": {
+        "title": "FamilyFi",
+        "setupTitle": "Auf dem iPhone einrichten",
+        "setupBody": "Öffne FamilyFi auf deinem iPhone und dann „Mehr“ → „Watch“.",
+        "signedOutTitle": "Abgemeldet",
+        "signedOutBody": "Richte diese Watch in FamilyFi auf deinem iPhone neu ein.",
+        "loading": "FamilyFi wird geprüft",
+        "offlineTitle": "FamilyFi nicht erreichbar",
+        "offlineBody": "Neuer Versuch …",
+        "noGroups": "Wähle Gruppen in FamilyFi auf deinem iPhone.",
+        "notAvailable": "Nicht verfügbar",
+        "applying": "Wird angewendet …",
+        "stale": "FamilyFi wird geprüft … Bis es antwortet, kannst du nichts ändern.",
+        "rules": "Regeln",
+        "applied": "Angewendet.",
+        "notApplied": "Die Änderung wurde nicht vollständig angewendet.",
+        "superseded": "Eine neuere Änderung hat diese ersetzt.",
+        "stillApplying": "Wird noch angewendet. Sieh bei der Gruppe nach, bevor du es erneut versuchst.",
+        "unconfirmed": "Die Änderung wurde nicht bestätigt. Sieh bei der Gruppe nach, bevor du es erneut versuchst.",
+        "unreachable": "FamilyFi ist nicht erreichbar.",
+        "signedOutError": "Diese Watch ist abgemeldet. Richte sie auf dem iPhone neu ein.",
+        "notAllowed": "Das geht mit dieser Watch nicht.",
+        "unexpected": "FamilyFi hat unerwartet geantwortet.",
+        "refused": "FamilyFi hat die Anfrage abgelehnt.",
+        "updateAppTitle": "Aktualisiere FamilyFi auf deinem iPhone",
+        "updateAppBody": "Dein FamilyFi-Server wurde aktualisiert und funktioniert nicht mehr mit dieser App.",
+        "updateServerTitle": "Dein Server braucht ein Update",
+        "updateServerBody": "Aktualisiere ihn in FamilyFi auf deinem iPhone oder Computer.",
+        "houses": "Häuser",
+        "samePhone": "Wie iPhone",
+        "mainHouse": "Haupthaus",
+        "notSetUpHere": "In diesem Haus nicht eingerichtet",
+        "notSetUpHereBody": "Diese Watch ist nicht für das Haus eingerichtet, das dein iPhone zeigt. Richte sie auf dem iPhone ein: „Mehr“ → „Watch“."
+      }
+    },
+    {
+      "fn": "watchAppCopy",
+      "name": "wear, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "platform": "wear"
+      },
+      "expected": {
+        "title": "FamilyFi",
+        "setupTitle": "Auf dem Handy einrichten",
+        "setupBody": "Öffne FamilyFi auf deinem Handy und dann „Mehr“ → „Uhr“.",
+        "signedOutTitle": "Abgemeldet",
+        "signedOutBody": "Richte diese Uhr in FamilyFi auf deinem Handy neu ein.",
+        "loading": "FamilyFi wird geprüft",
+        "offlineTitle": "FamilyFi nicht erreichbar",
+        "offlineBody": "Neuer Versuch …",
+        "noGroups": "Wähle Gruppen in FamilyFi auf deinem Handy.",
+        "notAvailable": "Nicht verfügbar",
+        "applying": "Wird angewendet …",
+        "stale": "FamilyFi wird geprüft … Bis es antwortet, kannst du nichts ändern.",
+        "rules": "Regeln",
+        "applied": "Angewendet.",
+        "notApplied": "Die Änderung wurde nicht vollständig angewendet.",
+        "superseded": "Eine neuere Änderung hat diese ersetzt.",
+        "stillApplying": "Wird noch angewendet. Sieh bei der Gruppe nach, bevor du es erneut versuchst.",
+        "unconfirmed": "Die Änderung wurde nicht bestätigt. Sieh bei der Gruppe nach, bevor du es erneut versuchst.",
+        "unreachable": "FamilyFi ist nicht erreichbar.",
+        "signedOutError": "Diese Uhr ist abgemeldet. Richte sie auf dem Handy neu ein.",
+        "notAllowed": "Das geht mit dieser Uhr nicht.",
+        "unexpected": "FamilyFi hat unerwartet geantwortet.",
+        "refused": "FamilyFi hat die Anfrage abgelehnt.",
+        "updateAppTitle": "Aktualisiere FamilyFi auf deinem Handy",
+        "updateAppBody": "Dein FamilyFi-Server wurde aktualisiert und funktioniert nicht mehr mit dieser App.",
+        "updateServerTitle": "Dein Server braucht ein Update",
+        "updateServerBody": "Aktualisiere ihn in FamilyFi auf deinem Handy oder Computer.",
+        "houses": "Häuser",
+        "samePhone": "Wie Handy",
+        "mainHouse": "Haupthaus",
+        "notSetUpHere": "In diesem Haus nicht eingerichtet",
+        "notSetUpHereBody": "Diese Uhr ist nicht für das Haus eingerichtet, das dein Handy zeigt. Richte sie auf dem Handy ein: „Mehr“ → „Uhr“."
+      }
+    },
+    {
+      "fn": "blockSwitch",
+      "name": "blocked by an adult with nothing else blocking, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": true,
+            "until": null,
+            "by": {
+              "accountId": "a1",
+              "name": "Nick"
+            }
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "paused",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T16:00:00.000Z"
+      },
+      "expected": {
+        "on": true,
+        "state": "Blockiert"
+      }
+    },
+    {
+      "fn": "unblockAnswer",
+      "name": "internet on, video always blocked, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-video",
+            "name": "No streaming",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "always",
+            "windows": [],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T16:00:00.000Z"
+      },
+      "expected": {
+        "send": false,
+        "say": "TV ist nicht blockiert, es gibt also nichts freizugeben. Die Regel „No streaming“ gilt immer und bleibt deshalb an. Das kannst du in FamilyFi ändern.",
+        "offer": {
+          "question": "TV ist nicht blockiert. Die Regel „No streaming“ gilt immer. Soll ich sie vorübergehend aufheben?",
+          "choices": [
+            {
+              "ruleId": "r-video",
+              "name": "No streaming"
+            }
+          ],
+          "howLong": "Für wie lange?",
+          "declined": "OK, „No streaming“ gilt für TV weiter."
+        }
+      }
+    },
+    {
+      "fn": "unblockAnswer",
+      "name": "a scheduled category rule blocking now, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "things",
+          "name": "TV",
+          "monogram": "TV",
+          "familyRole": null,
+          "deviceCount": 3,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "id": "r-downtime",
+            "name": "TV downtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              },
+              {
+                "id": "w2",
+                "name": "Overnight",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "23:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          },
+          {
+            "id": "r-video",
+            "name": "TV video evenings",
+            "kind": "category",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [
+              4
+            ],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w3",
+                "name": "",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "start": "16:00",
+                "end": "18:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-10-15T20:30:00.000Z"
+      },
+      "expected": {
+        "send": true,
+        "say": "Das Internet für TV ist bis 18:00 freigegeben."
+      }
+    },
+    {
+      "fn": "ruleUnblockAnswer",
+      "name": "a rule by its own name, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "name": "TV"
+        },
+        "choice": {
+          "ruleId": "r-app",
+          "name": "No TikTok"
+        },
+        "until": "2026-10-15T19:15:00.000Z",
+        "timeZone": "America/New_York"
+      },
+      "expected": "„No TikTok“ ist für TV bis 15:15 aufgehoben."
+    },
+    {
+      "fn": "resumeAnswer",
+      "name": "a group with an unblock and a rule paused for it, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": "C",
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "rules": [
+          {
+            "scope": "group",
+            "networkIds": [],
+            "domains": [],
+            "enabled": true,
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "id": "r-downtime",
+            "name": "Downtime",
+            "kind": "internet",
+            "groupIds": [
+              "g1",
+              "g2"
+            ],
+            "targetIds": [],
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [
+              {
+                "groupId": "g1",
+                "pause": {
+                  "active": true,
+                  "until": "2026-10-15T23:30:00.000Z",
+                  "kind": "allow",
+                  "by": null
+                }
+              }
+            ],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          {
+            "scope": "group",
+            "networkIds": [],
+            "domains": [],
+            "enabled": true,
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "id": "r-video",
+            "name": "No streaming",
+            "kind": "category",
+            "groupIds": [
+              "g1",
+              "g2"
+            ],
+            "targetIds": [
+              4
+            ],
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [
+              {
+                "groupId": "g1",
+                "pause": {
+                  "active": true,
+                  "until": "2026-10-15T23:30:00.000Z",
+                  "kind": "pause",
+                  "by": null
+                }
+              }
+            ],
+            "mode": "always",
+            "windows": []
+          }
+        ],
+        "now": "2026-10-15T22:30:00.000Z",
+        "timeZone": "America/New_York"
+      },
+      "expected": {
+        "writes": [
+          "/api/v1/groups/g1/unblock/end",
+          "/api/v1/groups/g1/rules/r-video/resume"
+        ],
+        "say": "„No streaming“ und „Dinner“ gelten wieder für Cassie."
+      }
+    },
+    {
+      "fn": "resumeAnswer",
+      "name": "a group and a rule paused for everyone, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": "C",
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "ruleId": "r-video",
+        "rules": [
+          {
+            "scope": "group",
+            "networkIds": [],
+            "domains": [],
+            "enabled": true,
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "id": "r-downtime",
+            "name": "Downtime",
+            "kind": "internet",
+            "groupIds": [
+              "g1",
+              "g2"
+            ],
+            "targetIds": [],
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          {
+            "scope": "group",
+            "networkIds": [],
+            "domains": [],
+            "enabled": true,
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "id": "r-video",
+            "name": "No streaming",
+            "kind": "category",
+            "groupIds": [
+              "g1",
+              "g2"
+            ],
+            "targetIds": [
+              4
+            ],
+            "pause": {
+              "active": true,
+              "until": "2026-10-15T23:30:00.000Z",
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "always",
+            "windows": []
+          }
+        ],
+        "now": "2026-10-15T22:30:00.000Z",
+        "timeZone": "America/New_York"
+      },
+      "expected": {
+        "writes": [],
+        "say": "„No streaming“ ist für alle pausiert, nicht nur für Cassie. Damit die Regel wieder für alle gilt, sag „No streaming fortsetzen“."
+      }
+    },
+    {
+      "fn": "resumeAnswer",
+      "name": "a built-in rule, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "id": "g1",
+          "kind": "family",
+          "name": "Cassie",
+          "monogram": "C",
+          "familyRole": "child",
+          "deviceCount": 2,
+          "suspension": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "allowance": {
+            "active": false,
+            "until": null,
+            "by": null
+          },
+          "internetRuleIds": [
+            "r-downtime"
+          ],
+          "access": "available",
+          "dohOverrideUrl": null
+        },
+        "ruleId": "r-countries",
+        "rules": [
+          {
+            "scope": "group",
+            "networkIds": [],
+            "domains": [],
+            "enabled": true,
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "id": "r-downtime",
+            "name": "Downtime",
+            "kind": "internet",
+            "groupIds": [
+              "g1",
+              "g2"
+            ],
+            "targetIds": [],
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w1",
+                "name": "Dinner",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "18:00",
+                "end": "20:00"
+              }
+            ]
+          },
+          {
+            "scope": "group",
+            "networkIds": [],
+            "domains": [],
+            "enabled": true,
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null,
+            "id": "r-video",
+            "name": "No streaming",
+            "kind": "category",
+            "groupIds": [
+              "g1",
+              "g2"
+            ],
+            "targetIds": [
+              4
+            ],
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "always",
+            "windows": []
+          },
+          {
+            "scope": "group",
+            "networkIds": [],
+            "domains": [],
+            "enabled": true,
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": "countries",
+            "id": "r-countries",
+            "name": "Block countries",
+            "kind": "country",
+            "groupIds": [
+              "g1"
+            ],
+            "targetIds": [],
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "always",
+            "windows": []
+          }
+        ],
+        "now": "2026-10-15T22:30:00.000Z",
+        "timeZone": "America/New_York"
+      },
+      "expected": {
+        "writes": [],
+        "say": "„Länder blockieren“ lässt sich nicht mit Siri fortsetzen. Öffne dafür FamilyFi."
+      }
+    },
+    {
+      "fn": "quickSettingsTileCopy",
+      "name": "the tiles' words, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {},
+      "expected": {
+        "names": [
+          "FamilyFi: Blockieren",
+          "FamilyFi: Blockieren 2",
+          "FamilyFi: Blockieren 3"
+        ],
+        "setUp": "Zum Einrichten tippen",
+        "applying": "Wird angewendet …",
+        "failed": "FamilyFi nicht erreichbar",
+        "stillLocked": "Zum Freigeben Handy entsperren"
+      }
+    },
+    {
+      "fn": "groupAskLine",
+      "name": "time off a shared Thing's rule names the child, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "name": "TV",
+          "ask": {
+            "id": "a1",
+            "about": "rule",
+            "ruleId": "r1",
+            "minutes": 30,
+            "state": "waiting",
+            "at": "2026-11-17T03:25:00Z",
+            "expiresAt": "2026-11-17T04:00:00Z",
+            "from": {
+              "groupId": "g2",
+              "name": "Cassie"
+            }
+          }
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "now": "2026-11-17T03:30:00Z"
+      },
+      "expected": "Cassie hat um 30 Minuten Pause von „Bedtime“ gebeten"
+    },
+    {
+      "fn": "groupAskLine",
+      "name": "to be unpaused, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "name": "Emma",
+          "ask": {
+            "id": "a2",
+            "about": "pause",
+            "state": "waiting",
+            "at": "2026-11-17T03:25:00Z",
+            "expiresAt": "2026-11-17T04:25:00Z"
+          }
+        },
+        "rules": [],
+        "now": "2026-11-17T03:30:00Z"
+      },
+      "expected": "Hat um Freigabe gebeten"
+    },
+    {
+      "fn": "askSheetTitle",
+      "name": "time off a rule, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "group": {
+          "name": "Emma"
+        },
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ]
+      },
+      "expected": "Emma hat um 30 Minuten Pause von „Bedtime“ gebeten"
+    },
+    {
+      "fn": "askSheetBody",
+      "name": "when it was asked and when it closes, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "timeZone": "America/New_York",
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "now": "2026-11-17T03:30:00Z"
+      },
+      "expected": "Angefragt um 22:25. Die Anfrage endet um 23:00, wenn niemand antwortet."
+    },
+    {
+      "fn": "askSheetOptions",
+      "name": "to unblock a paused Thing a window blocks too, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "ask": {
+          "id": "a2",
+          "about": "pause",
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:25:00Z",
+          "from": {
+            "groupId": "g1",
+            "name": "Cassie"
+          }
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g2"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T03:30:00Z",
+        "group": {
+          "id": "g2",
+          "blockButtonRuleId": null,
+          "suspension": {
+            "active": true,
+            "until": null,
+            "by": null
+          }
+        }
+      },
+      "expected": [
+        {
+          "label": "Freigeben",
+          "note": "beendet die Blockierung und hebt Bedtime auf, solange du willst",
+          "request": {
+            "kind": "unblock",
+            "run": "unblock"
+          }
+        }
+      ]
+    },
+    {
+      "fn": "askSheetOptions",
+      "name": "less than a night window offers its end too, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T03:30:00Z"
+      },
+      "expected": [
+        {
+          "label": "30 Minuten erlauben",
+          "note": "bis 23:00",
+          "request": {
+            "kind": "asked"
+          }
+        },
+        {
+          "label": "Bis zum Ende von „Bedtime“",
+          "note": "bis 07:00",
+          "request": {
+            "kind": "until",
+            "until": "2026-11-17T12:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "fn": "askSheetCustom",
+      "name": "for a time inside the window, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "custom": {
+          "kind": "for",
+          "minutes": 15
+        },
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T03:30:00Z"
+      },
+      "expected": {
+        "label": "Für 15 Minuten",
+        "note": "bis 22:45",
+        "request": {
+          "kind": "for",
+          "minutes": 15
+        }
+      }
+    },
+    {
+      "fn": "askDeclineOption",
+      "name": "with the household's wait, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T03:30:00Z",
+        "waitMinutes": 30
+      },
+      "expected": {
+        "label": "Nicht jetzt",
+        "note": "neue Anfrage ab 23:00 möglich",
+        "request": {
+          "kind": "decline"
+        }
+      }
+    },
+    {
+      "fn": "askSheetChoices",
+      "name": "time off a rule, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "ask": {
+          "id": "a1",
+          "about": "rule",
+          "ruleId": "r1",
+          "minutes": 30,
+          "state": "waiting",
+          "at": "2026-11-17T03:25:00Z",
+          "expiresAt": "2026-11-17T04:00:00Z"
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "name": "Bedtime",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g1"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "name": "",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "23:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": []
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T03:30:00Z",
+        "waitMinutes": 30
+      },
+      "expected": [
+        {
+          "label": "30 Minuten erlauben",
+          "note": "bis 23:00",
+          "request": {
+            "kind": "asked"
+          }
+        },
+        {
+          "label": "Für …",
+          "note": "Dauer wählen",
+          "picker": "for"
+        },
+        {
+          "label": "Bis …",
+          "note": "Uhrzeit wählen",
+          "picker": "until"
+        },
+        {
+          "label": "Nicht jetzt",
+          "note": "neue Anfrage ab 23:00 möglich",
+          "request": {
+            "kind": "decline"
+          }
+        }
+      ]
+    },
+    {
+      "fn": "askSheetCustomOption",
+      "name": "for a time, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "custom": {
+          "kind": "for",
+          "minutes": 45
+        },
+        "timeZone": "America/New_York",
+        "now": "2026-11-17T03:30:00Z"
+      },
+      "expected": {
+        "label": "Für 45 Minuten",
+        "note": "bis 23:15",
+        "request": {
+          "kind": "pauseFor",
+          "minutes": 45
+        }
+      }
+    },
+    {
+      "fn": "familyTimeline",
+      "name": "two groups share Bedtime while another's block ends, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "groups": [
+          {
+            "id": "g-abby",
+            "kind": "family",
+            "name": "Abby",
+            "monogram": "A",
+            "familyRole": null,
+            "deviceCount": 2,
+            "suspension": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "allowance": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "internetRuleIds": [],
+            "access": "available",
+            "dohOverrideUrl": null
+          },
+          {
+            "id": "g-cassie",
+            "kind": "family",
+            "name": "Cassie",
+            "monogram": "C",
+            "familyRole": null,
+            "deviceCount": 2,
+            "suspension": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "allowance": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "internetRuleIds": [],
+            "access": "available",
+            "dohOverrideUrl": null
+          },
+          {
+            "id": "g-nick",
+            "kind": "family",
+            "name": "Nick",
+            "monogram": "N",
+            "familyRole": null,
+            "deviceCount": 2,
+            "suspension": {
+              "active": true,
+              "until": "2026-11-22T23:45:00.000Z",
+              "by": {
+                "accountId": "acc-nick",
+                "name": "Nick"
+              }
+            },
+            "allowance": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "internetRuleIds": [],
+            "access": "available",
+            "dohOverrideUrl": null
+          }
+        ],
+        "rules": [
+          {
+            "id": "r-nights",
+            "name": "School nights",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby",
+              "g-cassie"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w-bed",
+                "name": "Bedtime",
+                "days": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
+                ],
+                "start": "21:00",
+                "end": "07:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-22T23:00:00.000Z"
+      },
+      "expected": [
+        {
+          "from": "2026-11-22T23:00:00.000Z",
+          "now": [
+            {
+              "name": "Blockierung",
+              "pause": true,
+              "who": "Nick",
+              "groupIds": [
+                "g-nick"
+              ],
+              "at": "2026-11-22T23:45:00.000Z"
+            }
+          ],
+          "next": {
+            "name": "Blockierung",
+            "pause": true,
+            "who": "Nick",
+            "groupIds": [
+              "g-nick"
+            ],
+            "at": "2026-11-22T23:45:00.000Z",
+            "kind": "end"
+          },
+          "unknown": false,
+          "title": "Blockierung",
+          "who": "Nick",
+          "line": "Endet um 18:45",
+          "short": "Blockierung für Nick endet in",
+          "privateShort": "Blockierung endet in"
+        },
+        {
+          "from": "2026-11-22T23:45:00.000Z",
+          "now": [],
+          "next": {
+            "name": "Bedtime",
+            "pause": false,
+            "who": "Abby und Cassie",
+            "groupIds": [
+              "g-abby",
+              "g-cassie"
+            ],
+            "at": "2026-11-23T02:00:00.000Z",
+            "kind": "start"
+          },
+          "unknown": false,
+          "title": "Bedtime",
+          "who": "Abby und Cassie",
+          "line": "Beginnt um 21:00",
+          "short": "Bedtime für Abby und Cassie in",
+          "privateShort": "Bedtime in"
+        },
+        {
+          "from": "2026-11-23T02:00:00.000Z",
+          "now": [
+            {
+              "name": "Bedtime",
+              "pause": false,
+              "who": "Abby und Cassie",
+              "groupIds": [
+                "g-abby",
+                "g-cassie"
+              ],
+              "at": "2026-11-23T12:00:00.000Z"
+            }
+          ],
+          "next": {
+            "name": "Bedtime",
+            "pause": false,
+            "who": "Abby und Cassie",
+            "groupIds": [
+              "g-abby",
+              "g-cassie"
+            ],
+            "at": "2026-11-23T12:00:00.000Z",
+            "kind": "end"
+          },
+          "unknown": false,
+          "title": "Bedtime",
+          "who": "Abby und Cassie",
+          "line": "Endet morgen um 07:00",
+          "short": "Bedtime für Abby und Cassie endet in",
+          "privateShort": "Bedtime endet in"
+        },
+        {
+          "from": "2026-11-23T05:00:00.000Z",
+          "now": [
+            {
+              "name": "Bedtime",
+              "pause": false,
+              "who": "Abby und Cassie",
+              "groupIds": [
+                "g-abby",
+                "g-cassie"
+              ],
+              "at": "2026-11-23T12:00:00.000Z"
+            }
+          ],
+          "next": {
+            "name": "Bedtime",
+            "pause": false,
+            "who": "Abby und Cassie",
+            "groupIds": [
+              "g-abby",
+              "g-cassie"
+            ],
+            "at": "2026-11-23T12:00:00.000Z",
+            "kind": "end"
+          },
+          "unknown": false,
+          "title": "Bedtime",
+          "who": "Abby und Cassie",
+          "line": "Endet um 07:00",
+          "short": "Bedtime für Abby und Cassie endet in",
+          "privateShort": "Bedtime endet in"
+        },
+        {
+          "from": "2026-11-23T12:00:00.000Z",
+          "now": [],
+          "next": {
+            "name": "Bedtime",
+            "pause": false,
+            "who": "Abby und Cassie",
+            "groupIds": [
+              "g-abby",
+              "g-cassie"
+            ],
+            "at": "2026-11-24T02:00:00.000Z",
+            "kind": "start"
+          },
+          "unknown": false,
+          "title": "Bedtime",
+          "who": "Abby und Cassie",
+          "line": "Beginnt um 21:00",
+          "short": "Bedtime für Abby und Cassie in",
+          "privateShort": "Bedtime in"
+        },
+        {
+          "from": "2026-11-23T23:00:00.000Z",
+          "now": [],
+          "next": null,
+          "title": "Nicht aktuell",
+          "who": "",
+          "line": "Zum Aktualisieren FamilyFi öffnen",
+          "short": "Nicht aktuell",
+          "privateShort": "Nicht aktuell",
+          "unknown": true
+        }
+      ]
+    },
+    {
+      "fn": "familyTimeline",
+      "name": "a weekly window days away is still what comes next, in German",
+      "language": "de",
+      "hour12": false,
+      "input": {
+        "groups": [
+          {
+            "id": "g-abby",
+            "kind": "family",
+            "name": "Abby",
+            "monogram": "A",
+            "familyRole": null,
+            "deviceCount": 2,
+            "suspension": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "allowance": {
+              "active": false,
+              "until": null,
+              "by": null
+            },
+            "internetRuleIds": [],
+            "access": "available",
+            "dohOverrideUrl": null
+          }
+        ],
+        "rules": [
+          {
+            "id": "r-chores",
+            "name": "Chores",
+            "kind": "internet",
+            "scope": "group",
+            "groupIds": [
+              "g-abby"
+            ],
+            "networkIds": [],
+            "targetIds": [],
+            "domains": [],
+            "enabled": true,
+            "pause": {
+              "active": false,
+              "until": null,
+              "kind": "pause",
+              "by": null
+            },
+            "groupPauses": [],
+            "mode": "scheduled",
+            "windows": [
+              {
+                "id": "w-ch",
+                "name": "Chores",
+                "days": [
+                  6
+                ],
+                "start": "10:00",
+                "end": "12:00"
+              }
+            ],
+            "useGeneratedName": false,
+            "policyNames": [],
+            "builtIn": null
+          }
+        ],
+        "timeZone": "America/New_York",
+        "now": "2026-11-23T15:00:00.000Z"
+      },
+      "expected": [
+        {
+          "from": "2026-11-23T15:00:00.000Z",
+          "now": [],
+          "next": {
+            "name": "Chores",
+            "pause": false,
+            "who": "Abby",
+            "groupIds": [
+              "g-abby"
+            ],
+            "at": "2026-11-28T15:00:00.000Z",
+            "kind": "start"
+          },
+          "unknown": false,
+          "title": "Chores",
+          "who": "Abby",
+          "line": "Beginnt Sa um 10:00",
+          "short": "Chores für Abby in",
+          "privateShort": "Chores in"
+        },
+        {
+          "from": "2026-11-24T05:00:00.000Z",
+          "now": [],
+          "next": {
+            "name": "Chores",
+            "pause": false,
+            "who": "Abby",
+            "groupIds": [
+              "g-abby"
+            ],
+            "at": "2026-11-28T15:00:00.000Z",
+            "kind": "start"
+          },
+          "unknown": false,
+          "title": "Chores",
+          "who": "Abby",
+          "line": "Beginnt Sa um 10:00",
+          "short": "Chores für Abby in",
+          "privateShort": "Chores in"
+        },
+        {
+          "from": "2026-11-24T15:00:00.000Z",
+          "now": [],
+          "next": null,
+          "title": "Nicht aktuell",
+          "who": "",
+          "line": "Zum Aktualisieren FamilyFi öffnen",
+          "short": "Nicht aktuell",
+          "privateShort": "Nicht aktuell",
+          "unknown": true
+        }
+      ]
     }
   ]
 }

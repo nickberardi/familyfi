@@ -257,6 +257,8 @@
   "bandPausedForAll": "paused for everyone until resumed",
   "bandPausedUntil": "paused until {{time}}",
   "bandPaused": "paused until you resume",
+  "bandUnblockedUntil": "unblocked until {{time}}",
+  "bandUnblocked": "unblocked until you resume",
   "pageFamily": "Family",
   "pageThings": "Things",
   "pageThingsSummary": "Device groups that are not a person",

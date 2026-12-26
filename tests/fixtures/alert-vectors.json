@@ -20,6 +20,12 @@
       "text": {
         "title": "New device",
         "body": "Kids-iPad is waiting in Unassigned."
+      },
+      "texts": {
+        "de": {
+          "title": "Neues Gerät",
+          "body": "Kids-iPad ist noch nicht zugewiesen."
+        }
       }
     },
     {
@@ -38,6 +44,12 @@
       "text": {
         "title": "New devices",
         "body": "3 new devices are waiting in Unassigned."
+      },
+      "texts": {
+        "de": {
+          "title": "Neue Geräte",
+          "body": "3 neue Geräte sind noch nicht zugewiesen."
+        }
       }
     },
     {
@@ -54,6 +66,12 @@
       "text": {
         "title": "Can't reach your gateway",
         "body": "Your rules may not apply until FamilyFi reaches it again."
+      },
+      "texts": {
+        "de": {
+          "title": "Dein Gateway ist nicht erreichbar",
+          "body": "Vielleicht gelten deine Regeln nicht, bis FamilyFi es wieder erreicht."
+        }
       }
     },
     {
@@ -71,6 +89,12 @@
       "text": {
         "title": "Gateway reached",
         "body": "FamilyFi can reach your gateway again."
+      },
+      "texts": {
+        "de": {
+          "title": "Gateway wieder erreichbar",
+          "body": "FamilyFi erreicht dein Gateway wieder."
+        }
       }
     },
     {
@@ -91,6 +115,12 @@
       "text": {
         "title": "Sam asked to be unpaused",
         "body": "Open FamilyFi to answer."
+      },
+      "texts": {
+        "de": {
+          "title": "Sam bittet um Freigabe",
+          "body": "Öffne FamilyFi, um zu antworten."
+        }
       }
     },
     {
@@ -113,6 +143,212 @@
       "text": {
         "title": "Sam asked for more time",
         "body": "30 minutes off Bedtime."
+      },
+      "texts": {
+        "de": {
+          "title": "Sam bittet um mehr Zeit",
+          "body": "30 Minuten Pause von „Bedtime“."
+        }
+      }
+    },
+    {
+      "name": "Screen Time turned off on a child's phone",
+      "nonce": "48494a4b4c4d4e4f50515253",
+      "envelope": {
+        "v": 1,
+        "i": "v1n8k2",
+        "t": 1794790000,
+        "k": "me.protection",
+        "d": {
+          "p": "Emma's iPhone",
+          "g": "g1",
+          "n": "Emma"
+        }
+      },
+      "ciphertext": "AUhJSktMTU5PUFFSU7UP_UFP0DVtsWINXxgRR0pUiCx9HK-Wl8IDitPqqpCKK_GEv-dA-F9n1RbSXHYzcwVTIj_VfDsGXOKnotcw5mTbZM2VogkUwg8tPwVDm7jG1xZS23Eow6Sf8H9cS3zfVBL-zWpRwlLdldLVmFrMcfXk6XFeLQ",
+      "text": {
+        "title": "Screen Time is off on Emma's iPhone",
+        "body": "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
+      },
+      "texts": {
+        "de": {
+          "title": "Bildschirmzeit ist aus: Emma's iPhone",
+          "body": "Erlaube FamilyFi Me auf diesem Handy den Zugriff auf die Bildschirmzeit, damit es Apps blockieren kann."
+        }
+      }
+    },
+    {
+      "name": "a child's phone not heard from",
+      "nonce": "5455565758595a5b5c5d5e5f",
+      "envelope": {
+        "v": 1,
+        "i": "v2n8k3",
+        "t": 1794790060,
+        "k": "me.quiet",
+        "d": {
+          "p": "Emma's iPhone",
+          "g": "g1",
+          "n": "Emma"
+        }
+      },
+      "ciphertext": "AVRVVldYWVpbXF1eXxXh6ZgqMVDOO8EdqG-35L5D02LY9GqNCyHSlBa-nbrPwnY7WJpPzzejXwNZ-WQEMzVh4jkmz_AaiTBf-OKXcLk8L2_1ey00tK5Yd3JoqDFO56--ysdCBhG8HpKSCFKpwg4egTlhag4k_OZs9rFTA54",
+      "text": {
+        "title": "Emma's iPhone isn't checking in",
+        "body": "It hasn't reached FamilyFi for a day. It may be off or offline."
+      },
+      "texts": {
+        "de": {
+          "title": "Emma's iPhone meldet sich nicht",
+          "body": "Es hat FamilyFi seit einem Tag nicht erreicht. Vielleicht ist es aus oder offline."
+        }
+      }
+    },
+    {
+      "name": "a rule changed in UniFi",
+      "nonce": "606162636465666768696a6b",
+      "envelope": {
+        "v": 1,
+        "i": "v3n8k4",
+        "t": 1794790120,
+        "k": "gateway.changed",
+        "d": {
+          "r": "Bedtime"
+        }
+      },
+      "ciphertext": "AWBhYmNkZWZnaGlqa5H57XeBca9NFTTDCQS-r3tNQaulphAQ45KWuVhLy8c5gKkU2s8pL4RcQJ-QabLkhOZAydFOGJbrSrTYX94fryKYKyuEfx5ukIcXeZrRW_KnTKWMTnKI4zOm5IEsww",
+      "text": {
+        "title": "Rule changed in UniFi",
+        "body": "Checkup shows what someone changed in Bedtime."
+      },
+      "texts": {
+        "de": {
+          "title": "Regel in UniFi geändert",
+          "body": "Im Check-up siehst du, was an „Bedtime“ geändert wurde."
+        }
+      }
+    },
+    {
+      "name": "two new problems",
+      "nonce": "6c6d6e6f7071727374757677",
+      "envelope": {
+        "v": 1,
+        "i": "v4n8k5",
+        "t": 1794790180,
+        "k": "checkup.problem",
+        "d": {
+          "n": 2
+        }
+      },
+      "ciphertext": "AWxtbm9wcXJzdHV2d6LAvU56s605OH-KNVzew9Lostx8V57Kr7l21ZahTscFtveNAqicAY83xkzHiHOSlAEIKveYCdzZdNXL8mCx5yG8TFzOctiE4uJghzP91glLmcXttFA",
+      "text": {
+        "title": "Checkup found 2 problems",
+        "body": "Open Checkup to fix them."
+      },
+      "texts": {
+        "de": {
+          "title": "Der Check-up hat 2 Probleme gefunden",
+          "body": "Öffne den Check-up, um sie zu beheben."
+        }
+      }
+    },
+    {
+      "name": "an update ready",
+      "nonce": "78797a7b7c7d7e7f80818283",
+      "envelope": {
+        "v": 1,
+        "i": "v5n8k6",
+        "t": 1794790240,
+        "k": "update.ready",
+        "d": {
+          "v": "2.4.2"
+        }
+      },
+      "ciphertext": "AXh5ent8fX5_gIGCg2p0mfymF9myQNJzksMkTm6stQ5EtpWxjRIaP2GunQx_4RjSXgFGtmOQHIl62dprSl1nGwPEWb4j_tp52hpMI10zDwU9j36Ld53Pc-HMPb_W4dXhiNvyovc",
+      "text": {
+        "title": "FamilyFi update ready",
+        "body": "FamilyFi 2.4.2 is ready to install."
+      },
+      "texts": {
+        "de": {
+          "title": "Update für FamilyFi bereit",
+          "body": "FamilyFi 2.4.2 kann installiert werden."
+        }
+      }
+    },
+    {
+      "name": "an update installed",
+      "nonce": "8485868788898a8b8c8d8e8f",
+      "envelope": {
+        "v": 1,
+        "i": "v6n8k7",
+        "t": 1794790300,
+        "k": "update.installed",
+        "d": {
+          "v": "2.4.2"
+        }
+      },
+      "ciphertext": "AYSFhoeIiYqLjI2Oj5Hw4-0S6eXX3GZt2kWtTRJe3WFzgNYK3KotcsWA1bpJPs9llggi1uXtudSvGEiogwpqqrORUkmSiOkIKxXb_3zaI-NtKG-9t-aeEz3kIF4ZbEOFs5VFwjdxsFQW",
+      "text": {
+        "title": "FamilyFi updated",
+        "body": "FamilyFi is now on 2.4.2."
+      },
+      "texts": {
+        "de": {
+          "title": "FamilyFi aktualisiert",
+          "body": "FamilyFi hat jetzt Version 2.4.2."
+        }
+      }
+    }
+  ],
+  "meCases": [
+    {
+      "name": "a parent said yes",
+      "nonce": "909192939495969798999a9b",
+      "envelope": {
+        "v": 1,
+        "i": "v7n8k8",
+        "t": 1794790360,
+        "k": "ask.answered",
+        "d": {
+          "a": "yes",
+          "b": "Nick"
+        }
+      },
+      "ciphertext": "AZCRkpOUlZaXmJmam43ogx0CqNLdJt56ARxOgWYBIZcgAMq8Ob0uecLZi9qHHnIG3llPGiOQEvx-NoGojpKYpDHv6HhUH2VWpBs-I9vS9OT5ndB4C_lz-6OH8OXGt_wLgIBBNordHIWeYbW1nJE",
+      "text": {
+        "title": "Nick said yes",
+        "body": "Open FamilyFi Me to see how long."
+      },
+      "texts": {
+        "de": {
+          "title": "Nick hat Ja gesagt",
+          "body": "Öffne FamilyFi Me, um zu sehen, wie lange."
+        }
+      }
+    },
+    {
+      "name": "a parent said not this time",
+      "nonce": "9c9d9e9fa0a1a2a3a4a5a6a7",
+      "envelope": {
+        "v": 1,
+        "i": "v8n8k9",
+        "t": 1794790420,
+        "k": "ask.answered",
+        "d": {
+          "a": "no",
+          "b": "Nick"
+        }
+      },
+      "ciphertext": "AZydnp-goaKjpKWmp3WaTi7h6byN7wdC4-ANBzf8BnIdUE1i8t9HHOTsJRIN9xsuac9sS6MgyY_vQXDpNDSIyn9tzsLZHwIpo4ocA6sj_vXz396tRHVMUQSIys38pFM_aHIhv81QzY-HyGsVIA",
+      "text": {
+        "title": "Nick said not this time",
+        "body": "Open FamilyFi Me to see when you can ask again."
+      },
+      "texts": {
+        "de": {
+          "title": "Nick sagt: diesmal nicht",
+          "body": "Öffne FamilyFi Me, um zu sehen, wann du wieder fragen kannst."
+        }
       }
     }
   ]

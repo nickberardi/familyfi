@@ -129,14 +129,15 @@ export function Tagline({
   const { t } = useWords();
   const rule = (
     <span
-      className="block flex-none"
-      style={{ width: "2.8em", height: "0.12em", background: "var(--ff-brand-cyan)" }}
+      className="block"
+      // Shorter where the words leave less room, as a longer language's do in the rail.
+      style={{ width: "2.8em", minWidth: "1em", height: "0.12em", background: "var(--ff-brand-cyan)" }}
     />
   );
   return (
     <div
       aria-hidden
-      className="flex items-center font-semibold uppercase"
+      className="flex max-w-full items-center font-semibold uppercase"
       style={{
         gap: "0.82em",
         fontSize: size,

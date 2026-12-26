@@ -21,6 +21,8 @@ scripts/
 │                      (`pnpm run i18n` for this repository's; `--check` fails when one is stale)
 ├── i18n/values.mjs    write src/i18n/values.ts, the type of the values each entry takes (`pnpm run i18n`)
 ├── i18n/known-names.mjs  write src/i18n/known-names.json, FamilyFi's own rule names in every language (`pnpm run i18n`)
+├── i18n/countries.mjs  write a language's src/i18n/<language>/countries.json, the name of every country
+│                      (`node scripts/i18n/countries.mjs de`), from Node's own list
 ├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`),
 │                      or on text left in an app's moved files (`--root`, `--moved`);
 │                      `pnpm run i18n:accept <language> <key>...` records that those translations are

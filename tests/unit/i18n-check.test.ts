@@ -56,6 +56,8 @@ describe("translation checks", () => {
     const root = copy();
     const before = fs.readFileSync(path.join(root, "src/i18n/values.ts"));
     edit(root, "en/time.json", { sample: "{{name}} at {{time}}", samples_one: "{{count}} of {{name}}", samples_other: "{{count}} of {{name}}" });
+    edit(root, "de/time.json", { sample: "{{name}} um {{time}}", samples_one: "{{count}} von {{name}}", samples_other: "{{count}} von {{name}}" });
+    accept(root, "de");
     fs.writeFileSync(path.join(root, "src/i18n/values.ts"), before);
     expectOne(root, "src/i18n/values.ts", "out of date", "pnpm run i18n");
     writeValues(root);
@@ -69,21 +71,23 @@ describe("translation checks", () => {
     const root = copy();
     const names = () => JSON.parse(fs.readFileSync(path.join(root, "src/i18n/known-names.json"), "utf8")) as Record<string, string[]>;
     edit(root, "en/rules.json", { presetBedtime: "Lights out" });
+    accept(root, "de");
     expectOne(root, "src/i18n/known-names.json", "Lights out", "pnpm run i18n");
     writeKnownNames(root);
     expect(problems(root)).toEqual([]);
-    expect(names().bedtime).toEqual(["Bedtime", "Lights out"]);
+    expect(names().bedtime).toEqual(["Bedtime", "Schlafenszeit", "Lights out"]);
     // A region's own wording is a name a rule may be saved under too.
-    edit(root, "de-AT/rules.json", { presetBedtime: "Schlafenszeit" });
-    expect(problems(root).join()).toContain("Schlafenszeit");
+    edit(root, "de-AT/rules.json", { presetBedtime: "Bettzeit" });
+    expect(problems(root).join()).toContain("Bettzeit");
     writeKnownNames(root);
-    expect(names().bedtime).toEqual(["Bedtime", "Lights out", "Schlafenszeit"]);
+    expect(names().bedtime).toEqual(["Bedtime", "Schlafenszeit", "Lights out", "Bettzeit"]);
     expect(names().homeworkTime).toEqual(["Homework time"]);
   });
 
   it("finds one name given to two of the rules, which code could not tell apart", () => {
     const root = copy();
     edit(root, "en/setup.json", { ruleDinner: "Bedtime" });
+    accept(root, "de");
     writeKnownNames(root);
     expectOne(root, "src/i18n/known-names.json", "Bedtime", "bedtime", "dinner");
   });

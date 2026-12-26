@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { tableFor } from "@/i18n/tables";
+import { FILES, tableFor, wordsFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import knownNames from "@/i18n/known-names.json";
 import { createWords, type Words } from "@/i18n/words";
@@ -62,7 +62,7 @@ const FAMILY: SetupMember[] = [
 
 describe("a phone's alerts", () => {
   it("say what the shared vectors say, all of it from the language files", () => {
-    for (const { envelope, text, name } of alerts.cases) {
+    for (const { envelope, text, name } of [...alerts.cases, ...alerts.meCases]) {
       expect(alertText(envelope.k, envelope.d, ENGLISH), name).toEqual(text);
       if (text) fromTheFiles((words) => alertText(envelope.k, envelope.d, words));
     }
@@ -114,16 +114,25 @@ describe("names FamilyFi knows", () => {
     expect(presets.map((preset) => knownName(preset.name))).toEqual(["bedtime", "homework", "bedtime", "schoolNights"]);
   });
 
-  it("are the eight in known-names.json, each with its English", () => {
+  it("are found in every language FamilyFi has text in", () => {
+    for (const language of Object.keys(FILES)) {
+      const words = wordsFor(language);
+      for (const { id, name } of SCHEDULE_SUGGESTIONS.flatMap((suggestion) => suggestion.rules)) expect([language, id, knownName(words.t(name))]).toEqual([language, id, id]);
+      const presets = ["child", "teen"].flatMap((familyRole) => internetRulePresets({ kind: "family", familyRole }, words));
+      expect([language, ...presets.map((preset) => knownName(preset.name))]).toEqual([language, "bedtime", "homework", "bedtime", "schoolNights"]);
+    }
+  });
+
+  it("are the eight in known-names.json, each with its English and its German", () => {
     expect(knownNames).toMatchObject({
-      childrensBedtime: ["Children’s bedtime"],
-      teensBedtime: ["Teens’ bedtime"],
-      bedtime: ["Bedtime"],
-      homework: ["Homework"],
+      childrensBedtime: ["Children’s bedtime", "Schlafenszeit der Kinder"],
+      teensBedtime: ["Teens’ bedtime", "Schlafenszeit der Teenager"],
+      bedtime: ["Bedtime", "Schlafenszeit"],
+      homework: ["Homework", "Hausaufgaben"],
       homeworkTime: ["Homework time"],
-      dinner: ["Dinner"],
-      schoolMornings: ["School mornings"],
-      schoolNights: ["School nights"],
+      dinner: ["Dinner", "Abendessen"],
+      schoolMornings: ["School mornings", "Morgens vor der Schule"],
+      schoolNights: ["School nights", "Abends vor Schultagen"],
     });
     expect(Object.keys(knownNames)).toHaveLength(8);
     for (const [known, names] of Object.entries(knownNames)) for (const name of names) expect(knownName(name), name).toBe(known);

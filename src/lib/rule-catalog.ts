@@ -6,7 +6,7 @@
 import { searchText } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
-import { curatedLabel, CURATED_CATEGORY_SLOTS } from "./rules";
+import { ADULT_CATALOG_NAME, curatedLabel, CURATED_CATEGORY_SLOTS } from "./rules";
 
 export type CatalogItem = { id: number; name: string };
 export type CatalogKind = "category" | "app";
@@ -23,6 +23,19 @@ export function searchCatalog(request: ApiRequest, kind: CatalogKind, filter: st
   return request<Record<string, CatalogItem[] | undefined>>(`${source.path}${filter ? `?filter=${encodeURIComponent(filter)}` : ""}`).then(
     (res) => res[source.key] ?? [],
   );
+}
+
+/**
+ * `searchCatalog` for what a parent typed. The gateway knows its Adult category only in English, so
+ * where FamilyFi shows another name, a search matching that name asks for the gateway's too.
+ */
+export async function searchByShownName(request: ApiRequest, kind: CatalogKind, filter: string, words: Words): Promise<CatalogItem[]> {
+  const shown = words.t("rules.categoryAdult");
+  const query = searchText(filter.trim(), words);
+  if (kind !== "category" || !query || shown === ADULT_CATALOG_NAME || !searchText(shown, words).includes(query)) return searchCatalog(request, kind, filter);
+  const [found, named] = await Promise.all([filter, ADULT_CATALOG_NAME].map((asked) => searchCatalog(request, kind, asked)));
+  const adult = named!.filter((item) => item.name === ADULT_CATALOG_NAME);
+  return [...adult, ...found!.filter((item) => !adult.some((known) => known.id === item.id))];
 }
 
 /** The most matches a search shows. */

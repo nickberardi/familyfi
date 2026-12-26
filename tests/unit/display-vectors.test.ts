@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
+import { wordsFor } from "@/i18n/tables";
 import { EXCLUDED, MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
 
 const file = JSON.parse(readFileSync(path.resolve(__dirname, "../fixtures/display-vectors.json"), "utf8")) as VectorFile;
@@ -38,6 +39,14 @@ describe("display vectors", () => {
     const run = RUNNERS[vector.fn];
     expect(run, `no runner for ${vector.fn}`).toBeDefined();
     // A JSON round trip drops undefined fields, as the fixture and any other reader see them.
-    expect(JSON.parse(JSON.stringify(run!(vector.input, ENGLISH)))).toEqual(vector.expected);
+    const words = vector.language ? wordsFor(vector.language, vector.hour12) : ENGLISH;
+    expect(JSON.parse(JSON.stringify(run!(vector.input, words)))).toEqual(vector.expected);
+  });
+
+  it("has a German case for every function that writes text", () => {
+    const german = new Set(file.vectors.filter((vector) => vector.language === "de").map((vector) => vector.fn));
+    expect(Object.entries(RUNNERS).filter(([fn, run]) => run.length === 2 && !german.has(fn)).map(([fn]) => fn)).toEqual([]);
+    // A case names its language and its clock together.
+    expect(file.vectors.filter((vector) => (vector.language === undefined) !== (vector.hour12 === undefined))).toEqual([]);
   });
 });

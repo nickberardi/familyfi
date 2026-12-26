@@ -192,6 +192,35 @@ describe("lists and sorting", () => {
   });
 });
 
+describe("formats kept for reuse", () => {
+  const OPTIONS: Intl.DateTimeFormatOptions = { hour: "numeric" };
+  const tagged = (locale: string): Words => ({ ...german, locale });
+  /** Tags `Intl` takes and nobody speaks, as a request could send one after another. */
+  const madeUp = Array.from({ length: 300 }, (_, index) => tagged(`de-x${String(index).padStart(4, "0")}`));
+
+  it("are not kept for every tag a request makes up", () => {
+    const first = zonedFormat(OPTIONS, NY, tagged("de-AT"));
+    expect(zonedFormat(OPTIONS, NY, tagged("de-AT"))).toBe(first);
+    for (const words of madeUp) zonedFormat(OPTIONS, NY, words);
+    expect(zonedFormat(OPTIONS, NY, tagged("de-AT"))).not.toBe(first);
+
+    const made = vi.spyOn(Intl, "DateTimeFormat");
+    try {
+      const makes = (work: () => void) => {
+        const before = made.mock.calls.length;
+        work();
+        return made.mock.calls.length - before;
+      };
+      weekdayName(1, "long", tagged("de-CH"));
+      expect(makes(() => weekdayName(1, "long", tagged("de-CH")))).toBe(0);
+      for (const words of madeUp) weekdayName(1, "long", words);
+      expect(makes(() => expect(weekdayName(1, "long", tagged("de-CH"))).toBe("Montag"))).toBe(1);
+    } finally {
+      made.mockRestore();
+    }
+  });
+});
+
 describe("the words a screen draws in", () => {
   it("carries the clock", () => {
     expect([ENGLISH.hour12, day24.hour12, createWords("", table, false).hour12]).toEqual([true, false, false]);
