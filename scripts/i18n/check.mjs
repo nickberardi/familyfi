@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Check that the translations in `src/i18n` are complete and current, that `values.ts` there matches
- * the English, and that a file whose text has moved there holds none of its own.
+ * the English, that a file whose text has moved there holds none of its own, and that every file with
+ * text has moved.
  *
  *   node scripts/i18n/check.mjs     print each problem and fail if there is one
  *   node scripts/i18n/check.mjs --accept <language> [<key>...]
@@ -146,6 +147,23 @@ function literalProblems(root, list, folder = "familyfi's src/i18n") {
   });
 }
 
+/** Where this repository keeps the text a person reads; the API's own files answer apps, not people. */
+const TEXT_FOLDERS = ["src/app", "src/components", "src/lib", "src/ui"];
+const API_FOLDER = "src/app/api/";
+
+/** The files with text of their own that `list` doesn't name, so a new file joins it with its first words. */
+function unlistedProblems(root, list) {
+  const listed = new Set(readJson(list));
+  return TEXT_FOLDERS.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) =>
+    fs.readdirSync(path.join(root, folder), { recursive: true }).sort().flatMap((inside) => {
+      const name = path.posix.join(folder, ...inside.split(path.sep));
+      if (!/\.tsx?$/.test(name) || name.startsWith(API_FOLDER) || listed.has(name)) return [];
+      const [first] = literalText(name, fs.readFileSync(path.join(root, name), "utf8"));
+      return first ? [`${name}:${first.line}: text "${first.text}" in a file scripts/i18n/moved.json doesn't list; move its text to src/i18n and add it there`] : [];
+    }),
+  );
+}
+
 export { literalText };
 
 /** What is wrong with the text under `root`, a line each; empty when all is well. */
@@ -172,6 +190,7 @@ export function problems(root, languages = LANGUAGES) {
       ];
     }),
     ...literalProblems(root, path.join(root, "scripts/i18n/moved.json"), "src/i18n"),
+    ...unlistedProblems(root, path.join(root, "scripts/i18n/moved.json")),
   ];
 }
 

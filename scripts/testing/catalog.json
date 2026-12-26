@@ -1682,6 +1682,12 @@
         "display"
       ]
     },
+    "tests/unit/words-shell.test.ts": {
+      "categories": [
+        "display",
+        "navigation"
+      ]
+    },
     "tests/unit/i18n-languages.test.ts": {
       "categories": [
         "display"
