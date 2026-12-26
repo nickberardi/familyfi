@@ -1,7 +1,7 @@
 import { listText } from "@/i18n/format";
 import { ENGLISH, type Words } from "@/i18n/words";
 import { cardState, formatClock, onlineLabel, windowFact } from "./display";
-import { isWindowActive, nextWindowStart, windowEndsAt, windowTitle } from "./rule-windows";
+import { internetState, isWindowActive, nextWindowStart, windowEndsAt, windowTitle } from "./rule-windows";
 import {
   activeWindowsEnd,
   groupLift,
@@ -193,7 +193,17 @@ export type GroupStatusParts = {
   change: "none" | "blocked" | "unblocked";
 };
 
-type FullStatus = GroupStatus & GroupStatusParts;
+/** What a card says without its words: what it is coloured, badged and changed by. */
+export type GroupState = Pick<GroupStatus, "tone"> & Pick<GroupStatusParts, "badge" | "change">;
+
+/** A state with what writes its words, so that working out the state writes none. */
+type FullStatus = GroupState & { say: (words: Words) => Pick<GroupStatus, "label"> & Pick<GroupStatusParts, "detail"> };
+
+/** The state `groupStatus` and `groupStatusParts` put into words, for code that only needs to know it. */
+export function groupState(group: Group, rules: Rule[], timezone: string, now: Date): GroupState {
+  const { tone, badge, change } = fullStatus(group, rules, timezone, now);
+  return { tone, badge, change };
+}
 
 /**
  * What a card's status line says the group is doing now: blocked, which rule blocks it, an
@@ -201,62 +211,74 @@ type FullStatus = GroupStatus & GroupStatusParts;
  * kind) its internet schedule.
  */
 export function groupStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupStatus {
-  const { tone, label } = fullStatus(group, rules, timezone, now, words);
-  return { tone, label };
+  const { tone, say } = fullStatus(group, rules, timezone, now);
+  return { tone, label: say(words).label };
 }
 
 /** The same status as `groupStatus`, as the card's badge and the line under it. */
 export function groupStatusParts(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupStatusParts {
-  const { badge, detail, change } = fullStatus(group, rules, timezone, now, words);
-  return { badge, detail, change };
+  const { badge, change, say } = fullStatus(group, rules, timezone, now);
+  return { badge, detail: say(words).detail, change };
 }
 
-function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words): FullStatus {
-  const { t } = words;
-  const clock = (at: string) => formatClock(new Date(at), timezone, words);
+function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date): FullStatus {
+  const clock = (at: string, words: Words) => formatClock(new Date(at), timezone, words);
   const online = (
     tone: GroupStatus["tone"],
-    fact: string,
+    fact: (words: Words) => string,
     change: GroupStatusParts["change"] = "none",
     badge: GroupStatusParts["badge"] = "online",
   ): FullStatus => ({
     tone,
-    label: onlineLabel(fact, words),
     badge,
-    detail: sentence(fact),
     change,
+    say: (words) => {
+      const said = fact(words);
+      return { label: onlineLabel(said, words), detail: sentence(said) };
+    },
   });
-  const blocked = (tone: GroupStatus["tone"], label: string, detail: string, change: GroupStatusParts["change"] = "none"): FullStatus => ({
+  const blocked = (tone: GroupStatus["tone"], say: (words: Words) => [label: string, detail: string], change: GroupStatusParts["change"] = "none"): FullStatus => ({
     tone,
-    label,
     badge: "blocked",
-    detail: sentence(detail),
     change,
+    say: (words) => {
+      const [label, detail] = say(words);
+      return { label, detail: sentence(detail) };
+    },
   });
   if (group.suspension.active) {
     const { until: end, by: who } = group.suspension;
-    if (end) {
-      const time = clock(end);
+    const say = (words: Words): [string, string] => {
+      const { t } = words;
+      if (end) {
+        const time = clock(end, words);
+        return who
+          ? [t("groups.statusBlockedUntilBy", { time, name: who.name }), t("groups.lineBlockedUntilBy", { time, name: who.name })]
+          : [t("groups.statusBlockedUntil", { time }), t("groups.lineBlockedUntil", { time })];
+      }
       return who
-        ? blocked("paused", t("groups.statusBlockedUntilBy", { time, name: who.name }), t("groups.lineBlockedUntilBy", { time, name: who.name }), "blocked")
-        : blocked("paused", t("groups.statusBlockedUntil", { time }), t("groups.lineBlockedUntil", { time }), "blocked");
-    }
-    return who
-      ? blocked("paused", t("groups.statusBlockedBy", { name: who.name }), t("groups.lineBlockedBy", { name: who.name }), "blocked")
-      : blocked("paused", t("groups.statusBlocked"), t("groups.lineBlocked"), "blocked");
+        ? [t("groups.statusBlockedBy", { name: who.name }), t("groups.lineBlockedBy", { name: who.name })]
+        : [t("groups.statusBlocked"), t("groups.lineBlocked")];
+    };
+    return blocked("paused", say, "blocked");
   }
   const blocking = rulesToUnblock(group, rules, timezone, now);
   const internet = blocking.find((rule) => rule.kind === "internet");
   // A pause's break, from a yes to a child's ask for a length: unblocked until then, then the pause
   // again; any rule blocking meanwhile is told first, as the button's Unblock is for it.
   if (onBreak(group, now) && !blocking.length) {
-    const time = clock(group.suspension.resumesAt!);
     const { by } = group.allowance;
-    return online("on", by ? t("groups.factBreakBy", { time, name: by.name }) : t("groups.factBreak", { time }), "unblocked", "unblocked");
+    const fact = (words: Words) => {
+      const time = clock(group.suspension.resumesAt!, words);
+      return by ? words.t("groups.factBreakBy", { time, name: by.name }) : words.t("groups.factBreak", { time });
+    };
+    return online("on", fact, "unblocked", "unblocked");
   }
   if (internet) {
-    const fact = windowFact(internet.name, internet.until, timezone, words);
-    return blocked("off", `${t("groups.badgeBlocked")} · ${fact}`, fact);
+    return blocked("off", (words) => {
+      const fact = windowFact(internet.name, internet.until, timezone, words);
+      return [`${words.t("groups.badgeBlocked")} · ${fact}`, fact];
+    });
   }
   // With a Block button default the badge follows that rule, as the button does: Blocked while it
   // blocks, Unblocked while it is lifted for the group, Online otherwise.
@@ -267,57 +289,62 @@ function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date, wo
     const last = blocking[0]!.until;
     // The Block button default goes by its own name, as its sheets and the dropdown say it.
     const names = [...new Set(blocking.map((rule) => (rule.ruleId === button?.id ? button.name : rule.name)))];
-    const listed = { count: names.length, rules: listText(names, words) };
+    const fact = (words: Words) => {
+      const listed = { count: names.length, rules: listText(names, words) };
+      return last ? words.t("groups.factRulesBlockedUntil", { ...listed, time: clock(last, words) }) : words.t("groups.factRulesBlocked", listed);
+    };
     // A rule other than the default blocking part of the group reads Limited: it still has the
     // internet, and is not Blocked (only the Block button's state is).
-    return online(
-      "rule",
-      last ? t("groups.factRulesBlockedUntil", { ...listed, time: clock(last) }) : t("groups.factRulesBlocked", listed),
-      "none",
-      badge === "online" ? "limited" : badge,
-    );
+    return online("rule", fact, "none", badge === "online" ? "limited" : badge);
   }
   // An unblock comes first, as on the button: its Resume is the one way to end it from the card.
   const unblock = groupUnblock(group, rules, now);
-  if (unblock) return online("on", unblockFact(unblock, clock, words), "unblocked", badge);
-  if (button && buttonLift?.kind === "pause") return online("on", ruleUnblockFact(button.name, buttonLift, clock, words), "unblocked", badge);
+  if (unblock) return online("on", (words) => unblockFact(unblock, clock, words), "unblocked", badge);
+  if (button && buttonLift?.kind === "pause") return online("on", (words) => ruleUnblockFact(button.name, buttonLift, clock, words), "unblocked", badge);
   const internetRules = groupScopedRules(rules, group.id).filter((rule) => rule.kind === "internet");
   const paused = groupRulePause(group, internetRules, now);
   if (paused) {
-    return online("on", paused.until ? t("groups.factRulePausedUntil", { time: clock(paused.until) }) : t("groups.factRulePaused"), "unblocked");
+    const { until } = paused;
+    return online("on", (words) => (until ? words.t("groups.factRulePausedUntil", { time: clock(until, words) }) : words.t("groups.factRulePaused")), "unblocked");
   }
   const windows = internetWindowsForGroup(rules, group.id, now);
   const pausedForEveryone = internetRules.find((rule) => rule.enabled && rulePaused(rule, now));
   if (pausedForEveryone && windows.length === 0) {
     const { kind, until } = pausedForEveryone.pause;
     if (kind === "allow") {
-      return online("on", until ? t("groups.factAllowedForAllUntil", { time: clock(until) }) : t("groups.factAllowedForAll"), "unblocked");
+      return online("on", (words) => (until ? words.t("groups.factAllowedForAllUntil", { time: clock(until, words) }) : words.t("groups.factAllowedForAll")), "unblocked");
     }
-    return online("on", until ? t("groups.factPausedForAllUntil", { time: clock(until) }) : t("groups.factPausedForAll"), "unblocked");
+    return online("on", (words) => (until ? words.t("groups.factPausedForAllUntil", { time: clock(until, words) }) : words.t("groups.factPausedForAll")), "unblocked");
   }
   // Nothing blocks or lifts a rule for the group: its internet schedule, as cardStateLabel names it.
-  const { state, label, fact } = cardState(group, windows, timezone, now, words);
-  if (state === "blocked") return blocked("on", label, fact);
+  const { state } = internetState(group, windows, now, timezone);
+  const card = (words: Words) => cardState(group, windows, timezone, now, words);
+  if (state === "blocked") return blocked("on", (words) => [card(words).label, card(words).fact]);
   // With nothing limiting its internet, a Block button rule says when it blocks next instead.
   if (state === "no_rule" && button && group.internetRuleIds.length === 0) {
-    return { ...online("on", blockButtonNext(button.name, button, timezone, now, words)), label };
+    return {
+      ...online("on", () => ""),
+      say: (words) => ({ label: card(words).label, detail: sentence(blockButtonNext(button.name, button, timezone, now, words)) }),
+    };
   }
-  return online("on", fact, state === "allowed" ? "unblocked" : "none");
+  return online("on", (words) => card(words).fact, state === "allowed" ? "unblocked" : "none");
 }
 
 /** The group's unblock: "unblocked until 9:00 PM by Sam". */
-function unblockFact({ until, by }: GroupLiftState, clock: (at: string) => string, { t }: Words): string {
+function unblockFact({ until, by }: GroupLiftState, clock: (at: string, words: Words) => string, words: Words): string {
+  const { t } = words;
   if (until) {
-    const time = clock(until);
+    const time = clock(until, words);
     return by ? t("groups.factUnblockedUntilBy", { time, name: by.name }) : t("groups.factUnblockedUntil", { time });
   }
   return by ? t("groups.factUnblockedBy", { name: by.name }) : t("groups.factUnblocked");
 }
 
 /** The Block button rule lifted for the group: "Video unblocked until 9:00 PM by Sam". */
-function ruleUnblockFact(rule: string, { until, by }: GroupLiftState, clock: (at: string) => string, { t }: Words): string {
+function ruleUnblockFact(rule: string, { until, by }: GroupLiftState, clock: (at: string, words: Words) => string, words: Words): string {
+  const { t } = words;
   if (until) {
-    const time = clock(until);
+    const time = clock(until, words);
     return by ? t("groups.factRuleUnblockedUntilBy", { rule, time, name: by.name }) : t("groups.factRuleUnblockedUntil", { rule, time });
   }
   return by ? t("groups.factRuleUnblockedBy", { rule, name: by.name }) : t("groups.factRuleUnblocked", { rule });
@@ -350,7 +377,7 @@ export function groupStatusColor(tone: GroupStatus["tone"]): string {
 
 /** The ids of the groups whose card reads Limited now, for the Family page's heading. */
 export function limitedGroupIds(groups: Group[], rules: Rule[], timezone: string, now: Date): Set<string> {
-  return new Set(groups.filter((group) => groupStatusParts(group, rules, timezone, now).badge === "limited").map((group) => group.id));
+  return new Set(groups.filter((group) => groupState(group, rules, timezone, now).badge === "limited").map((group) => group.id));
 }
 
 /** The badge beside a card's name: its word, and the `--ff-*` ink and fill it is drawn in. */

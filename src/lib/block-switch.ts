@@ -4,7 +4,7 @@ import { formatClock } from "./display";
 import {
   blockButtonRule,
   groupBadge,
-  groupStatusParts,
+  groupState,
   internetRulePath,
   rulesBlockingGroup,
   rulesToUnblock,
@@ -33,7 +33,7 @@ export function blockSwitch(
   now: Date,
   words: Words = ENGLISH,
 ): { on: boolean; state: string } {
-  const on = groupStatusParts(group, rules, timezone, now).badge === "blocked";
+  const on = groupState(group, rules, timezone, now).badge === "blocked";
   return { on, state: groupBadge(on ? "blocked" : "online", words).label };
 }
 
