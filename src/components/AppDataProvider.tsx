@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { request } from "@/lib/api";
+import { apiWords, request } from "@/lib/api";
 import type { ApiRequest, ErrorLink } from "@/lib/api-client";
 import type { HouseholdLists, HouseholdPublic, MutationPayload } from "@/lib/household-state";
 import { createHouseholdStore, type HouseholdStore, type NoticeAction, type Visibility } from "@/lib/household-store";
@@ -60,7 +60,7 @@ const documentVisibility: Visibility = {
  */
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [store] = useState(() => createHouseholdStore({ request, visibility: documentVisibility }));
+  const [store] = useState(() => createHouseholdStore({ request, words: apiWords, visibility: documentVisibility }));
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
 
   useEffect(() => store.startRefreshing(), [store]);

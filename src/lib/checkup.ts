@@ -1028,7 +1028,7 @@ export async function runCheckupNow(request: ApiRequest): Promise<CheckupState> 
  */
 export async function putBackNow(request: ApiRequest, words: Words): Promise<{ checkup: CheckupState; notice: string }> {
   const { change } = await request<{ change: { changeId: string } }>("/api/v1/sync/retry", { method: "POST", body: {} });
-  const outcome = await waitForChange(request, change.changeId);
+  const outcome = await waitForChange(request, change.changeId, { words });
   const checkup = await loadCheckup(request);
   const failing = checkup.findings.some((finding) => finding.check === "gateway_drift" && finding.details.drift?.putBack === false);
   const text = checkupPageCopy(words).network.drift;

@@ -99,7 +99,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
   const network = pairing.network;
   if (!network) return null;
   const privateAddress = privateAddressCopy(words);
-  const copy = meNetworkCopy(pairing.personName || words.t("connect.meNetworkPerson"), words);
+  const copy = meNetworkCopy(pairing.personName || null, words);
   if (network.status === "looking") {
     return (
       <Text role="status" style={text(14, 20, "muted")} testID="pairing-network-looking">
@@ -299,7 +299,7 @@ export function PairingActions({ pairing, onClose, disabled }: { pairing: Pairin
   if (pairing.claimed) {
     const network = pairing.network;
     if (network?.status === "notFound" && pairing.picked) {
-      const meCopy = meNetworkCopy(pairing.personName || words.t("connect.meNetworkPerson"), words);
+      const meCopy = meNetworkCopy(pairing.personName || null, words);
       return (
         <>
           <SheetButton label={meCopy.later} disabled={pairing.busy} onPress={onClose} testID="pairing-network-later" />

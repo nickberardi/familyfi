@@ -5,7 +5,7 @@
  */
 import { generateKeyPairSync, sign } from "node:crypto";
 import { TransportError } from "@/lib/api-client";
-import { API_COMPAT_COPY, API_VERSION, MIN_APP_API_VERSION, type HealthVersions } from "@/lib/api-compat";
+import { apiCompatCopy, API_VERSION, MIN_APP_API_VERSION, type HealthVersions } from "@/lib/api-compat";
 import {
   LOCAL_NETWORK_DENIED,
   LOCAL_NETWORK_OFF,
@@ -221,12 +221,12 @@ describe("pairing a phone", () => {
   it("stops before spending the code when this app and the server can't read each other", async () => {
     // The server no longer serves this app: it needs an update.
     const newer = household({ health: { version: "99.0.0", apiVersion: "99.0.0", minAppApiVersion: "99.0.0" } });
-    await expect(verifyHousehold(newer.transport, newer.code)).rejects.toThrow(API_COMPAT_COPY.pairApp);
+    await expect(verifyHousehold(newer.transport, newer.code)).rejects.toThrow(apiCompatCopy(ENGLISH).pairApp);
     // A server from before apiVersion, older than this app can read.
     const older = household({ health: { version: "0.34.0" } });
-    await expect(verifyHousehold(older.transport, older.code)).rejects.toThrow(API_COMPAT_COPY.pairServer);
+    await expect(verifyHousehold(older.transport, older.code)).rejects.toThrow(apiCompatCopy(ENGLISH).pairServer);
     expect(pairingFailure(await verifyHousehold(older.transport, older.code).catch((error: unknown) => error), true, ENGLISH)).toEqual({
-      message: API_COMPAT_COPY.pairServer,
+      message: apiCompatCopy(ENGLISH).pairServer,
       settings: false,
     });
     expect(older.calls.some((call) => call.method === "POST")).toBe(false);
@@ -236,7 +236,7 @@ describe("pairing a phone", () => {
     // A 1.4 server's code names no client type, and that server has no Pair FamilyFi Me.
     const older = household({ health: { version: "1.4.0", apiVersion: "1.4.0", minAppApiVersion: "0.36.0" } });
     const code = encodePairingCode({ version: 1, url: LAN.url, code: "cm1.token-1", fingerprint: older.fingerprint, pin: LAN.spkiSha256! });
-    await expect(verifyHousehold(older.transport, code, "me")).rejects.toThrow(API_COMPAT_COPY.pairServer);
+    await expect(verifyHousehold(older.transport, code, "me")).rejects.toThrow(apiCompatCopy(ENGLISH).pairServer);
     expect(older.calls.map((call) => new URL(call.url).pathname)).toEqual(["/api/v1/health"]);
     // A server that can be read, or whose health can't be, still names the code as the app's.
     const current = household();

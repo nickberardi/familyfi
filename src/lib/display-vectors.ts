@@ -125,23 +125,24 @@ export const MODULES = { apiCompat, blockSwitch: blockSwitchModule, display, fam
 
 /** Exported functions with no vector, each with the reason. */
 export const EXCLUDED: Record<string, string> = {
-  ApiMismatchError: "the error pairing throws, which only the phone shows; tests/unit/companion-pairing.test.ts",
-  cardState: "cardStateLabel's words with the fact in them, for groupStatus; both have vectors",
-  onlineLabel: "how cardStateLabel and groupStatus join a fact to Online; both have vectors",
-  windowFact: "a blocking window's fact in cardStateLabel and groupStatus; both have vectors",
-  quickSettingsCopy: "the app's Quick Settings screen, which no native code draws; tests/unit/words-groups.test.ts",
-  blockControlCopy: "the iPhone control's words, which no function writes; tests/unit/words-groups.test.ts",
-  familyNextWords: "the words the watches draw around the timeline; familyTimeline's vectors cover those it says",
-  internetRulePath: "an API path, not display text",
-  deviceKind: "a code, never shown; deviceKindLabel and deviceIcon carry the same matching, with vectors; tests/unit/label-free-logic.test.ts",
-  unblocks: "reads an action's run and shows nothing; the groupHeaderActions vectors pin each run; tests/unit/label-free-logic.test.ts",
-  groupState: "codes, never shown; the groupStatus and groupStatusParts vectors carry its tone, badge and change",
-  limitedGroupIds: "the Family page's heading, phone and web only, read from groupState; the groupStatusParts vectors cover Limited; tests/unit/group-page.test.ts",
+  apiCompatCopy: "the apps' update screens, which no native code draws; tests/unit/words-shell.test.ts", // not shown: a reason, for tests
+  ApiMismatchError: "the error pairing throws, which only the phone shows; tests/unit/companion-pairing.test.ts", // not shown: a reason, for tests
+  cardState: "cardStateLabel's words with the fact in them, for groupStatus; both have vectors", // not shown: a reason, for tests
+  onlineLabel: "how cardStateLabel and groupStatus join a fact to Online; both have vectors", // not shown: a reason, for tests
+  windowFact: "a blocking window's fact in cardStateLabel and groupStatus; both have vectors", // not shown: a reason, for tests
+  quickSettingsCopy: "the app's Quick Settings screen, which no native code draws; tests/unit/words-groups.test.ts", // not shown: a reason, for tests
+  blockControlCopy: "the iPhone control's words, which no function writes; tests/unit/words-groups.test.ts", // not shown: a reason, for tests
+  familyNextWords: "the words the watches draw around the timeline; familyTimeline's vectors cover those it says", // not shown: a reason, for tests
+  internetRulePath: "an API path, not display text", // not shown: a reason, for tests
+  deviceKind: "a code, never shown; deviceKindLabel and deviceIcon carry the same matching, with vectors; tests/unit/label-free-logic.test.ts", // not shown: a reason, for tests
+  unblocks: "reads an action's run and shows nothing; the groupHeaderActions vectors pin each run; tests/unit/label-free-logic.test.ts", // not shown: a reason, for tests
+  groupState: "codes, never shown; the groupStatus and groupStatusParts vectors carry its tone, badge and change", // not shown: a reason, for tests
+  limitedGroupIds: "the Family page's heading, phone and web only, read from groupState; the groupStatusParts vectors cover Limited; tests/unit/group-page.test.ts", // not shown: a reason, for tests
   // The Watch lists a group's rules but draws no schedule bar.
-  groupScheduleToday: "the schedule bar and today's list are phone and web only; tests/unit/group-schedule.test.ts",
-  groupScheduleRules: "returns the rules themselves; the groupScheduleRuleRows vectors cover their titles and order",
+  groupScheduleToday: "the schedule bar and today's list are phone and web only; tests/unit/group-schedule.test.ts", // not shown: a reason, for tests
+  groupScheduleRules: "returns the rules themselves; the groupScheduleRuleRows vectors cover their titles and order", // not shown: a reason, for tests
   // familyfi-mobile's parent watches replay these vectors, and never show FamilyFi Me's words.
-  meWatchAppCopy: "FamilyFi Me's watch words; familyfi-mobile-me's tests check its Swift and Kotlin spell them; tests/unit/me-watch-app-copy.test.ts",
+  meWatchAppCopy: "FamilyFi Me's watch words; familyfi-mobile-me's tests check its Swift and Kotlin spell them; tests/unit/me-watch-app-copy.test.ts", // not shown: a reason, for tests
 };
 
 export type Outcome =
@@ -158,13 +159,13 @@ export function replay(vector: Vector, skip: (vector: Vector) => string | null =
   const reason = skip(vector);
   if (reason) return { status: "skip", vector, reason };
   const run = RUNNERS[vector.fn];
-  if (!run) return { status: "fail", vector, actual: `no runner for ${vector.fn}` };
+  if (!run) return { status: "fail", vector, actual: `no runner for ${vector.fn}` }; // not shown: for tests
   let actual: unknown;
   try {
     const raw = run(vector.input, words);
     actual = raw === undefined ? undefined : JSON.parse(JSON.stringify(raw));
   } catch (error) {
-    return { status: "fail", vector, actual: `threw ${String(error)}` };
+    return { status: "fail", vector, actual: `threw ${String(error)}` }; // not shown: for tests
   }
   return deepEqual(actual, vector.expected) ? { status: "pass", vector } : { status: "fail", vector, actual };
 }
