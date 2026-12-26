@@ -229,8 +229,8 @@ describe(`the oldest client the server serves (x-min-app ${MIN_APP_API_VERSION})
     const { checkup } = await send<{ checkup: Parameters<typeof old.checkup.checkupSummary>[0] & object }>("/api/v1/checkup");
     expect(checkup.findings.length).toBeGreaterThan(0);
     old.checkup.checkupSections(checkup);
-    old.checkup.checkupSummary(checkup, now);
-    for (const finding of checkup.findings) old.checkup.checkupCopy(finding);
+    old.checkup.checkupSummary(checkup, now, ENGLISH);
+    for (const finding of checkup.findings) old.checkup.checkupCopy(finding, ENGLISH);
   });
 });
 

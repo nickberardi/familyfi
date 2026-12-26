@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import type { UpdateCheck } from "@/lib/types";
 import {
   CHECK_KIND,
@@ -15,7 +16,7 @@ import {
   leftoverPolicyLine,
   openProblemCount,
   outsideDnsNote,
-  PRIVATE_ADDRESS_COPY,
+  privateAddressCopy,
   protectionLine,
   protectionTitle,
   recommendedRules,
@@ -110,7 +111,7 @@ describe("network checkup", () => {
     expect(mine[1]!.details.phone?.group).toEqual({ id: "g-tv", name: "TV" });
     expect(CHECK_KIND.me_phone_network).toBe("problem");
     // Named as it was paired, never "phone": it may be a tablet, and FamilyFi can't tell.
-    const unmatched = checkupCopy(mine[0]!);
+    const unmatched = checkupCopy(mine[0]!, ENGLISH);
     expect(unmatched.title).toBe("Emma’s rules don’t reach Emma’s iPad at home");
     expect(unmatched.why).toBe("When Emma’s rules block, FamilyFi Me says so, but Emma’s iPad still has internet at home.");
     // Choosing it on Devices links the app to its device, which clears this; the private-address steps are one step.
@@ -118,8 +119,8 @@ describe("network checkup", () => {
     expect(unmatched.fix).toHaveLength(2);
     expect(unmatched.fix[1]).toContain("iPhone and iPad:");
     expect(unmatched.fix[1]).toContain("Android:");
-    expect(checkupCopy(mine[1]!).seen).toContain("it’s in TV");
-    expect(checkupCopy(mine[2]!).show?.href).toBe("/devices?private=1");
+    expect(checkupCopy(mine[1]!, ENGLISH).seen).toContain("it’s in TV");
+    expect(checkupCopy(mine[2]!, ENGLISH).show?.href).toBe("/devices?private=1");
     // A dismissal holds only while the reason and the device stay the same.
     expect(mine[0]!.subject).not.toBe(mine[1]!.subject);
     expect(runChecks(inputs({ mePhones: [phone("d", { mac: "02:00:00:00:02:02", name: "Emmas-Mac", group: emma, wired: true })] })).passed).toContain("me_phone_network");
@@ -131,16 +132,16 @@ describe("network checkup", () => {
     const [finding] = found(run, "leftover_policies");
     expect(finding?.details.policies?.map((item) => item.name)).toEqual(["FamilyFi Bedtime", "FamilyFi Gaming"]);
     expect(finding?.subject).toBe("a,b");
-    expect(checkupCopy({ check: "leftover_policies", details: finding!.details }).title).toBe("2 old FamilyFi policies are still on your gateway");
-    expect(leftoverPolicyLine(policy("a", "FamilyFi Bedtime"))).toBe("Blocks all internet for 3 devices, on a schedule");
-    expect(leftoverPolicyLine({ blocks: false, what: "traffic", devices: null, scheduled: false })).toBe("Allows some traffic, always");
+    expect(checkupCopy({ check: "leftover_policies", details: finding!.details }, ENGLISH).title).toBe("2 old FamilyFi policies are still on your gateway");
+    expect(leftoverPolicyLine(policy("a", "FamilyFi Bedtime"), ENGLISH)).toBe("Blocks all internet for 3 devices, on a schedule");
+    expect(leftoverPolicyLine({ blocks: false, what: "traffic", devices: null, scheduled: false }, ENGLISH)).toBe("Allows some traffic, always");
     expect(runChecks(inputs({ unrecordedPolicies: [policy("c", "Kids bedtime")] })).passed).toContain("leftover_policies");
     expect(runChecks(inputs({ unrecordedPolicies: null })).skipped).toEqual(["leftover_policies"]);
-    expect(leftoverCopyNote({ copyOf: "Bedtime", enabled: true, blocks: true })).toBe("FamilyFi already has a newer copy of this for Bedtime. This old one keeps blocking even when you pause or allow it.");
+    expect(leftoverCopyNote({ copyOf: "Bedtime", enabled: true, blocks: true }, ENGLISH)).toBe("FamilyFi already has a newer copy of this for Bedtime. This old one keeps blocking even when you pause or allow it.");
     // An old copy that is off, or allows, blocks nothing: the note never says it does.
-    expect(leftoverCopyNote({ copyOf: "Bedtime", enabled: false, blocks: true })).toBe("FamilyFi already has a newer copy of this for Bedtime. This old one is off, so it does nothing now.");
-    expect(leftoverCopyNote({ copyOf: "Bedtime", enabled: true, blocks: false })).toBe("FamilyFi already has a newer copy of this for Bedtime. This old one still lets traffic through.");
-    expect(leftoverCopyNote({ enabled: true, blocks: true })).toBeNull();
+    expect(leftoverCopyNote({ copyOf: "Bedtime", enabled: false, blocks: true }, ENGLISH)).toBe("FamilyFi already has a newer copy of this for Bedtime. This old one is off, so it does nothing now.");
+    expect(leftoverCopyNote({ copyOf: "Bedtime", enabled: true, blocks: false }, ENGLISH)).toBe("FamilyFi already has a newer copy of this for Bedtime. This old one still lets traffic through.");
+    expect(leftoverCopyNote({ enabled: true, blocks: true }, ENGLISH)).toBeNull();
   });
 
   it("notes a FamilyFi rule changed in UniFi, one per rule, and says whether FamilyFi changed it back", () => {
@@ -165,41 +166,41 @@ describe("network checkup", () => {
       putBack: false,
     });
     expect(notes[0]!.subject).toBe("2026-10-26T11:00:00.000Z");
-    expect(driftRows(bedtime)).toEqual([
+    expect(driftRows(bedtime, ENGLISH)).toEqual([
       { label: "Switch", familyfi: "On", gateway: "Off" },
       { label: "Devices", familyfi: "iPad, iPhone and Switch", gateway: "iPhone" },
     ]);
-    const copy = checkupCopy({ check: "gateway_drift", details: { drift: bedtime } });
+    const copy = checkupCopy({ check: "gateway_drift", details: { drift: bedtime } }, ENGLISH);
     expect(copy.title).toBe("Bedtime was changed in UniFi");
     expect(copy.seen).toBe("Someone changed Bedtime in the UniFi console. FamilyFi hasn’t been able to change it back yet, so your gateway is doing what UniFi says.");
     expect(copy.show).toEqual({ label: "Edit Bedtime", href: "/rules/bedtime" });
-    expect(checkupCopy({ check: "gateway_drift", details: { drift: { ...bedtime, putBack: true } } }).seen).toBe("Someone changed Bedtime in the UniFi console. FamilyFi changed it back to how you set it.");
+    expect(checkupCopy({ check: "gateway_drift", details: { drift: { ...bedtime, putBack: true } } }, ENGLISH).seen).toBe("Someone changed Bedtime in the UniFi console. FamilyFi changed it back to how you set it.");
     // A group's pause opens the group; Quarantine opens Devices.
-    expect(checkupCopy({ check: "gateway_drift", details: notes[1]!.details }).show).toEqual({ label: "Open Cassie", href: "/family/g1" });
-    expect(checkupCopy({ check: "gateway_drift", details: { drift: drift({ rule: { id: "quarantine", name: "Quarantine" } }) } }).show).toEqual({ label: "Open Devices", href: "/devices" });
-    expect(driftRows(notes[1]!.details.drift!)).toEqual([{ label: "What it blocks", familyfi: "As you set it", gateway: "Changed" }]);
+    expect(checkupCopy({ check: "gateway_drift", details: notes[1]!.details }, ENGLISH).show).toEqual({ label: "Open Cassie", href: "/family/g1" });
+    expect(checkupCopy({ check: "gateway_drift", details: { drift: drift({ rule: { id: "quarantine", name: "Quarantine" } }) } }, ENGLISH).show).toEqual({ label: "Open Devices", href: "/devices" });
+    expect(driftRows(notes[1]!.details.drift!, ENGLISH)).toEqual([{ label: "What it blocks", familyfi: "As you set it", gateway: "Changed" }]);
     // Long lists name only the devices that differ.
     const many = ["A", "B", "C", "D", "E"];
-    expect(driftRows({ changes: [{ field: "devices", familyfi: many, gateway: ["A", "B", "C", "F"] }] })).toEqual([
+    expect(driftRows({ changes: [{ field: "devices", familyfi: many, gateway: ["A", "B", "C", "F"] }] }, ENGLISH)).toEqual([
       { label: "Devices", familyfi: "With D and E; Without F", gateway: "With F; Without D and E" },
     ]);
-    expect(driftRows({ changes: [{ field: "schedule", familyfi: "always", gateway: "scheduled" }, { field: "name", familyfi: "FamilyFi Bedtime", gateway: "Bed" }] })).toEqual([
+    expect(driftRows({ changes: [{ field: "schedule", familyfi: "always", gateway: "scheduled" }, { field: "name", familyfi: "FamilyFi Bedtime", gateway: "Bed" }] }, ENGLISH)).toEqual([
       { label: "When", familyfi: "Always", gateway: "On a schedule" },
       { label: "Name", familyfi: "FamilyFi Bedtime", gateway: "Bed" },
     ]);
     // A field a newer server adds has no row here, rather than breaking the note.
-    expect(driftRows({ changes: [{ field: "future" } as unknown as CheckupDrift["changes"][number], { field: "other" }] })).toEqual([
+    expect(driftRows({ changes: [{ field: "future" } as unknown as CheckupDrift["changes"][number], { field: "other" }] }, ENGLISH)).toEqual([
       { label: "What it blocks", familyfi: "As you set it", gateway: "Changed" },
     ]);
     expect(runChecks(inputs()).passed).toContain("gateway_drift");
   });
 
   it("says what a leftover removal did, leaving out what didn't happen", () => {
-    expect(leftoverRemovalNotice({ removed: ["a", "b"], skipped: [], failed: [] })).toBe("Removed 2 policies from your gateway.");
-    expect(leftoverRemovalNotice({ removed: ["a"], skipped: ["b"], failed: ["c", "d"] })).toBe(
+    expect(leftoverRemovalNotice({ removed: ["a", "b"], skipped: [], failed: [] }, ENGLISH)).toBe("Removed 2 policies from your gateway.");
+    expect(leftoverRemovalNotice({ removed: ["a"], skipped: ["b"], failed: ["c", "d"] }, ENGLISH)).toBe(
       "Removed 1 policy from your gateway. 1 policy was left alone because it changed since the last check. 2 policies could not be removed. Try again in a minute.",
     );
-    expect(leftoverRemovalNotice({ removed: [], skipped: [], failed: [] })).toBe("");
+    expect(leftoverRemovalNotice({ removed: [], skipped: [], failed: [] }, ENGLISH)).toBe("");
   });
 
   it("finds Sonos wired and on Wi-Fi, and only then", () => {
@@ -211,7 +212,7 @@ describe("network checkup", () => {
       ["Room 2", false],
       ["Room 3", false],
     ]);
-    expect(checkupCopy({ check: "sonos_mixed", details: mixed!.details }).seen).toBe("Room 1 is wired. Room 2 and Room 3 are on Wi-Fi.");
+    expect(checkupCopy({ check: "sonos_mixed", details: mixed!.details }, ENGLISH).seen).toBe("Room 1 is wired. Room 2 and Room 3 are on Wi-Fi.");
   });
 
   it("keeps a list finding dismissed while it names nothing new, as the Sonos note with a speaker off", () => {
@@ -269,7 +270,7 @@ describe("network checkup", () => {
     );
     const [finding] = found(run, "wifi_multicast");
     expect(finding?.details.wifis).toEqual([{ id: "w2", name: "Things", settings: ["client_isolation"] }]);
-    expect(checkupCopy({ check: "wifi_multicast", details: finding!.details }).seen).toBe("Things: Client Device Isolation on.");
+    expect(checkupCopy({ check: "wifi_multicast", details: finding!.details }, ENGLISH).seen).toBe("Things: Client Device Isolation on.");
   });
 
   it("skips the Wi-Fi checks when Wi-Fi could not be read, and never passes them", () => {
@@ -310,12 +311,12 @@ describe("network checkup", () => {
   it("notes networks FamilyFi does not manage that have devices", () => {
     const run = runChecks(inputs({ networks: [network({ id: LAN, name: "LAN" }), network({ id: "guest", name: "Guest", managed: false, clientCount: 3 }), network({ id: "empty", name: "Empty", managed: false })] }));
     const [finding] = found(run, "unmanaged_networks");
-    expect(checkupCopy({ check: "unmanaged_networks", details: finding!.details }).title).toBe("Guest isn’t managed by FamilyFi");
-    expect(checkupCopy({ check: "unmanaged_networks", details: finding!.details }).seen).toBe("3 devices on Guest get no rules or quarantine.");
+    expect(checkupCopy({ check: "unmanaged_networks", details: finding!.details }, ENGLISH).title).toBe("Guest isn’t managed by FamilyFi");
+    expect(checkupCopy({ check: "unmanaged_networks", details: finding!.details }, ENGLISH).seen).toBe("3 devices on Guest get no rules or quarantine.");
     // A Fixed iPhone address is still a private one, so only Off clears the finding.
-    expect(PRIVATE_ADDRESS_COPY.iphone.steps).toMatch(/Private Wi-Fi Address → Off\.$/);
+    expect(privateAddressCopy(ENGLISH).iphone.steps).toMatch(/Private Wi-Fi Address → Off\.$/);
     // Settings opens on Household; the managed networks are on the Gateway tab.
-    expect(checkupCopy({ check: "unmanaged_networks", details: finding!.details }).show?.href).toBe("/settings?tab=gateway");
+    expect(checkupCopy({ check: "unmanaged_networks", details: finding!.details }, ENGLISH).show?.href).toBe("/settings?tab=gateway");
   });
 
   it("flags an update tag FamilyFi doesn't know, and passes latest, next, a line or none", () => {
@@ -326,21 +327,21 @@ describe("network checkup", () => {
     }
     const [finding] = found(runChecks(inputs({ updateTag: " nxt " })), "update_tag");
     expect(finding).toMatchObject({ key: "update_tag", details: { updateTag: "nxt" }, subject: "nxt" });
-    expect(checkupCopy({ check: "update_tag", details: finding!.details }).seen).toBe("FAMILYFI_UPDATE_TAG is “nxt”, which isn’t latest, next or a version such as 0.38.");
+    expect(checkupCopy({ check: "update_tag", details: finding!.details }, ENGLISH).seen).toBe("FAMILYFI_UPDATE_TAG is “nxt”, which isn’t latest, next or a version such as 0.38.");
     expect(checkupMessage(finding!)).toEqual({ key: "checkup.update_tag", text: "FamilyFi can’t follow your update setting" });
   });
 
   it("finds a home port that refused FamilyFi itself, and skips the check without a home route or an answer", () => {
     const [finding] = found(runChecks(inputs({ homePort: { address: "192.168.1.10:7003", open: false } })), "home_port");
     expect(finding).toMatchObject({ key: "home_port", details: { homePort: "192.168.1.10:7003" }, subject: "192.168.1.10:7003" });
-    const copy = checkupCopy({ check: "home_port", details: finding!.details });
+    const copy = checkupCopy({ check: "home_port", details: finding!.details }, ENGLISH);
     expect(copy.title).toBe("Devices can’t reach FamilyFi through In-home access");
     expect(copy.fix).toEqual([
       "In docker-compose.yml, under the app’s environment, add the line FAMILYFI_HOME_PORT: ${FAMILYFI_HOME_PORT:-7003}.",
       'Under its ports, add the line - "${FAMILYFI_HOME_PORT:-7003}:${FAMILYFI_HOME_PORT:-7003}".',
       "Then run docker compose up -d in that folder.",
     ]);
-    expect(checkupCopy({ check: "home_port", details: { homePort: "[fd00::5]:8443" } }).fix[1]).toBe('Under its ports, add the line - "${FAMILYFI_HOME_PORT:-8443}:${FAMILYFI_HOME_PORT:-8443}".');
+    expect(checkupCopy({ check: "home_port", details: { homePort: "[fd00::5]:8443" } }, ENGLISH).fix[1]).toBe('Under its ports, add the line - "${FAMILYFI_HOME_PORT:-8443}:${FAMILYFI_HOME_PORT:-8443}".');
     expect(copy.seen).toBe("Nothing answers at 192.168.1.10:7003.");
     expect(copy.fix.join(" ")).toContain("docker compose up -d");
     expect(copy.guide?.href).toBe("https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open");
@@ -361,7 +362,7 @@ describe("network checkup", () => {
     expect(updateFindings(update({ available: false }))).toEqual([]);
     const [finding] = updateFindings(update({}))!;
     expect(finding).toEqual({ key: "update_available", check: "update_available", details: { currentVersion: "0.39.0", latestVersion: "0.40.0" }, subject: "0.40.0" });
-    const copy = checkupCopy(finding!);
+    const copy = checkupCopy(finding!, ENGLISH);
     expect([copy.title, copy.seen]).toEqual(["FamilyFi v0.40.0 is ready", "You’re on v0.39.0."]);
     expect(copy.show).toEqual({ label: "Update", href: "/settings?tab=maintenance" });
     expect(CHECK_KIND.update_available).toBe("problem");
@@ -377,7 +378,7 @@ describe("network checkup", () => {
 
   it("words every finding for a client that does not know its check", () => {
     const finding = { check: "dns_override" as const, details: { networks: [{ id: LAN, name: "LAN", dnsServers: ["192.0.2.53"] }] } };
-    expect(checkupMessage(finding)).toEqual({ key: "checkup.dns_override", text: checkupCopy(finding).title });
+    expect(checkupMessage(finding)).toEqual({ key: "checkup.dns_override", text: checkupCopy(finding, ENGLISH).title });
     expect(knownCheckupMessage(checkupMessage(finding))).toBe(true);
     expect(knownCheckupMessage({ key: "checkup.a_check_from_a_newer_server" })).toBe(false);
     expect(knownCheckupMessage({ key: "dns_override" })).toBe(false);
@@ -389,22 +390,22 @@ describe("network checkup", () => {
 
   it("sums up the last run", () => {
     const now = new Date("2026-10-22T12:10:00Z");
-    expect(checkupSummary(null, now)).toBe("Not checked yet");
+    expect(checkupSummary(null, now, ENGLISH)).toBe("Not checked yet");
     const finding = (kind: "problem" | "note") => ({ id: kind, check: "dns_override" as const, kind, details: {}, message, firstSeenAt: "", lastSeenAt: "", dismissed: false });
-    expect(checkupSummary({ ranAt: "2026-10-22T12:06:00Z", error: null, passed: [], findings: [finding("problem"), finding("note")] }, now)).toBe("1 problem · 1 note · checked 4 minutes ago");
-    expect(checkupSummary({ ranAt: "2026-10-22T12:10:00Z", error: null, passed: [], findings: [] }, now)).toBe("No problems · checked just now");
+    expect(checkupSummary({ ranAt: "2026-10-22T12:06:00Z", error: null, passed: [], findings: [finding("problem"), finding("note")] }, now, ENGLISH)).toBe("1 problem · 1 note · checked 4 minutes ago");
+    expect(checkupSummary({ ranAt: "2026-10-22T12:10:00Z", error: null, passed: [], findings: [] }, now, ENGLISH)).toBe("No problems · checked just now");
   });
 
   it("notes in the website rule editor when covered devices use a network's own DNS", () => {
     const state = { findings: [{ id: "dns_override:lan", check: "dns_override" as const, kind: "note" as const, details: { networks: [{ id: LAN, name: "LAN", dnsServers: ["192.0.2.53"] }] }, message, firstSeenAt: "", lastSeenAt: "", dismissed: false }] };
     const devices = [{ groupId: "g1", networkId: LAN }];
     const rule = { kind: "domain", scope: "group", groupIds: ["g1"], networkIds: [] };
-    expect(outsideDnsNote(rule, devices, state)).toContain("LAN, which uses its own DNS server (192.0.2.53)");
+    expect(outsideDnsNote(rule, devices, state, ENGLISH)).toContain("LAN, which uses its own DNS server (192.0.2.53)");
     // Category and app rules match traffic, not lookups.
-    for (const kind of ["internet", "category", "app"]) expect(outsideDnsNote({ ...rule, kind }, devices, state)).toBeNull();
-    expect(outsideDnsNote({ ...rule, groupIds: ["g2"] }, devices, state)).toBeNull();
-    expect(outsideDnsNote({ ...rule, scope: "network", groupIds: [], networkIds: [LAN] }, [], state)).not.toBeNull();
-    expect(outsideDnsNote(rule, devices, null)).toBeNull();
+    for (const kind of ["internet", "category", "app"]) expect(outsideDnsNote({ ...rule, kind }, devices, state, ENGLISH)).toBeNull();
+    expect(outsideDnsNote({ ...rule, groupIds: ["g2"] }, devices, state, ENGLISH)).toBeNull();
+    expect(outsideDnsNote({ ...rule, scope: "network", groupIds: [], networkIds: [LAN] }, [], state, ENGLISH)).not.toBeNull();
+    expect(outsideDnsNote(rule, devices, null, ENGLISH)).toBeNull();
   });
 
   it("turns on only the recommended protection that is off", async () => {
@@ -422,7 +423,7 @@ describe("network checkup", () => {
       { id: "dns", enabled: false },
       { id: "bedtime", enabled: false },
     ] as Rule[];
-    await turnOnRecommended(mutate, rules);
+    await turnOnRecommended(mutate, rules, ENGLISH);
     expect(sent).toEqual(["/api/v1/rules/dns/on", "/api/v1/rules/countries/on"]);
   });
 
@@ -437,14 +438,14 @@ describe("network checkup", () => {
       { id: "quarantine", builtIn: "quarantine", countries: [], groupIds: [] },
     ] as unknown as Rule[];
     expect(recommendedRules(rules).map((rule) => rule.id)).toEqual(["quarantine", "dns", "countries"]);
-    expect(recommendedRules(rules).map(protectionTitle)).toEqual(["Quarantine", "Lock DNS", "Block countries"]);
+    expect(recommendedRules(rules).map((rule) => protectionTitle(rule, ENGLISH))).toEqual(["Quarantine", "Lock DNS", "Block countries"]);
     const people = { scope: "group" as const, networkIds: [] };
-    expect(protectionLine({ ...people, builtIn: "dns", countries: [], groupIds: [] }, groups)).toBe("Keeps every person off other DNS servers");
-    expect(protectionLine({ ...people, builtIn: "dns", countries: [], groupIds: ["g1"] }, groups)).toBe("Keeps Mia off other DNS servers");
-    expect(protectionLine({ ...people, builtIn: "countries", countries: ["KP"], groupIds: ["g1", "g2"] }, groups)).toBe("Blocks North Korea for every group");
+    expect(protectionLine({ ...people, builtIn: "dns", countries: [], groupIds: [] }, groups, undefined, ENGLISH)).toBe("Keeps every person off other DNS servers");
+    expect(protectionLine({ ...people, builtIn: "dns", countries: [], groupIds: ["g1"] }, groups, undefined, ENGLISH)).toBe("Keeps Mia off other DNS servers");
+    expect(protectionLine({ ...people, builtIn: "countries", countries: ["KP"], groupIds: ["g1", "g2"] }, groups, undefined, ENGLISH)).toBe("Blocks North Korea for every group");
     const networks = [{ id: "n1", name: "Kids Wi-Fi" }];
     const wholeNetworks = { scope: "network" as const, groupIds: [], networkIds: ["n1"] };
-    expect(protectionLine({ ...wholeNetworks, builtIn: "dns", countries: [] }, groups, networks)).toBe("Keeps everything on Kids Wi-Fi off other DNS servers");
-    expect(protectionLine({ ...wholeNetworks, builtIn: "countries", countries: ["KP"] }, groups, networks)).toBe("Blocks North Korea for everything on Kids Wi-Fi");
+    expect(protectionLine({ ...wholeNetworks, builtIn: "dns", countries: [] }, groups, networks, ENGLISH)).toBe("Keeps everything on Kids Wi-Fi off other DNS servers");
+    expect(protectionLine({ ...wholeNetworks, builtIn: "countries", countries: ["KP"] }, groups, networks, ENGLISH)).toBe("Blocks North Korea for everything on Kids Wi-Fi");
   });
 });

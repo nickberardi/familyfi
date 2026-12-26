@@ -1,3 +1,4 @@
+import { ENGLISH } from "@/i18n/words";
 import { privateAddressDevices, protectionTitle, recommendedRules } from "./checkup";
 import { pairConnectLink } from "./pair-device";
 import { unassignedBadgeCount } from "./device-list";
@@ -149,7 +150,7 @@ export function setupStepView(
     // Built-in rules' ids are their kinds (src/lib/rules.ts), so each is named as Checkup names it.
     const off = recommendedRules(input.rules as Rule[])
       .filter((rule) => !rule.enabled)
-      .map((rule) => protectionTitle({ builtIn: rule.id as Rule["builtIn"] }));
+      .map((rule) => protectionTitle({ builtIn: rule.id as Rule["builtIn"] }, ENGLISH));
     const list = off.length > 1 ? `${off.slice(0, -1).join(", ")} and ${off[off.length - 1]}` : (off[0] ?? "");
     return {
       icon: "shield-check",

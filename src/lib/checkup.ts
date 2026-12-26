@@ -8,7 +8,7 @@
  * never that it is wrong.
  */
 import { compareNames, listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { waitForChange, type ApiRequest } from "./api-client";
 import { countriesSummary } from "./countries";
 import { groupHref } from "./device-detail";
@@ -17,6 +17,7 @@ import { FAMILYFI_POLICY_PREFIX } from "./policy-names";
 import type { HouseholdStore } from "./household-store";
 import type { IconName } from "./icons";
 import { ruleHref } from "./rule-list";
+import { namesEach } from "./sync-copy";
 import type { UpdateCheck } from "./types";
 import { versionLabel } from "./update-copy";
 import { knownUpdateTag } from "./update-track";
@@ -284,20 +285,20 @@ export function privateAddressDevices<T extends { mac: string; connectionType: s
 }
 
 /** What Devices and a device's page say about a private Wi-Fi address. */
-export const PRIVATE_ADDRESS_COPY = {
-  notice: (count: number) => `${plural(count, "device uses", "devices use")} a private Wi-Fi address`,
-  noticeBody: "Their address can change, so they can come back as new, unassigned devices and lose their rules.",
-  showThem: "Show them",
-  showAll: "Show all devices",
-  mark: "Private",
-  markLabel: "Private Wi-Fi address",
-  cardTitle: "Private Wi-Fi address",
-  cardBody: "This device hides its real address on this Wi-Fi, and the address can change. When it does, FamilyFi sees a new, unassigned device and this one loses its group’s rules.",
-  howToFix: "How to fix",
-  hideFix: "Hide",
-  iphone: { label: "iPhone and iPad:", steps: "Settings → Wi-Fi → (i) next to this network → Private Wi-Fi Address → Off." },
-  android: { label: "Android:", steps: "Settings → Wi-Fi → this network → Privacy → Use device MAC." },
-} as const;
+export const privateAddressCopy = ({ t }: Words) => ({
+  notice: (count: number) => t("settings.privateNotice", { count }),
+  noticeBody: t("settings.privateNoticeBody"),
+  showThem: t("settings.privateShowThem"),
+  showAll: t("settings.privateShowAll"),
+  mark: t("settings.privateMark"),
+  markLabel: t("settings.privateMarkLabel"),
+  cardTitle: t("settings.privateCardTitle"),
+  cardBody: t("settings.privateCardBody"),
+  howToFix: t("settings.checkupHowToFix"),
+  hideFix: t("settings.privateHideFix"),
+  iphone: { label: t("settings.privateIphone"), steps: t("settings.privateIphoneSteps") },
+  android: { label: t("settings.privateAndroid"), steps: t("settings.privateAndroidSteps") },
+});
 
 const isSonos = (device: CheckupDevice) => /sonos/i.test(device.manufacturer ?? "") || /sonos/i.test(device.hostname ?? "");
 const isPhone = (device: CheckupDevice) => ["phone", "tablet"].includes(deviceKind(device.hostname)) || (device.groupKind === "family" && device.connectionType === "wireless");
@@ -636,26 +637,33 @@ export function leftoverPolicies<T extends { name: string }>(policies: T[]): T[]
   return byName(policies.filter((policy) => policy.name.startsWith(FAMILYFI_POLICY_PREFIX)));
 }
 
-const POLICY_WHAT: Record<CheckupPolicyBlocks, string> = {
-  internet: "all internet",
-  categories: "categories",
-  apps: "apps",
-  websites: "websites",
-  countries: "countries",
-  traffic: "some traffic",
+/** What a leftover policy blocks or allows, as the object of its sentence. */
+const POLICY_WHAT: Record<CheckupPolicyBlocks, PlainKey> = {
+  internet: "settings.leftoverInternet",
+  categories: "settings.leftoverCategories",
+  apps: "settings.leftoverApps",
+  websites: "settings.leftoverWebsites",
+  countries: "settings.leftoverCountries",
+  traffic: "settings.leftoverTraffic",
 };
 
 /** "Blocks all internet for 4 devices, on a schedule", under a leftover policy's name. */
-export function leftoverPolicyLine(policy: Pick<CheckupPolicy, "blocks" | "what" | "devices" | "scheduled">): string {
-  const who = policy.devices === null ? "" : ` for ${plural(policy.devices, "device", "devices")}`;
-  return `${policy.blocks ? "Blocks" : "Allows"} ${POLICY_WHAT[policy.what]}${who}, ${policy.scheduled ? "on a schedule" : "always"}`;
+export function leftoverPolicyLine(policy: Pick<CheckupPolicy, "blocks" | "what" | "devices" | "scheduled">, { t }: Words): string {
+  const what = t(POLICY_WHAT[policy.what]);
+  const count = policy.devices;
+  if (count === null) {
+    if (policy.blocks) return policy.scheduled ? t("settings.leftoverBlocksScheduled", { what }) : t("settings.leftoverBlocksAlways", { what });
+    return policy.scheduled ? t("settings.leftoverAllowsScheduled", { what }) : t("settings.leftoverAllowsAlways", { what });
+  }
+  if (policy.blocks) return policy.scheduled ? t("settings.leftoverBlocksDevicesScheduled", { what, count }) : t("settings.leftoverBlocksDevicesAlways", { what, count });
+  return policy.scheduled ? t("settings.leftoverAllowsDevicesScheduled", { what, count }) : t("settings.leftoverAllowsDevicesAlways", { what, count });
 }
 
 /** The line under a leftover that is an old copy of one of FamilyFi's own, or null. */
-export function leftoverCopyNote(policy: Pick<CheckupPolicy, "copyOf" | "enabled" | "blocks">): string | null {
+export function leftoverCopyNote(policy: Pick<CheckupPolicy, "copyOf" | "enabled" | "blocks">, { t }: Words): string | null {
   if (!policy.copyOf) return null;
-  const effect = !policy.enabled ? "This old one is off, so it does nothing now." : policy.blocks ? "This old one keeps blocking even when you pause or allow it." : "This old one still lets traffic through.";
-  return `FamilyFi already has a newer copy of this for ${policy.copyOf}. ${effect}`;
+  const effect = !policy.enabled ? t("settings.leftoverCopyOff") : policy.blocks ? t("settings.leftoverCopyBlocks") : t("settings.leftoverCopyAllows");
+  return `${t("settings.leftoverCopy", { name: policy.copyOf })} ${effect}`;
 }
 
 /** The managed networks whose DHCP hands out their own DNS server, by id, for the rule editor's note. */
@@ -677,6 +685,7 @@ export function outsideDnsNote(
   rule: { kind: string; scope: string; groupIds: string[]; networkIds: string[] },
   devices: { groupId: string | null; networkId: string | null }[],
   state: Pick<CheckupState, "findings"> | null | undefined,
+  words: Words,
 ): string | null {
   if (rule.kind !== "domain") return null;
   const outside = outsideDnsNetworks(state);
@@ -687,8 +696,8 @@ export function outsideDnsNote(
       : [...new Set(devices.filter((device) => device.groupId && rule.groupIds.includes(device.groupId) && device.networkId && outside.has(device.networkId)).map((device) => device.networkId!))];
   if (!covered.length) return null;
   const networks = covered.map((id) => outside.get(id)!);
-  const servers = namesList([...new Set(networks.flatMap((network) => network.dnsServers))], undefined, ENGLISH);
-  return `Some of these devices are on ${namesList(networks.map((network) => network.name), undefined, ENGLISH)}, which uses its own DNS server (${servers}). This rule may not block websites for them.`;
+  const servers = namesList([...new Set(networks.flatMap((network) => network.dnsServers))], undefined, words);
+  return words.t("settings.checkupOutsideDns", { networks: namesList(networks.map((network) => network.name), undefined, words), servers, count: networks.length });
 }
 
 /** The open problems, which the nav badge counts. */
@@ -697,11 +706,10 @@ export function openProblemCount(findings: Pick<CheckupFinding, "kind" | "dismis
 }
 
 /** "Living Room", "Living Room and Kitchen", "Living Room, Kitchen and Bedroom", "… and 3 more". */
-export function namesList(names: string[], shown = 3, words: Words): string {
-  return listText(names.length > shown ? [...names.slice(0, shown), `${names.length - shown} more`] : names, words);
+export function namesList(names: string[], shown: number | undefined, words: Words): string {
+  const most = shown ?? 3;
+  return listText(names.length > most ? [...names.slice(0, most), words.t("time.listMore", { count: names.length - most })] : names, words);
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export type CheckupCopy = {
   icon: IconName;
@@ -719,14 +727,20 @@ export type CheckupCopy = {
 };
 
 /** Ubiquiti's own advice for Sonos on UniFi. */
-const SONOS_GUIDE = { label: "UniFi’s Sonos guide", href: "https://help.ui.com/hc/en-us/articles/18930473041047-Best-Practices-for-Sonos-Devices" };
+const SONOS_GUIDE_URL = "https://help.ui.com/hc/en-us/articles/18930473041047-Best-Practices-for-Sonos-Devices";
 
-const WIFI_SETTING: Record<string, string> = {
-  multicast_to_unicast: "Multicast to Unicast",
-  client_isolation: "Client Device Isolation",
-  no_2_4_ghz: "2.4 GHz turned off",
-  wpa3_only: "WPA3 only",
+const WIFI_SETTING: Partial<Record<string, PlainKey>> = {
+  multicast_to_unicast: "settings.wifiMulticastToUnicast",
+  client_isolation: "settings.wifiClientIsolation",
+  no_2_4_ghz: "settings.wifiNo24Ghz",
+  wpa3_only: "settings.wifiWpa3Only",
 };
+
+/** A Wi-Fi setting by its name in UniFi; one newer than this build shows as it was saved. */
+function wifiSetting(setting: string, { t }: Words): string {
+  const key = WIFI_SETTING[setting];
+  return key ? t(key) : setting;
+}
 
 /** Whether this build knows a check. The API adds checks over time. */
 export function knownCheck(check: string): check is CheckupCheck {
@@ -735,9 +749,9 @@ export function knownCheck(check: string): check is CheckupCheck {
 
 const MESSAGE_KEY_PREFIX = "checkup.";
 
-/** The finding's `message`: `checkup.<check>`, and its title in English. */
+/** The finding's `message`: `checkup.<check>`, and its title in English, for an app without its own words for it. */
 export function checkupMessage(finding: Pick<CheckupFinding, "check" | "details">): CheckupMessage {
-  return { key: `${MESSAGE_KEY_PREFIX}${finding.check}`, text: checkupCopy(finding).title };
+  return { key: `${MESSAGE_KEY_PREFIX}${finding.check}`, text: checkupCopy(finding, ENGLISH).title };
 }
 
 /** Whether this build has copy for a message key; when it does not, the client shows the message's `text`. */
@@ -745,37 +759,42 @@ export function knownCheckupMessage(message: Pick<CheckupMessage, "key">): boole
   return message.key.startsWith(MESSAGE_KEY_PREFIX) && knownCheck(message.key.slice(MESSAGE_KEY_PREFIX.length));
 }
 
-/** The words for a finding: what was seen, why it matters and how to change it. */
-export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">): CheckupCopy {
+/**
+ * The words for a finding: what was seen, why it matters and how to change it. They are written from
+ * the check and its details, never from the server's English `message`. The server always names what
+ * a finding is about; "A rule" and the like only stand in for a name a later server might leave out.
+ */
+export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, words: Words): CheckupCopy {
+  const { t } = words;
   const devices = finding.details.devices ?? [];
   const networks = finding.details.networks ?? [];
   const wifis = finding.details.wifis ?? [];
-  const names = (items: { name: string }[]) => namesList(items.map((item) => item.name), undefined, ENGLISH);
+  const names = (items: { name: string }[]) => namesList(items.map((item) => item.name), undefined, words);
   switch (finding.check) {
     case "leftover_policies": {
-      const policies = finding.details.policies ?? [];
-      const one = policies.length === 1;
+      const count = finding.details.policies?.length ?? 0;
       return {
         icon: "warning",
-        title: one ? "An old FamilyFi policy is still on your gateway" : `${policies.length} old FamilyFi policies are still on your gateway`,
-        seen: one ? "It has a FamilyFi name, but none of your rules use it." : "They have FamilyFi names, but none of your rules use them.",
-        why: `${one ? "It is" : "They are"} probably left over from an earlier FamilyFi setup. FamilyFi doesn’t change ${one ? "it" : "them"} on its own, so ${one ? "if it’s on, it" : "any that are on"} can still block devices.`,
-        fix: ["Tick the ones you don’t want and remove them. FamilyFi removes only the ones you tick."],
+        title: count === 1 ? t("settings.checkupLeftoverTitleOne") : t("settings.checkupLeftoverTitle", { count }),
+        seen: t("settings.checkupLeftoverSeen", { count }),
+        why: t("settings.checkupLeftoverWhy", { count }),
+        fix: [t("settings.checkupLeftoverFix")],
       };
     }
     case "gateway_drift": {
       const drift = finding.details.drift;
-      const name = drift?.rule.name ?? "A rule";
+      const rule = drift?.rule.name ?? t("settings.checkupSomeRule");
       const href = !drift ? "/rules" : drift.group ? groupHref(drift.group) : ruleHref(drift.rule.id === QUARANTINE_RULE_ID ? { id: drift.rule.id, builtIn: "quarantine" } : drift.rule);
       return {
         icon: "arrows-clockwise",
-        title: `${name} was changed in UniFi`,
-        seen: drift?.putBack === false
-          ? `Someone changed ${name} in the UniFi console. FamilyFi hasn’t been able to change it back yet, so your gateway is doing what UniFi says.`
-          : `Someone changed ${name} in the UniFi console. FamilyFi changed it back to how you set it.`,
-        why: `FamilyFi keeps its rules on your gateway the way you set them in FamilyFi, so changes made in UniFi don’t last.`,
-        fix: [`Change ${name} in FamilyFi instead of in UniFi.`],
-        show: { label: drift?.group ? `Open ${drift.group.name}` : drift?.rule.id === QUARANTINE_RULE_ID ? "Open Devices" : `Edit ${name}`, href },
+        title: t("settings.checkupDriftTitle", { rule }),
+        seen: drift?.putBack === false ? t("settings.checkupDriftStuck", { rule }) : t("settings.checkupDriftPutBack", { rule }),
+        why: t("settings.checkupDriftWhy"),
+        fix: [t("settings.checkupDriftFix", { rule })],
+        show: {
+          label: drift?.group ? t("settings.checkupOpenGroup", { group: drift.group.name }) : drift?.rule.id === QUARANTINE_RULE_ID ? t("settings.checkupOpenDevices") : t("settings.checkupEditRule", { rule }),
+          href,
+        },
       };
     }
     case "sonos_mixed": {
@@ -783,177 +802,180 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
       const wifiOnes = devices.filter((device) => !device.wired);
       return {
         icon: "speaker-high",
-        title: "Some Sonos speakers are wired, some on Wi-Fi",
-        seen: `${names(wiredOnes)} ${wiredOnes.length === 1 ? "is" : "are"} wired. ${names(wifiOnes)} ${wifiOnes.length === 1 ? "is" : "are"} on Wi-Fi.`,
-        why: "This is usually fine. Sometimes a wired Sonos makes the network loop, which can drop speakers or knock out the internet for everyone. Older speakers like the Play:1 and IKEA Symfonisk are the most likely to cause it. If your speakers and internet work fine, you can ignore this.",
+        title: t("settings.checkupSonosTitle"),
+        seen: `${t("settings.checkupSonosWired", { names: names(wiredOnes), count: wiredOnes.length })} ${t("settings.checkupSonosWifi", { names: names(wifiOnes), count: wifiOnes.length })}`,
+        why: t("settings.checkupSonosWhy"),
         fix: [
-          "Choose all on Wi-Fi or all wired.",
-          `All on Wi-Fi: unplug ${wiredOnes.length === 1 ? `${wiredOnes[0]!.name}’s cable` : "the wired speakers’ cables"} and restart ${wiredOnes.length === 1 ? "it" : "them"}.`,
-          "All wired: wire the others too, then in the Sonos app turn off Wi-Fi for each wired speaker.",
+          t("settings.checkupSonosChoose"),
+          wiredOnes.length === 1 ? t("settings.checkupSonosUnplugOne", { name: wiredOnes[0]!.name }) : t("settings.checkupSonosUnplugSeveral"),
+          t("settings.checkupSonosWire"),
         ],
-        guide: SONOS_GUIDE,
+        guide: { label: t("settings.checkupSonosGuide"), href: SONOS_GUIDE_URL },
       };
     }
     case "private_addresses":
       return {
         icon: "device-mobile",
-        title: `${plural(devices.length, "device uses", "devices use")} a private Wi-Fi address`,
+        title: t("settings.privateNotice", { count: devices.length }),
         seen: `${names(devices)}.`,
-        why: "Phones, tablets and watches can change their Wi-Fi address. When one does, FamilyFi sees a new device, and it loses its rules until you assign it again.",
-        fix: [`${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps}`, `${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`],
-        show: { label: "Show on Devices", href: "/devices?private=1" },
+        why: t("settings.checkupPrivateWhy"),
+        fix: privateSteps(words),
+        show: { label: t("settings.checkupShowOnDevices"), href: "/devices?private=1" },
       };
     case "wifi_multicast":
       return {
         icon: "wifi-high",
-        title: "Wi-Fi settings that can break Sonos",
-        seen: wifis.map((wifi) => `${wifi.name}: ${(wifi.settings ?? []).map((setting) => WIFI_SETTING[setting] ?? setting).join(" and ")} on`).join(". ") + ".",
-        why: "Sonos asks for these to be off. With them on, speakers may not group and phones may not find them.",
-        fix: [`UniFi Network → Settings → WiFi → ${wifis[0]?.name ?? "your Wi-Fi"} → Advanced → turn off Multicast to Unicast and Client Device Isolation.`],
-        guide: SONOS_GUIDE,
+        title: t("settings.checkupMulticastTitle"),
+        seen: wifis
+          .map((wifi) => t("settings.checkupMulticastSeen", { wifi: wifi.name, settings: namesEach((wifi.settings ?? []).map((setting) => wifiSetting(setting, words)), words) }))
+          .join(" "),
+        why: t("settings.checkupMulticastWhy"),
+        fix: [t("settings.checkupMulticastFix", { wifi: wifis[0]?.name ?? t("settings.checkupSomeWifi") })],
+        guide: { label: t("settings.checkupSonosGuide"), href: SONOS_GUIDE_URL },
       };
     case "sonos_mdns":
       return {
         icon: "speaker-high",
-        title: "Phones may not find Sonos",
-        seen: `${names(devices)} ${devices.length === 1 ? "is" : "are"} on a different network from your phones.`,
-        why: `The Sonos app only finds speakers on another network when mDNS is on for both networks in UniFi. It’s off for ${names(networks)}.`,
-        fix: [`UniFi Network → Settings → Networks → ${networks[0]?.name ?? "the network"} → turn on mDNS. Do the same for your phones’ network.`, "If they still can’t connect, check that your firewall lets the two networks talk."],
-        guide: SONOS_GUIDE,
+        title: t("settings.checkupSonosMdnsTitle"),
+        seen: t("settings.checkupOtherNetwork", { names: names(devices), count: devices.length }),
+        why: t("settings.checkupSonosMdnsWhy", { networks: names(networks) }),
+        fix: [t("settings.checkupSonosMdnsFix", { network: networks[0]?.name ?? t("settings.checkupSomeNetwork") }), t("settings.checkupMdnsFirewall")],
+        guide: { label: t("settings.checkupSonosGuide"), href: SONOS_GUIDE_URL },
       };
     case "casting_mdns":
       return {
         icon: "television",
-        title: "Phones can’t see some TVs and printers",
-        seen: `${names(devices)} ${devices.length === 1 ? "is" : "are"} on a different network from your phones.`,
-        why: `Phones can only cast, AirPlay or print to another network when mDNS is on for both networks in UniFi. It’s off for ${names(networks)}. If you keep them apart on purpose, you can ignore this.`,
-        fix: [`UniFi Network → Settings → Networks → ${networks[0]?.name ?? "the network"} → turn on mDNS.`, "If they still can’t connect, check that your firewall lets the two networks talk."],
+        title: t("settings.checkupCastingTitle"),
+        seen: t("settings.checkupOtherNetwork", { names: names(devices), count: devices.length }),
+        why: t("settings.checkupCastingWhy", { networks: names(networks) }),
+        fix: [t("settings.checkupCastingFix", { network: networks[0]?.name ?? t("settings.checkupSomeNetwork") }), t("settings.checkupMdnsFirewall")],
       };
     case "dns_override": {
-      const network = networks[0];
-      const servers = namesList(network?.dnsServers ?? [], undefined, ENGLISH);
+      const network = networks[0]?.name ?? t("settings.checkupSomeNetwork");
+      const servers = namesList(networks[0]?.dnsServers ?? [], undefined, words);
       return {
         icon: "network",
-        title: `The ${network?.name ?? ""} network uses its own DNS server`,
-        seen: `Devices on ${network?.name ?? "it"} look up websites through ${servers} instead of your gateway.`,
-        why: `Category and app rules still work. Website rules might not, because your gateway doesn’t see those lookups. If ${servers} is a Pi-hole or AdGuard Home, you can ignore this.`,
-        fix: [`UniFi Network → Settings → Networks → ${network?.name ?? "the network"} → DHCP DNS Server → Auto.`],
+        title: t("settings.checkupDnsTitle", { network }),
+        seen: t("settings.checkupDnsSeen", { network, servers }),
+        why: t("settings.checkupDnsWhy", { servers }),
+        fix: [t("settings.checkupDnsFix", { network })],
       };
     }
     case "smart_home_wifi": {
-      const wifi = wifis[0];
-      const settings = (wifi?.settings ?? []).map((setting) => WIFI_SETTING[setting] ?? setting);
+      const wifi = wifis[0]?.name ?? t("settings.checkupSomeWifi");
+      const settings = (wifis[0]?.settings ?? []).map((setting) => wifiSetting(setting, words));
       return {
         icon: "house-line",
-        title: `${wifi?.name ?? "A Wi-Fi"} may not work for smart-home devices`,
-        seen: `${wifi?.name ?? "It"} has Things devices on it, with ${namesList(settings, undefined, ENGLISH)}.`,
-        why: "Many plugs, bulbs and cameras only connect to 2.4 GHz Wi-Fi using WPA2. If yours are already connected, you can ignore this.",
-        fix: [`UniFi Network → Settings → WiFi → ${wifi?.name ?? "the Wi-Fi"} → turn on 2.4 GHz, or use WPA2/WPA3.`],
+        title: t("settings.checkupSmartTitle", { wifi }),
+        seen: t("settings.checkupSmartSeen", { wifi, settings: namesList(settings, undefined, words) }),
+        why: t("settings.checkupSmartWhy"),
+        fix: [t("settings.checkupSmartFix", { wifi })],
       };
     }
     case "unmanaged_networks":
       return {
         icon: "network",
-        title: networks.length === 1 ? `${networks[0]!.name} isn’t managed by FamilyFi` : `${plural(networks.length, "network", "networks")} aren’t managed by FamilyFi`,
-        seen: `${networks.map((network) => `${plural(network.clientCount ?? 0, "device", "devices")} on ${network.name}`).join(", ")} get no rules or quarantine.`,
-        why: "FamilyFi only looks after the networks you pick in Settings. Guest and work networks are often left out on purpose.",
-        fix: ["FamilyFi → Settings → Gateway → Edit connection → pick the networks → Save network selection."],
-        show: { label: "Open Settings", href: "/settings?tab=gateway" },
+        title: networks.length === 1 ? t("settings.checkupUnmanagedOne", { network: networks[0]!.name }) : t("settings.checkupUnmanaged", { count: networks.length }),
+        seen: t("settings.checkupUnmanagedSeen", {
+          devices: networks.map((network) => t("settings.checkupDevicesOn", { count: network.clientCount ?? 0, network: network.name })).join(", "),
+          count: networks.reduce((total, network) => total + (network.clientCount ?? 0), 0),
+        }),
+        why: t("settings.checkupUnmanagedWhy"),
+        fix: [t("settings.checkupUnmanagedFix")],
+        show: { label: t("settings.statusOpenSettings"), href: "/settings?tab=gateway" },
       };
     case "update_tag":
       return {
         icon: "warning",
-        title: "FamilyFi can’t follow your update setting",
-        seen: `FAMILYFI_UPDATE_TAG is “${finding.details.updateTag ?? ""}”, which isn’t latest, next or a version such as 0.38.`,
-        why: "Updates won’t install until it’s fixed. It’s probably a typo, or left over from going back to an earlier release.",
-        fix: [
-          "In the .env file next to docker-compose.yml, set FAMILYFI_UPDATE_TAG to latest, next, or a version such as 0.38, or remove the line to use latest.",
-          "Then run docker compose up -d in that folder.",
-        ],
+        title: t("settings.checkupTagTitle"),
+        seen: t("settings.checkupTagSeen", { tag: finding.details.updateTag ?? "" }),
+        why: t("settings.checkupTagWhy"),
+        fix: [t("settings.checkupTagFix"), t("settings.checkupComposeUp")],
       };
     case "familyfi_computer": {
-      const rule = finding.details.rules?.[0];
-      const computer = devices[0]?.name ?? "the computer FamilyFi runs on";
-      const name = rule?.name ?? "A rule";
+      const saved = finding.details.rules?.[0];
+      const rule = saved?.name ?? t("settings.checkupSomeRule");
+      const computer = devices[0]?.name ?? t("settings.checkupSomeComputer");
       return {
         icon: "desktop-tower",
-        title: "A rule covers the computer FamilyFi runs on",
-        seen: `${name} covers everything on ${networks[0]?.name ?? "its network"}, including ${computer}.`,
-        why: "Remote access, alerts and updates stop working if it blocks a service FamilyFi uses. Rules for people and Things never reach it.",
-        fix: [`Edit ${name} to cover groups instead of the whole network, or move ${computer} to a network it doesn’t cover.`],
-        ...(rule ? { show: { label: `Edit ${name}`, href: ruleHref(rule) } } : {}),
+        title: t("settings.checkupComputerTitle"),
+        seen: t("settings.checkupComputerSeen", { rule, network: networks[0]?.name ?? t("settings.checkupSomeNetwork"), computer }),
+        why: t("settings.checkupComputerWhy"),
+        fix: [t("settings.checkupComputerFix", { rule, computer })],
+        ...(saved ? { show: { label: t("settings.checkupEditRule", { rule }), href: ruleHref(saved) } } : {}),
       };
     }
     case "me_phone_network": {
       const phone = finding.details.phone;
-      const person = phone?.person.name ?? "your child";
-      const device = devices[0]?.name;
+      const person = phone?.person.name ?? t("settings.checkupSomeChild");
       // The name it was paired with ("Cassie’s iPad"): FamilyFi doesn't know whether it's a phone or a tablet.
-      const paired = phone?.name ?? "their device";
-      const title = `${person.charAt(0).toUpperCase()}${person.slice(1)}’s rules don’t reach ${paired} at home`;
-      const show = (label: string, href: string) => ({ show: { label, href } });
-      const privateSteps = `${PRIVATE_ADDRESS_COPY.iphone.label} ${PRIVATE_ADDRESS_COPY.iphone.steps} ${PRIVATE_ADDRESS_COPY.android.label} ${PRIVATE_ADDRESS_COPY.android.steps}`;
+      const paired = phone?.name ?? t("settings.checkupSomeDevice");
+      const device = devices[0]?.name ?? paired;
+      const icon = "device-mobile";
+      const title = t("settings.checkupMeTitle", { person: `${person.charAt(0).toUpperCase()}${person.slice(1)}`, device: paired });
       if (phone?.reason === "other_group") {
         return {
-          icon: "device-mobile",
+          icon,
           title,
-          seen: `${device ?? phone.name} runs FamilyFi Me for ${person}, but it’s ${phone.group ? `in ${phone.group.name}` : "Unassigned"}.`,
-          why: `When ${person}’s rules block, FamilyFi Me says so, but ${paired} still has internet at home.`,
-          fix: [`On Devices, put ${device ?? "it"} in ${person}.`],
-          ...show("Find it on Devices", devices[0] ? `/devices?filter=all` : "/devices"),
+          seen: phone.group ? t("settings.checkupMeInGroup", { device, person, group: phone.group.name }) : t("settings.checkupMeUnassigned", { device, person }),
+          why: t("settings.checkupMeWhy", { person, device: paired }),
+          fix: [t("settings.checkupMeAssign", { device, person })],
+          show: { label: t("settings.checkupMeFind"), href: devices[0] ? "/devices?filter=all" : "/devices" },
         };
       }
       if (phone?.reason === "private") {
         return {
-          icon: "device-mobile",
+          icon,
           title,
-          seen: `${device ?? phone.name} runs FamilyFi Me for ${person} with a private Wi-Fi address on.`,
-          why: `It can change its address and come back as a new, unassigned device, out of ${person}’s rules.`,
-          fix: [privateSteps, "FamilyFi follows it to its new address the next time FamilyFi Me checks in at home."],
-          ...show("Find it on Devices", "/devices?private=1"),
+          seen: t("settings.checkupMePrivate", { device, person }),
+          why: t("settings.checkupMePrivateWhy", { person }),
+          fix: [privateSteps(words).join(" "), t("settings.checkupMeFollows")],
+          show: { label: t("settings.checkupMeFind"), href: "/devices?private=1" },
         };
       }
       return {
-        icon: "device-mobile",
+        icon,
         title,
-        seen: `FamilyFi Me is set up on ${paired} for ${person}, but FamilyFi doesn’t know which device on your network it is.`,
-        why: `When ${person}’s rules block, FamilyFi Me says so, but ${paired} still has internet at home.`,
-        fix: [
-          `Choose it on Devices. Or open FamilyFi Me on ${paired} while it’s on home Wi-Fi, and FamilyFi finds it.`,
-          `Then turn off its private Wi-Fi address, so it keeps one address. ${privateSteps}`,
-        ],
-        ...show("Choose it on Devices", phone ? `/devices?me=${encodeURIComponent(phone.id)}` : "/devices"),
+        seen: t("settings.checkupMeUnmatched", { device: paired, person }),
+        why: t("settings.checkupMeWhy", { person, device: paired }),
+        fix: [t("settings.checkupMeChooseFix", { device: paired }), [t("settings.checkupMeTurnOff"), ...privateSteps(words)].join(" ")],
+        show: { label: t("settings.checkupMeChoose"), href: phone ? `/devices?me=${encodeURIComponent(phone.id)}` : "/devices" },
       };
     }
     case "home_port": {
       const address = finding.details.homePort;
       const port = address?.slice(address.lastIndexOf(":") + 1) || "7003";
+      // As docker/docker-compose.yml has it, so the app and Docker read the one FAMILYFI_HOME_PORT.
+      const setting = `\${FAMILYFI_HOME_PORT:-${port}}`;
       return {
         icon: "network",
-        title: "Devices can’t reach FamilyFi through In-home access",
-        seen: `Nothing answers at ${address ?? "FamilyFi’s home port"}.`,
-        why: `While your child is paused or an internet rule blocks them, FamilyFi Me can reach FamilyFi only through port ${port}, so they can’t ask you for more time. A TV with FamilyFi Me can’t reach FamilyFi at all, and devices can’t pair through In-home access. Installing an update from FamilyFi keeps your old Docker setup, which may not open this port.`,
+        title: t("settings.checkupPortTitle"),
+        seen: t("settings.checkupPortSeen", { address: address ?? t("settings.checkupSomePort") }),
+        why: t("settings.checkupPortWhy", { port }),
         fix: [
-          // As docker/docker-compose.yml has it, so the app and Docker read the one FAMILYFI_HOME_PORT.
-          `In docker-compose.yml, under the app’s environment, add the line FAMILYFI_HOME_PORT: \${FAMILYFI_HOME_PORT:-${port}}.`,
-          `Under its ports, add the line - "\${FAMILYFI_HOME_PORT:-${port}}:\${FAMILYFI_HOME_PORT:-${port}}".`,
-          "Then run docker compose up -d in that folder.",
+          t("settings.checkupPortEnvironment", { line: `FAMILYFI_HOME_PORT: ${setting}` }), // not shown: a line to copy into the file, the same in every language
+          t("settings.checkupPortPorts", { line: `- "${setting}:${setting}"` }),
+          t("settings.checkupComposeUp"),
         ],
-        guide: { label: "FamilyFi’s guide", href: "https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open" },
+        guide: { label: t("settings.checkupPortGuide"), href: "https://github.com/nickberardi/familyfi/wiki/Checkup#port-7003-isnt-open" },
       };
     }
-    case "update_available": {
-      const latest = versionLabel(finding.details.latestVersion ?? "");
+    case "update_available":
       return {
         icon: "arrows-clockwise",
-        title: `FamilyFi ${latest} is ready`,
-        seen: `You’re on ${versionLabel(finding.details.currentVersion ?? "")}.`,
-        why: "New versions fix problems and add features. Your rules keep working while it installs.",
-        fix: ["FamilyFi → Settings → Maintenance → read what’s new → Install."],
-        show: { label: "Update", href: "/settings?tab=maintenance" },
+        title: t("settings.checkupUpdateTitle", { version: versionLabel(finding.details.latestVersion ?? "") }),
+        seen: t("settings.checkupUpdateSeen", { version: versionLabel(finding.details.currentVersion ?? "") }),
+        why: t("settings.checkupUpdateWhy"),
+        fix: [t("settings.checkupUpdateFix")],
+        show: { label: t("settings.checkupUpdate"), href: "/settings?tab=maintenance" },
       };
-    }
   }
+}
+
+/** How to turn a private Wi-Fi address off, a line for each kind of phone. */
+function privateSteps(words: Words): string[] {
+  const { iphone, android } = privateAddressCopy(words);
+  return [iphone, android].map(({ label, steps }) => `${label} ${steps}`);
 }
 
 /**
@@ -961,19 +983,19 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">):
  * are named in full; longer ones name only the devices that differ. A field newer than this build
  * has no row.
  */
-export function driftRows(drift: Pick<CheckupDrift, "changes">): { label: string; familyfi: string; gateway: string }[] {
-  const text = CHECKUP_COPY.network.drift;
+export function driftRows(drift: Pick<CheckupDrift, "changes">, words: Words): { label: string; familyfi: string; gateway: string }[] {
+  const text = checkupPageCopy(words).network.drift;
   return drift.changes.filter((change) => DRIFT_FIELDS.includes(change.field)).map((change) => {
     switch (change.field) {
       case "switch":
         return { label: text.switch, familyfi: change.familyfi ? text.on : text.off, gateway: change.gateway ? text.on : text.off };
       case "devices": {
-        const list = (names: string[]) => (names.length ? namesList(names, undefined, ENGLISH) : text.noDevices);
+        const list = (names: string[]) => (names.length ? namesList(names, undefined, words) : text.noDevices);
         if (change.familyfi.length <= 3 && change.gateway.length <= 3) return { label: text.devices, familyfi: list(change.familyfi), gateway: list(change.gateway) };
         const missing = change.familyfi.filter((name) => !change.gateway.includes(name));
         const extra = change.gateway.filter((name) => !change.familyfi.includes(name));
         const side = (included: string[], left: string[]) =>
-          [included.length ? text.with(namesList(included, undefined, ENGLISH)) : null, left.length ? text.without(namesList(left, undefined, ENGLISH)) : null].filter(Boolean).join("; ");
+          [included.length ? text.with(namesList(included, undefined, words)) : null, left.length ? text.without(namesList(left, undefined, words)) : null].filter(Boolean).join("; ");
         return { label: text.devices, familyfi: side(missing, extra), gateway: side(extra, missing) };
       }
       case "schedule":
@@ -1000,12 +1022,12 @@ export async function runCheckupNow(request: ApiRequest): Promise<CheckupState> 
  * Put it back: a sync pass now, waited for, then the checkup as that pass left it and what to tell
  * the administrator. The pass writes back every rule changed in UniFi, not only the one pressed.
  */
-export async function putBackNow(request: ApiRequest): Promise<{ checkup: CheckupState; notice: string }> {
+export async function putBackNow(request: ApiRequest, words: Words): Promise<{ checkup: CheckupState; notice: string }> {
   const { change } = await request<{ change: { changeId: string } }>("/api/v1/sync/retry", { method: "POST", body: {} });
   const outcome = await waitForChange(request, change.changeId);
   const checkup = await loadCheckup(request);
   const failing = checkup.findings.some((finding) => finding.check === "gateway_drift" && finding.details.drift?.putBack === false);
-  const text = CHECKUP_COPY.network.drift;
+  const text = checkupPageCopy(words).network.drift;
   return { checkup, notice: outcome.status === "pending" ? text.stillPutting : failing ? text.putBackFailed : text.putBackDone };
 }
 
@@ -1025,8 +1047,8 @@ export type LeftoverRemoval = {
 };
 
 /** What a removal did, in one line for the page to show: removed, then left alone, then failed. */
-export function leftoverRemovalNotice(result: Pick<LeftoverRemoval, "removed" | "skipped" | "failed">): string {
-  const text = CHECKUP_COPY.network.leftover;
+export function leftoverRemovalNotice(result: Pick<LeftoverRemoval, "removed" | "skipped" | "failed">, words: Words): string {
+  const text = checkupPageCopy(words).network.leftover;
   return [
     result.removed.length ? text.removed(result.removed.length) : "",
     result.skipped.length ? text.skipped(result.skipped.length) : "",
@@ -1052,20 +1074,23 @@ export function checkupSections(state: Pick<CheckupState, "findings">) {
 }
 
 /** "2 problems · 3 notes · checked 4 minutes ago", under the card's title. */
-export function checkupSummary(state: CheckupState | null, now = new Date()): string {
-  if (!state?.ranAt) return CHECKUP_COPY.network.never;
+export function checkupSummary(state: CheckupState | null, now: Date | undefined, { t }: Words): string {
+  if (!state?.ranAt) return t("settings.checkupNever");
   const { problems, notes } = checkupSections(state);
-  const parts = [problems.length ? plural(problems.length, "problem", "problems") : "No problems", ...(notes.length ? [plural(notes.length, "note", "notes")] : [])];
-  return `${parts.join(" · ")} · checked ${checkedAgo(state.ranAt, now)}`;
+  return [
+    problems.length ? t("settings.checkupProblems", { count: problems.length }) : t("settings.checkupNoProblems"),
+    ...(notes.length ? [t("settings.checkupNotes", { count: notes.length })] : []),
+    t("settings.checkupChecked", { ago: checkedAgo(state.ranAt, now ?? new Date(), t) }),
+  ].join(" · ");
 }
 
-function checkedAgo(iso: string, now: Date): string {
+function checkedAgo(iso: string, now: Date, t: Words["t"]): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${plural(minutes, "minute", "minutes")} ago`;
+  if (minutes < 1) return t("time.justNow");
+  if (minutes < 60) return t("settings.checkupMinutesAgo", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${plural(hours, "hour", "hours")} ago`;
-  return `${plural(Math.floor(hours / 24), "day", "days")} ago`;
+  if (hours < 48) return t("settings.checkupHoursAgo", { count: hours });
+  return t("settings.checkupDaysAgo", { count: Math.floor(hours / 24) });
 }
 
 /** The recommended protections, each a built-in rule, in the order Checkup lists them. */
@@ -1074,30 +1099,34 @@ export function recommendedRules(rules: Rule[]): Rule[] {
 }
 
 /** A protection row's name. */
-export function protectionTitle(rule: Pick<Rule, "builtIn">): string {
-  return rule.builtIn === "quarantine" ? CHECKUP_COPY.protection.quarantine.title : rule.builtIn === "dns" ? CHECKUP_COPY.protection.dns.title : CHECKUP_COPY.protection.countries.title;
+export function protectionTitle(rule: Pick<Rule, "builtIn">, { t }: Words): string {
+  return rule.builtIn === "quarantine" ? t("settings.protectionQuarantine") : rule.builtIn === "dns" ? t("settings.protectionDns") : t("settings.protectionCountries");
 }
 
 /** What a protection row says under its name. */
 export function protectionLine(
   rule: Pick<Rule, "builtIn" | "countries" | "scope" | "groupIds" | "networkIds">,
   groups: { id: string; name: string }[],
-  networks: { id: string; name: string }[] = [],
+  networks: { id: string; name: string }[] | undefined,
+  words: Words,
 ): string {
-  if (rule.builtIn === "quarantine") return CHECKUP_COPY.protection.quarantine.sub;
+  const { t } = words;
+  if (rule.builtIn === "quarantine") return t("settings.protectionQuarantineSub");
+  const countries = () => countriesSummary(rule.countries ?? [], undefined, words);
   if (rule.scope === "network") {
-    const where = `everything on ${namesList((rule.networkIds ?? []).map((id) => networks.find((network) => network.id === id)?.name ?? "a network"), undefined, ENGLISH)}`;
-    return rule.builtIn === "dns" ? `Keeps ${where} off other DNS servers` : `Blocks ${countriesSummary(rule.countries ?? [], undefined, ENGLISH)} for ${where}`;
+    const covered = namesList((rule.networkIds ?? []).map((id) => networks?.find((network) => network.id === id)?.name ?? t("settings.protectionSomeNetwork")), undefined, words);
+    return rule.builtIn === "dns" ? t("settings.protectionDnsNetworks", { networks: covered }) : t("settings.protectionCountriesNetworks", { countries: countries(), networks: covered });
   }
-  const names = namesList((rule.groupIds ?? []).map((id) => groups.find((group) => group.id === id)?.name ?? "Deleted group"), undefined, ENGLISH);
+  const ids = rule.groupIds ?? [];
+  const covered = namesList(ids.map((id) => groups.find((group) => group.id === id)?.name ?? t("rules.deletedGroup")), undefined, words);
   // Switched on with no group, Lock DNS covers every person and Block countries every group.
-  if (rule.builtIn === "dns") return `Keeps ${(rule.groupIds ?? []).length === 0 ? "every person" : names} off other DNS servers`;
-  const who = (rule.groupIds ?? []).length === 0 || (rule.groupIds ?? []).length === groups.length ? "every group" : names;
-  return `Blocks ${countriesSummary(rule.countries ?? [], undefined, ENGLISH)} for ${who}`;
+  if (rule.builtIn === "dns") return ids.length === 0 ? t("settings.protectionDnsEveryone") : t("settings.protectionDnsGroups", { groups: covered });
+  if (ids.length === 0 || ids.length === groups.length) return t("settings.protectionCountriesEveryone", { countries: countries() });
+  return t("settings.protectionCountriesGroups", { countries: countries(), groups: covered });
 }
 
 /** Turn on every recommended protection that is off, with its default groups. Nothing it turns on is new. */
-export function turnOnRecommended(mutate: HouseholdStore["mutate"], rules: Rule[]) {
+export function turnOnRecommended(mutate: HouseholdStore["mutate"], rules: Rule[], { t }: Words) {
   const off = recommendedRules(rules).filter((rule) => !rule.enabled);
   return mutate(
     async (send) => {
@@ -1105,91 +1134,89 @@ export function turnOnRecommended(mutate: HouseholdStore["mutate"], rules: Rule[
       for (const rule of off) saved.push((await send<{ rule: Rule }>(`/api/v1/rules/${rule.id}/on`, { method: "POST", body: {} })).rule);
       return { rules: saved };
     },
-    { feedback: { notice: "Recommended protection is on. FamilyFi writes it to the gateway next." } },
+    { feedback: { notice: t("settings.protectionTurnedOn") } },
   );
 }
 
-export const CHECKUP_COPY = {
-  title: "Checkup",
-  sub: "Recommended protection, and anything worth fixing or updating",
+/** What the Checkup page says around its rows; `checkupCopy` writes a finding. */
+export const checkupPageCopy = ({ t }: Words) => ({
+  title: t("settings.checkupTitle"),
+  sub: t("settings.checkupSub"),
   protection: {
-    title: "Recommended protection",
-    on: (on: number, of: number) => `${on} of ${of} on`,
-    turnOnAll: "Turn on all recommended",
-    edit: "Edit",
-    quarantine: { title: "Quarantine", sub: "New devices stay offline until you assign them" },
-    dns: { title: "Lock DNS" },
-    countries: { title: "Block countries" },
+    title: t("settings.protectionTitle"),
+    on: (on: number, of: number) => t("settings.protectionOn", { on, of }),
+    turnOnAll: t("settings.protectionTurnOnAll"),
+    edit: t("settings.protectionEdit"),
   },
   network: {
-    title: "Things to look at",
-    checkNow: "Check now",
-    checking: "Checking…",
-    never: "Not checked yet",
-    unknown: "Update the FamilyFi app to see more and act on this.",
-    problems: (count: number) => plural(count, "problem", "problems"),
-    notes: (count: number) => `${plural(count, "note", "notes")} · may be on purpose`,
-    passed: (count: number) => `${plural(count, "check", "checks")} passed`,
-    dismissedCount: (count: number) => `${count} dismissed`,
-    howToFix: "How to fix",
-    more: "More",
-    ifYouWant: "If you want to change it",
-    dismiss: "Dismiss",
-    intended: "This is intended",
-    restore: "Show again",
-    error: "The last check could not finish:",
-    readOnly: "FamilyFi only reads these settings. The one thing it removes is a leftover FamilyFi policy, and only when you ask.",
+    title: t("settings.checkupNetworkTitle"),
+    checkNow: t("settings.checkupCheckNow"),
+    checking: t("settings.checkupChecking"),
+    unknown: t("settings.checkupUnknown"),
+    problems: (count: number) => t("settings.checkupProblems", { count }),
+    notes: (count: number) => t("settings.checkupNotesHeading", { count }),
+    passed: (count: number) => t("settings.checkupPassed", { count }),
+    dismissedCount: (count: number) => t("settings.checkupDismissedCount", { count }),
+    howToFix: t("settings.checkupHowToFix"),
+    more: t("settings.checkupMore"),
+    ifYouWant: t("settings.checkupIfYouWant"),
+    dismiss: t("settings.checkupDismiss"),
+    intended: t("settings.checkupIntended"),
+    restore: t("settings.checkupRestore"),
+    error: t("settings.checkupError"),
+    readOnly: t("settings.checkupReadOnly"),
     drift: {
-      inFamilyFi: "In FamilyFi",
-      wasOnGateway: "Was on the gateway",
-      onGateway: "On the gateway",
-      putBack: "Put it back",
-      putBackDone: "FamilyFi changed it back on your gateway.",
-      putBackFailed: "FamilyFi still couldn’t change it back. Check that your gateway is online, then try again.",
-      stillPutting: "FamilyFi is still changing it back. Check again in a minute.",
-      switch: "Switch",
-      on: "On",
-      off: "Off",
-      devices: "Devices",
-      noDevices: "No devices",
-      with: (names: string) => `With ${names}`,
-      without: (names: string) => `Without ${names}`,
-      schedule: "When",
-      schedules: { always: "Always", scheduled: "On a schedule", different: "A different schedule" },
-      name: "Name",
-      other: "What it blocks",
-      asSet: "As you set it",
-      changed: "Changed",
+      inFamilyFi: t("settings.driftInFamilyFi"),
+      wasOnGateway: t("settings.driftWasOnGateway"),
+      onGateway: t("settings.driftOnGateway"),
+      putBack: t("settings.driftPutBack"),
+      putBackDone: t("settings.driftPutBackDone"),
+      putBackFailed: t("settings.driftPutBackFailed"),
+      stillPutting: t("settings.driftStillPutting"),
+      switch: t("settings.driftSwitch"),
+      on: t("settings.driftOn"),
+      off: t("settings.driftOff"),
+      devices: t("settings.driftDevices"),
+      noDevices: t("settings.driftNoDevices"),
+      with: (names: string) => t("settings.driftWith", { names }),
+      without: (names: string) => t("settings.driftWithout", { names }),
+      schedule: t("settings.driftSchedule"),
+      schedules: { always: t("settings.driftAlways"), scheduled: t("settings.driftScheduled"), different: t("settings.driftDifferent") },
+      name: t("settings.driftName"),
+      other: t("settings.driftOther"),
+      asSet: t("settings.driftAsSet"),
+      changed: t("settings.driftChanged"),
     },
     leftover: {
-      remove: (count: number) => (count === 1 ? "Remove 1 from gateway" : `Remove ${count} from gateway`),
-      keep: (count: number) => (count === 1 ? "Keep it" : "Keep them"),
-      on: "On",
-      off: "Off",
-      confirmTitle: (count: number) => (count === 1 ? "Remove 1 policy from your gateway?" : `Remove ${count} policies from your gateway?`),
-      confirmBody: "Devices they block get their internet back. Your FamilyFi rules don’t change. This can’t be undone.",
-      confirm: (count: number) => `Remove ${count}`,
-      cancel: "Cancel",
-      removed: (count: number) => (count === 1 ? "Removed 1 policy from your gateway." : `Removed ${count} policies from your gateway.`),
-      skipped: (count: number) => `${plural(count, "policy was", "policies were")} left alone because ${count === 1 ? "it" : "they"} changed since the last check.`,
-      failed: (count: number) => `${plural(count, "policy", "policies")} could not be removed. Try again in a minute.`,
+      remove: (count: number) => t("settings.leftoverRemove", { count }),
+      keep: (count: number) => t("settings.leftoverKeep", { count }),
+      on: t("settings.leftoverOn"),
+      off: t("settings.leftoverOff"),
+      confirmTitle: (count: number) => t("settings.leftoverConfirmTitle", { count }),
+      confirmBody: t("settings.leftoverConfirmBody"),
+      confirm: (count: number) => t("settings.leftoverConfirm", { count }),
+      cancel: t("settings.leftoverCancel"),
+      removed: (count: number) => t("settings.leftoverRemoved", { count }),
+      skipped: (count: number) => t("settings.leftoverSkipped", { count }),
+      failed: (count: number) => t("settings.leftoverFailed", { count }),
     },
   },
+  /** Each check, as the list of those that passed names it. */
   checkNames: {
-    leftover_policies: "Old FamilyFi policies on the gateway",
-    gateway_drift: "FamilyFi’s rules not changed in UniFi",
-    sonos_mixed: "Sonos wired and on Wi-Fi",
-    private_addresses: "Private Wi-Fi addresses",
-    wifi_multicast: "Wi-Fi settings for Sonos",
-    sonos_mdns: "Phones can find Sonos",
-    casting_mdns: "TVs and printers on other networks",
-    dns_override: "Networks’ own DNS servers",
-    smart_home_wifi: "Wi-Fi for smart-home devices",
-    unmanaged_networks: "Networks FamilyFi doesn’t manage",
-    update_tag: "Update setting",
-    update_available: "FamilyFi is up to date",
-    familyfi_computer: "Rules on whole networks leave FamilyFi’s computer alone",
-    me_phone_network: "Rules reach every device FamilyFi Me is on at home",
-    home_port: "Devices can reach FamilyFi through In-home access",
+    leftover_policies: t("settings.checkNameLeftoverPolicies"),
+    gateway_drift: t("settings.checkNameGatewayDrift"),
+    sonos_mixed: t("settings.checkNameSonosMixed"),
+    private_addresses: t("settings.checkNamePrivateAddresses"),
+    wifi_multicast: t("settings.checkNameWifiMulticast"),
+    sonos_mdns: t("settings.checkNameSonosMdns"),
+    casting_mdns: t("settings.checkNameCastingMdns"),
+    dns_override: t("settings.checkNameDnsOverride"),
+    smart_home_wifi: t("settings.checkNameSmartHomeWifi"),
+    unmanaged_networks: t("settings.checkNameUnmanagedNetworks"),
+    update_tag: t("settings.checkNameUpdateTag"),
+    update_available: t("settings.checkNameUpdateAvailable"),
+    familyfi_computer: t("settings.checkNameFamilyfiComputer"),
+    me_phone_network: t("settings.checkNameMePhoneNetwork"),
+    home_port: t("settings.checkNameHomePort"),
   } satisfies Record<CheckupCheck, string>,
-} as const;
+});
