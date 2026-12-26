@@ -4,7 +4,7 @@
  * every client.
  */
 import { effectivePresence } from "./device-presence";
-import { deviceKindLabel } from "./display";
+import { deviceKind, type DeviceKind } from "./display";
 import type { Device } from "./types";
 
 /** The paired apps FamilyFi ties to a device on the network. Agents and the app's controls are not. */
@@ -84,7 +84,7 @@ export function pairedAppCopy(clientType: string) {
 }
 
 /** Phones and tablets lead the devices offered as a child's phone, then the rest, by name. */
-const PHONE_KINDS = new Set(["Phone", "Tablet"]);
+const PHONE_KINDS: ReadonlySet<DeviceKind> = new Set(["phone", "tablet"]);
 
 /**
  * The devices offered after pairing FamilyFi Me, when FamilyFi didn't see the phone on home Wi-Fi:
@@ -92,7 +92,7 @@ const PHONE_KINDS = new Set(["Phone", "Tablet"]);
  * device another paired app already runs on.
  */
 export function meCandidates(devices: Device[], now: Date): Device[] {
-  const rank = (device: Device) => (PHONE_KINDS.has(deviceKindLabel(device.hostname)) ? 0 : 1);
+  const rank = (device: Device) => (PHONE_KINDS.has(deviceKind(device.hostname)) ? 0 : 1);
   const online = (device: Device) => ["online", "stale_online"].includes(effectivePresence(device, now));
   return devices
     .filter((device) => !device.groupId && !device.runsFamilyFi && !device.pairedApp && online(device))
@@ -106,7 +106,7 @@ export function meCandidates(devices: Device[], now: Date): Device[] {
  * paired app already runs on.
  */
 export function meDeviceChoices(devices: Device[], groupId: string): Device[] {
-  const rank = (device: Device) => (device.groupId === groupId ? 0 : 2) + (PHONE_KINDS.has(deviceKindLabel(device.hostname)) ? 0 : 1);
+  const rank = (device: Device) => (device.groupId === groupId ? 0 : 2) + (PHONE_KINDS.has(deviceKind(device.hostname)) ? 0 : 1);
   return devices
     .filter((device) => (!device.groupId || device.groupId === groupId) && !device.runsFamilyFi && !device.pairedApp)
     .sort((a, b) => rank(a) - rank(b) || (a.hostname ?? a.mac).localeCompare(b.hostname ?? b.mac));

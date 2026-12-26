@@ -68,7 +68,7 @@ export function checkedAgo(checkedAt: string, now = new Date()): string {
   return `checked ${Math.floor(minutes / 60)} h ago`;
 }
 
-/** FamilyFi's own requests to the console over the window, as three figures. */
+/** FamilyFi's own requests to the console over the window, as three figures; the third is the failures. */
 export function requestFigures(requests: GatewayHealth["requests"]): { value: string; label: string }[] {
   const minutes = requests.windowSec / 60;
   return [

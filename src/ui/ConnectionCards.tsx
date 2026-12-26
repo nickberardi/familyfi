@@ -282,7 +282,7 @@ export function SecurityCard({ rows }: { rows: SecurityRow[] }) {
                   {row.detail ? <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("muted") }]}>{row.detail}</Text> : null}
                 </View>
                 {row.value ? (
-                  <Text style={[row.label === COPY.signedInAs ? styles.body : styles.mono, { fontFamily: row.label === COPY.signedInAs ? ui.font : MONO, color: ui.color("ink-2") }]} selectable>
+                  <Text style={[row.id === "signed-in" ? styles.body : styles.mono, { fontFamily: row.id === "signed-in" ? ui.font : MONO, color: ui.color("ink-2") }]} selectable>
                     {row.value}
                   </Text>
                 ) : null}

@@ -66,50 +66,58 @@ export function initials(name: string): string {
  * of "not yet known", which is exactly what a new arrival is. Never guess a type from
  * nothing; a wrong icon is worse than an honest blank.
  */
-const DEVICE_KINDS: readonly { match: RegExp; label: string; icon: IconName }[] = [
-  { match: /\bapple ?tv\b|\btv\b|roku|chromecast|firestick|\bvizio\b/, label: "TV", icon: "television" },
-  { match: /iphone|pixel|galaxy|\bphone\b/, label: "Phone", icon: "device-mobile" },
-  { match: /ipad|tablet|kindle|\bfire hd\b/, label: "Tablet", icon: "device-tablet" },
-  { match: /watch/, label: "Watch", icon: "watch" },
+export type DeviceKind = "tv" | "phone" | "tablet" | "watch" | "computer" | "speaker" | "printer" | "console" | "network" | "unknown";
+
+const DEVICE_KINDS: readonly { match: RegExp; kind: DeviceKind; label: string; icon: IconName }[] = [
+  { match: /\bapple ?tv\b|\btv\b|roku|chromecast|firestick|\bvizio\b/, kind: "tv", label: "TV", icon: "television" },
+  { match: /iphone|pixel|galaxy|\bphone\b/, kind: "phone", label: "Phone", icon: "device-mobile" },
+  { match: /ipad|tablet|kindle|\bfire hd\b/, kind: "tablet", label: "Tablet", icon: "device-tablet" },
+  { match: /watch/, kind: "watch", label: "Watch", icon: "watch" },
   {
     match: /macbook|imac|\bmac\b|laptop|chromebook|thinkpad|surface|desktop|\bpc\b/,
-    label: "Computer",
+    kind: "computer", label: "Computer",
     icon: "laptop",
   },
   {
     match: /echo|homepod|sonos|speaker|airpods|\bhifi\b/,
-    label: "Speaker",
+    kind: "speaker", label: "Speaker",
     icon: "speaker-high",
   },
-  { match: /printer|epson|officejet|laserjet|\bbrother\b/, label: "Printer", icon: "printer" },
+  { match: /printer|epson|officejet|laserjet|\bbrother\b/, kind: "printer", label: "Printer", icon: "printer" },
   {
     match: /playstation|\bps[45]\b|xbox|nintendo/,
-    label: "Console",
+    kind: "console", label: "Console",
     icon: "game-controller",
   },
   {
     match: /router|gateway|firewalla|access point|\bap\b|unifi|\budm\b/,
-    label: "Network",
+    kind: "network", label: "Network",
     icon: "network",
   },
 ];
 
-function deviceKind(hostname: string | null): { label: string; icon: IconName } {
+function matchDevice(hostname: string | null): { kind: DeviceKind; label: string; icon: IconName } {
   const name = (hostname ?? "").toLowerCase();
   return (
-    DEVICE_KINDS.find((kind) => kind.match.test(name)) ?? {
+    DEVICE_KINDS.find((entry) => entry.match.test(name)) ?? {
+      kind: "unknown",
       label: "Device",
       icon: "question" as const,
     }
   );
 }
 
+/** What code asks about a device; `deviceKindLabel` is only what a family reads. */
+export function deviceKind(hostname: string | null): DeviceKind {
+  return matchDevice(hostname).kind;
+}
+
 export function deviceKindLabel(hostname: string | null): string {
-  return deviceKind(hostname).label;
+  return matchDevice(hostname).label;
 }
 
 export function deviceIcon(hostname: string | null): IconName {
-  return deviceKind(hostname).icon;
+  return matchDevice(hostname).icon;
 }
 
 export function formatHhmm(value: string): string {

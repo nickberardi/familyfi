@@ -10,7 +10,7 @@
 import { waitForChange, type ApiRequest } from "./api-client";
 import { countriesSummary } from "./countries";
 import { groupHref } from "./device-detail";
-import { deviceKindLabel } from "./display";
+import { deviceKind } from "./display";
 import { FAMILYFI_POLICY_PREFIX } from "./policy-names";
 import type { HouseholdStore } from "./household-store";
 import type { IconName } from "./icons";
@@ -295,10 +295,10 @@ export const PRIVATE_ADDRESS_COPY = {
 } as const;
 
 const isSonos = (device: CheckupDevice) => /sonos/i.test(device.manufacturer ?? "") || /sonos/i.test(device.hostname ?? "");
-const isPhone = (device: CheckupDevice) => ["Phone", "Tablet"].includes(deviceKindLabel(device.hostname)) || (device.groupKind === "family" && device.connectionType === "wireless");
+const isPhone = (device: CheckupDevice) => ["phone", "tablet"].includes(deviceKind(device.hostname)) || (device.groupKind === "family" && device.connectionType === "wireless");
 /** Things phones cast to or find by mDNS: TVs, speakers and printers, by hostname or maker. */
 const isCastTarget = (device: CheckupDevice) =>
-  ["TV", "Speaker", "Printer"].includes(deviceKindLabel(device.hostname)) || /sonos|roku|google|brother|epson|canon/i.test(device.manufacturer ?? "");
+  ["tv", "speaker", "printer"].includes(deviceKind(device.hostname)) || /sonos|roku|google|brother|epson|canon/i.test(device.manufacturer ?? "");
 const wired = (device: CheckupDevice) => device.connectionType === "wired";
 const wireless = (device: CheckupDevice) => device.connectionType === "wireless";
 
