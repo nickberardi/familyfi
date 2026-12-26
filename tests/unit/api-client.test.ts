@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { apiWords, setApiWords } from "@/lib/api";
 import { ENGLISH } from "@/i18n/english";
 import { ApiError, apiErrorNotice, apiErrorOf, errorNotice, TransportError, waitForChange, type ApiRequest } from "@/lib/api-client";
 
@@ -61,5 +62,13 @@ describe("API errors", () => {
     expect(errorNotice(new Error("Broke."), "Failed.")).toEqual({ text: "Broke." });
     expect(errorNotice("??", "Failed.")).toEqual({ text: "Failed." });
     expect(apiErrorNotice(new TransportError(new TypeError("offline"), ENGLISH), "Failed.")).toEqual({ text: "Failed." });
+  });
+});
+
+describe("the page's words for its API calls", () => {
+  it("are asked for, never guessed, until the page has said its language", () => {
+    expect(() => apiWords()).toThrow("setApiWords(words)");
+    setApiWords(ENGLISH);
+    expect(apiWords()).toBe(ENGLISH);
   });
 });
