@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   groupResolverCopy,
   canSaveGroupResolver,
@@ -11,13 +12,13 @@ import {
 
 describe("group resolver", () => {
   it("says where a group without an override is measured", () => {
-    expect(groupResolverSummary(null)).toBe("Resolver information is unavailable.");
-    expect(groupResolverSummary({ source: "dhcp", networks: [], reason: null })).toContain("UniFi DHCP");
-    expect(groupResolverSummary({ source: "unknown", networks: [], reason: "No devices assigned." })).toBe("No devices assigned.");
+    expect(groupResolverSummary(null, ENGLISH)).toBe("Resolver information is unavailable.");
+    expect(groupResolverSummary({ source: "dhcp", networks: [], reason: null }, ENGLISH)).toContain("UniFi DHCP");
+    expect(groupResolverSummary({ source: "unknown", networks: [], reason: "No devices assigned." }, ENGLISH)).toBe("No devices assigned.");
     // An empty reason says nothing, so the default sentence stands in for it.
-    expect(groupResolverSummary({ source: "unknown", networks: [], reason: "" })).toBe("Resolver information is unavailable.");
-    expect(groupResolverCopy().fieldLabel("A child")).toBe("DNS-over-HTTPS endpoint for A child");
-    expect(groupResolverCopy().overrideNote("A child")).toMatch(/^DNS-over-HTTPS override for A child\. /);
+    expect(groupResolverSummary({ source: "unknown", networks: [], reason: "" }, ENGLISH)).toBe("Resolver information is unavailable.");
+    expect(groupResolverCopy(ENGLISH).fieldLabel("A child")).toBe("DNS-over-HTTPS endpoint for A child");
+    expect(groupResolverCopy(ENGLISH).overrideNote("A child")).toMatch(/^DNS-over-HTTPS override for A child\. /);
     expect(groupResolverNetworkLine({ id: "n", name: "Kids", servers: ["192.0.2.1", "192.0.2.2"], reason: null })).toBe("Kids: 192.0.2.1, 192.0.2.2");
   });
 

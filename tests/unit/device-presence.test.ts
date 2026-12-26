@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { effectivePresence, presenceLabel, presenceSummary } from "@/lib/device-presence";
 import type { Device } from "@/lib/types";
 
@@ -32,31 +33,31 @@ describe("device presence display", () => {
     delete listed.presenceCheckedAt;
     delete listed.lastSeenAt;
     expect(effectivePresence(listed, NOW)).toBe("online");
-    expect(presenceSummary(listed, "America/New_York", NOW)).toContain("Online · Upstairs AP · since");
+    expect(presenceSummary(listed, "America/New_York", NOW, ENGLISH)).toContain("Online · Upstairs AP · since");
     const offline = { ...listed, presence: "offline" as const };
     expect(effectivePresence(offline, NOW)).toBe("offline");
-    expect(presenceSummary(offline, "UTC", NOW)).toBe("Offline");
-    expect(presenceSummary({ ...listed, presence: "stale_online" }, "UTC", NOW)).toBe("Last known online · Upstairs AP");
-    expect(presenceSummary({ ...listed, presence: "stale_offline" }, "UTC", NOW)).toBe("Last known offline");
+    expect(presenceSummary(offline, "UTC", NOW, ENGLISH)).toBe("Offline");
+    expect(presenceSummary({ ...listed, presence: "stale_online" }, "UTC", NOW, ENGLISH)).toBe("Last known online · Upstairs AP");
+    expect(presenceSummary({ ...listed, presence: "stale_offline" }, "UTC", NOW, ENGLISH)).toBe("Last known offline");
   });
 
   it("keeps a fresh observation and names its access point and connection start", () => {
     const current = device();
     expect(effectivePresence(current, NOW)).toBe("online");
-    expect(presenceSummary(current, "America/New_York", NOW)).toContain("Online · Upstairs AP · since");
+    expect(presenceSummary(current, "America/New_York", NOW, ENGLISH)).toContain("Online · Upstairs AP · since");
   });
 
   it("ages online and offline observations after 90 seconds without a new API response", () => {
     const old = "2026-09-27T19:58:29.000Z";
     expect(effectivePresence(device({ presenceCheckedAt: old }), NOW)).toBe("stale_online");
     expect(effectivePresence(device({ presence: "offline", presenceCheckedAt: old }), NOW)).toBe("stale_offline");
-    expect(presenceSummary(device({ presenceCheckedAt: old }), "UTC", NOW)).toContain("Last known online");
-    expect(presenceLabel("stale_offline")).toBe("Last known offline");
+    expect(presenceSummary(device({ presenceCheckedAt: old }), "UTC", NOW, ENGLISH)).toContain("Last known online");
+    expect(presenceLabel("stale_offline", ENGLISH)).toBe("Last known offline");
   });
 
   it("shows offline last seen and never treats an absent or invalid observation as online", () => {
     const offline = device({ presence: "offline", connectedAt: null, presenceCheckedAt: NOW.toISOString() });
-    expect(presenceSummary(offline, "UTC", NOW)).toContain("Offline · last seen");
+    expect(presenceSummary(offline, "UTC", NOW, ENGLISH)).toContain("Offline · last seen");
     expect(effectivePresence(device({ presence: "unknown", presenceCheckedAt: null }), NOW)).toBe("unknown");
     expect(effectivePresence(device({ presenceCheckedAt: "invalid" }), NOW)).toBe("unknown");
   });

@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { TimelineBand } from "./day-timeline";
 import { daysLabel, formatClock, windowTimes } from "./display";
 import { groupRuleActions, rulesBlockingGroup, type GroupRuleActionSpec } from "./group-actions";
@@ -84,7 +84,7 @@ export function groupScheduleToday(
   rules: Rule[],
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): { bands: TimelineBand[]; rows: ScheduleWindowRow[] } {
   const { t } = words;
   const weekday = localWeekday(now, timezone);
@@ -133,7 +133,7 @@ export function groupScheduleRuleRows(
   rules: Rule[],
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): ScheduleRuleRow[] {
   const blocking = new Set(rulesBlockingGroup(group, rules, timezone, now).map((item) => item.ruleId));
   return groupScheduleRules(group, rules).map(({ rule, title, tone }) => {

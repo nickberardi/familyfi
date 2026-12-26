@@ -3,7 +3,7 @@
  * be put in, and the list's copy.
  */
 import { listText } from "@/i18n/format";
-import { ENGLISH, type PlainKey, type Words } from "@/i18n/words";
+import type { PlainKey, Words } from "@/i18n/words";
 import { byDeviceName, byNewestDevice, deviceName, knownDeviceName } from "./device-assign";
 import { effectivePresence } from "./device-presence";
 import { deviceKind, type DeviceKind } from "./display";
@@ -36,7 +36,7 @@ export function matchesDeviceSearch(device: Pick<Device, "hostname" | "name" | "
  * The devices a filter and a search show: a search matches the name, MAC, IP or group. Unassigned
  * lists the newest first, so a device that just joined is at the top; the others list by name.
  */
-export function filterDevices(devices: Device[], groups: Group[], filter: DeviceFilterId, query: string, words: Words = ENGLISH): Device[] {
+export function filterDevices(devices: Device[], groups: Group[], filter: DeviceFilterId, query: string, words: Words): Device[] {
   const q = query.trim().toLowerCase();
   return devices
     .filter((device) => {
@@ -56,7 +56,7 @@ const NOT_A_COMPUTER: ReadonlySet<DeviceKind> = new Set(["tv", "phone", "tablet"
  * The computers offered as the one FamilyFi runs on: the one chosen now, then each device online now
  * that isn't a phone, TV, speaker or the like, by name.
  */
-export function familyfiCandidates(devices: Device[], now: Date, words: Words = ENGLISH): Device[] {
+export function familyfiCandidates(devices: Device[], now: Date, words: Words): Device[] {
   const online = devices.filter((device) => {
     const presence = effectivePresence(device, now);
     return (presence === "online" || presence === "stale_online") && !NOT_A_COMPUTER.has(deviceKind(knownDeviceName(device)));
@@ -79,7 +79,7 @@ export function unassignedBadgeCount(devices: Pick<Device, "assignment" | "inSco
  * What turning quarantine on asks first, while devices aren't in a group: they go offline as soon
  * as it is on. Declining shows them on Unassigned, to assign first. Null when none would.
  */
-export function quarantineTurnOnCopy(devices: Pick<Device, "assignment" | "inScope" | "runsFamilyFi" | "hostname" | "name" | "mac">[], words: Words = ENGLISH) {
+export function quarantineTurnOnCopy(devices: Pick<Device, "assignment" | "inScope" | "runsFamilyFi" | "hostname" | "name" | "mac">[], words: Words) {
   const { t } = words;
   const offline = devices
     .filter((device) => device.assignment === "quarantined" && device.inScope && !device.runsFamilyFi)
@@ -105,13 +105,13 @@ export function deviceAddressSuffix(device: Pick<Device, "mac" | "ip">): string 
 }
 
 /** The filter's label, with the Unassigned count when there are any. */
-export function deviceFilterLabel(filter: (typeof DEVICE_FILTERS)[number], devices: Pick<Device, "assignment">[], { t }: Words = ENGLISH): string {
+export function deviceFilterLabel(filter: (typeof DEVICE_FILTERS)[number], devices: Pick<Device, "assignment">[], { t }: Words): string {
   const count = filter.id === "loose" ? unassignedCount(devices) : 0;
   return count ? `${t(filter.label)} · ${count}` : t(filter.label);
 }
 
 /** Where a device can go: Unassigned, then each family group, then each things group marked "(group)". */
-export function deviceGroupOptions(groups: Pick<Group, "id" | "name" | "kind">[], { t }: Words = ENGLISH): { value: string; label: string }[] {
+export function deviceGroupOptions(groups: Pick<Group, "id" | "name" | "kind">[], { t }: Words): { value: string; label: string }[] {
   return [
     { value: "", label: t("devices.unassigned") },
     ...groups.filter((group) => group.kind === "family").map((group) => ({ value: group.id, label: group.name })),
@@ -120,13 +120,13 @@ export function deviceGroupOptions(groups: Pick<Group, "id" | "name" | "kind">[]
 }
 
 /** The quarantine switch's title: the state quarantine is in, warning when it is off or paused. */
-export function quarantineTitle(enforced: boolean, paused = false, { t }: Words = ENGLISH): string {
+export function quarantineTitle(enforced: boolean, paused = false, { t }: Words): string {
   if (enforced && paused) return t("devices.quarantineTitlePaused");
   return enforced ? t("devices.quarantineTitle") : t("devices.quarantineTitleOff");
 }
 
 /** What the Devices list and a device's page say. */
-export function devicesCopy({ t }: Words = ENGLISH) {
+export function devicesCopy({ t }: Words) {
   return {
     title: t("devices.listTitle"),
     subtitle: t("devices.listSubtitle"),
@@ -159,7 +159,7 @@ export function devicesCopy({ t }: Words = ENGLISH) {
 }
 
 /** What Devices says about the computer FamilyFi runs on, on its row, its ? and its notice. */
-export function familyfiComputerCopy({ t }: Words = ENGLISH) {
+export function familyfiComputerCopy({ t }: Words) {
   const why = t("devices.computerWhy");
   return {
     tag: t("devices.computerTag"),
@@ -201,7 +201,7 @@ export function familyfiComputerCopy({ t }: Words = ENGLISH) {
 }
 
 /** What a device's group control is called: its group "for" the device. */
-export function deviceGroupLabel(device: Pick<Device, "hostname" | "name" | "mac">, { t }: Words = ENGLISH): string {
+export function deviceGroupLabel(device: Pick<Device, "hostname" | "name" | "mac">, { t }: Words): string {
   return t("devices.groupFor", { device: knownDeviceName(device) ?? device.mac });
 }
 
@@ -209,7 +209,7 @@ export function deviceGroupLabel(device: Pick<Device, "hostname" | "name" | "mac
  * What removing a device is called, and the confirmation every client asks. A device that is still
  * connected comes straight back unassigned; only with quarantine on does that leave it offline.
  */
-export function deviceRemoveCopy(device: Pick<Device, "hostname" | "name" | "mac">, quarantineEnforced = false, words: Words = ENGLISH) {
+export function deviceRemoveCopy(device: Pick<Device, "hostname" | "name" | "mac">, quarantineEnforced = false, words: Words) {
   const { t } = words;
   const name = deviceName(device, words);
   return {
@@ -273,7 +273,7 @@ export function deviceSuggestions(devices: Device[], groups: Pick<Group, "id" | 
 }
 
 /** "Joined 4 minutes ago", from when FamilyFi first saw the device; null when an older server didn't say. */
-export function deviceJoinedLabel(device: Pick<Device, "firstSeenAt">, now: Date, { t }: Words = ENGLISH): string | null {
+export function deviceJoinedLabel(device: Pick<Device, "firstSeenAt">, now: Date, { t }: Words): string | null {
   if (!device.firstSeenAt) return null;
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(device.firstSeenAt)) / 60_000));
   if (minutes < 1) return t("devices.joinedNow");
@@ -285,13 +285,13 @@ export function deviceJoinedLabel(device: Pick<Device, "firstSeenAt">, now: Date
 }
 
 /** An Unassigned row's extra line: when it joined and who made it, "Joined 4 minutes ago · Apple". */
-export function deviceJoinedLine(device: Pick<Device, "firstSeenAt" | "manufacturer">, now: Date, words: Words = ENGLISH): string | null {
+export function deviceJoinedLine(device: Pick<Device, "firstSeenAt" | "manufacturer">, now: Date, words: Words): string | null {
   const parts = [deviceJoinedLabel(device, now, words), device.manufacturer].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
 
 /** What the suggestions and putting several devices in a group say, on every client. */
-export function deviceBulkCopy({ t }: Words = ENGLISH) {
+export function deviceBulkCopy({ t }: Words) {
   return {
     /** "Looks like Emma’s · 2 devices" for a person, "Looks like the TV group · 1 device" for things. */
     suggestionTitle: ({ name, kind }: Pick<Group, "name" | "kind">, count: number) =>

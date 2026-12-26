@@ -1,5 +1,5 @@
 import { weekdayName } from "@/i18n/format";
-import { ENGLISH, type PlainKey, type Words } from "@/i18n/words";
+import type { PlainKey, Words } from "@/i18n/words";
 import { addCalendarDays, bedtimeEndDays, formatClock, formatHhmm, isSameDay, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 import type { IconName } from "./icons";
 import { internetState, windowTitle, type InternetWindow } from "./rule-windows";
@@ -16,7 +16,7 @@ export { bedtimeEndDays, formatClock, formatHhmm, minutesFromHhmm, nextClockOnDa
  * takes `now` and the household `timezone` from its caller.
  */
 
-export function accessLabel(access: string, words: Words = ENGLISH): string {
+export function accessLabel(access: string, words: Words): string {
   if (access === "paused") return words.t("groups.accessPaused");
   if (access === "blocked") return words.t("groups.accessBlocked");
   if (access === "allowed") return words.t("groups.accessAllowed");
@@ -34,14 +34,14 @@ export function localNowPercent(timezone: string, now: Date): string {
   return `${(((parts.hour * 60 + parts.minute) / 1440) * 100).toFixed(3)}%`;
 }
 
-export function roleLabel(role: string | null, words: Words = ENGLISH): string {
+export function roleLabel(role: string | null, words: Words): string {
   if (role === "child") return words.t("groups.roleChild");
   if (role === "teen") return words.t("groups.roleTeen");
   if (role === "adult") return words.t("groups.roleAdult");
   return "";
 }
 
-export function roleTag(group: Pick<Group, "kind" | "familyRole">, words: Words = ENGLISH): string {
+export function roleTag(group: Pick<Group, "kind" | "familyRole">, words: Words): string {
   if (group.kind === "things") return words.t("groups.roleTagThings");
   if (group.familyRole === "adult") return words.t("groups.roleTagAdult");
   if (group.familyRole === "teen") return words.t("groups.roleTagTeen");
@@ -114,7 +114,7 @@ export function deviceKind(hostname: string | null): DeviceKind {
   return matchDevice(hostname).kind;
 }
 
-export function deviceKindLabel(hostname: string | null, words: Words = ENGLISH): string {
+export function deviceKindLabel(hostname: string | null, words: Words): string {
   return words.t(matchDevice(hostname).label);
 }
 
@@ -123,7 +123,7 @@ export function deviceIcon(hostname: string | null): IconName {
 }
 
 /** "Every day", "Mon–Fri", "Weekends", or the days listed, for the days a window starts on. */
-export function daysLabel(days: number[], words: Words = ENGLISH): string {
+export function daysLabel(days: number[], words: Words): string {
   const unique = [...new Set(days)].sort((a, b) => a - b);
   const key = unique.join();
   const name = (day: number) => weekdayName(day, "short", words);
@@ -137,7 +137,7 @@ export function daysLabel(days: number[], words: Words = ENGLISH): string {
 }
 
 /** "9:30 PM–6:45 AM". */
-export function windowTimes(start: string, end: string, words: Words = ENGLISH): string {
+export function windowTimes(start: string, end: string, words: Words): string {
   return words.t("time.range", { from: formatHhmm(start, words), to: formatHhmm(end, words) });
 }
 
@@ -146,7 +146,7 @@ export function windowTimes(start: string, end: string, words: Words = ENGLISH):
  * ("off 9 PM–7 AM, School nights"), or how many it has. The window's name is kept as typed, since
  * it may be a person's name.
  */
-export function cardNoteLine(group: Group, windows: InternetWindow[], words: Words = ENGLISH): string {
+export function cardNoteLine(group: Group, windows: InternetWindow[], words: Words): string {
   const { t } = words;
   if (group.deviceCount === 0 && (group.internetRuleIds.length > 0 || group.suspension.active)) return t("groups.noteNoDevices");
   const devices = t("devices.count", { count: group.deviceCount });
@@ -162,7 +162,7 @@ export function cardNoteLine(group: Group, windows: InternetWindow[], words: Wor
  * What the group's internet is doing now, naming the scope and its source: a pause
  * (and who paused), the window blocking it, an allowance, or the next window.
  */
-export function cardStateLabel(group: Group, windows: InternetWindow[], timezone: string, now: Date, words: Words = ENGLISH): string {
+export function cardStateLabel(group: Group, windows: InternetWindow[], timezone: string, now: Date, words: Words): string {
   return cardState(group, windows, timezone, now, words).label;
 }
 
@@ -175,7 +175,7 @@ export function cardState(
   windows: InternetWindow[],
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): { label: string; fact: string } {
   const { t } = words;
   const internet = internetState(group, windows, now, timezone);
@@ -213,13 +213,13 @@ export function cardState(
 }
 
 /** "Online · no internet rule", or "Online" with no fact to add. */
-export function onlineLabel(fact: string, words: Words = ENGLISH): string {
+export function onlineLabel(fact: string, words: Words): string {
   const state = words.t("groups.stateOnline");
   return fact ? `${state} · ${fact}` : state;
 }
 
 /** "Bedtime until 7:00 AM", or "Bedtime · always" for a window with no end. */
-export function windowFact(window: string, until: string | null, timezone: string, words: Words = ENGLISH): string {
+export function windowFact(window: string, until: string | null, timezone: string, words: Words): string {
   return until
     ? words.t("groups.factWindowUntil", { window, time: formatClock(new Date(until), timezone, words) })
     : words.t("groups.factWindowAlways", { window });
@@ -230,7 +230,7 @@ export function windowFact(window: string, until: string | null, timezone: strin
  * both compared as calendar dates in the household timezone, since a UTC-day boundary
  * can fall in the middle of a local day.
  */
-export function relativeDayLabel(instant: Date, timezone: string, now: Date, words: Words = ENGLISH): string {
+export function relativeDayLabel(instant: Date, timezone: string, now: Date, words: Words): string {
   if (isSameDay(instant, now, timezone)) return words.t("time.today");
   const today = zonedParts(now, timezone);
   const target = zonedParts(instant, timezone);

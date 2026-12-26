@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { COUNTRIES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, isCountryCode } from "@/lib/countries";
 import { countriesEditorState, countriesWrites, fromCountriesRule, resetRecommendedCountries, searchCountries, toggleCountry, validateCountriesDraft } from "@/lib/countries-editor";
 import { toggleRuleGroup } from "@/lib/rule-editor";
@@ -14,9 +15,9 @@ describe("countries", () => {
   });
 
   it("names the countries a parent recognises first", () => {
-    expect(countriesSummary([...RECOMMENDED_BLOCKED_COUNTRIES])).toBe("North Korea, Iran, China and 3 more");
-    expect(countriesSummary(["FR", "CU"])).toBe("Cuba and France");
-    expect(countriesSummary([])).toBe("No countries");
+    expect(countriesSummary([...RECOMMENDED_BLOCKED_COUNTRIES], undefined, ENGLISH)).toBe("North Korea, Iran, China and 3 more");
+    expect(countriesSummary(["FR", "CU"], undefined, ENGLISH)).toBe("Cuba and France");
+    expect(countriesSummary([], undefined, ENGLISH)).toBe("No countries");
     expect(ruleBlocksLabel({ kind: "domain", targetIds: [], domains: [], builtIn: "countries", countries: ["KP"] }, new Map())).toBe("North Korea · everything else stays on");
   });
 

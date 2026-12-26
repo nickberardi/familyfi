@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { groupScheduleRuleRows, groupScheduleRules, groupScheduleToday } from "@/lib/group-schedule";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -67,7 +68,7 @@ describe("group schedule", () => {
   });
 
   it("lists today's windows in the order they start, marking the one blocking now", () => {
-    const { rows, bands } = groupScheduleToday(group(), all, TZ, NOW);
+    const { rows, bands } = groupScheduleToday(group(), all, TZ, NOW, ENGLISH);
     expect(rows.map((row) => [row.title, row.detail, row.state])).toEqual([
       ["Streaming TV", "blocked 7 AM–8 AM", null],
       ["School day", "blocked 8 AM–3 PM", null],
@@ -83,14 +84,14 @@ describe("group schedule", () => {
   it("lists rules that block always but leaves them off the bar", () => {
     const tiktok = rule({ id: "r-tiktok", name: "No TikTok", kind: "app", targetIds: [9], mode: "always", windows: [] });
     const grounded = rule({ id: "r-grounded", name: "Grounded", kind: "internet", mode: "always", windows: [] });
-    const { rows, bands } = groupScheduleToday(group(), [tiktok, grounded, night], TZ, NOW);
+    const { rows, bands } = groupScheduleToday(group(), [tiktok, grounded, night], TZ, NOW, ENGLISH);
     expect(rows.map((row) => [row.ruleId, row.detail, row.state])).toEqual([
       ["r-tiktok", "blocked all day", "Now"],
       ["r-grounded", "no internet all day", "Now"],
       ["r-night", "no internet 10 PM–7 AM", null],
     ]);
     expect(bands.map((band) => band.label)).toEqual(["Overnight", "Overnight"]);
-    expect(groupScheduleRuleRows(group(), [tiktok, grounded, night], TZ, NOW).map((row) => [row.ruleId, row.times])).toEqual([
+    expect(groupScheduleRuleRows(group(), [tiktok, grounded, night], TZ, NOW, ENGLISH).map((row) => [row.ruleId, row.times])).toEqual([
       ["r-tiktok", "all day"],
       ["r-grounded", "all day"],
       ["r-night", "10 PM–7 AM"],
@@ -99,14 +100,14 @@ describe("group schedule", () => {
 
   it("dims a rule lifted for the group and says how", () => {
     const paused = { ...homework, groupPauses: [{ groupId: "g1", pause: { active: true, until: "2026-10-15T22:00:00Z", kind: "pause" as const, by: null } }] };
-    const { rows, bands } = groupScheduleToday(group(), [video, social, paused, night], TZ, NOW);
+    const { rows, bands } = groupScheduleToday(group(), [video, social, paused, night], TZ, NOW, ENGLISH);
     const row = rows.find((item) => item.ruleId === "r-homework");
     expect(row).toMatchObject({ live: false, state: "Paused until 6:00 PM" });
     expect(bands.find((band) => band.label.startsWith("Homework"))?.dim).toBe(true);
   });
 
   it("lists each rule once on the details page with its times, days and Pause", () => {
-    const rows = groupScheduleRuleRows(group(), all, TZ, NOW);
+    const rows = groupScheduleRuleRows(group(), all, TZ, NOW, ENGLISH);
     expect(rows.map((row) => [row.title, row.times, row.state])).toEqual([
       ["Streaming TV", "7 AM–8 AM, 8 PM–10 PM", null],
       ["School day", "8 AM–3 PM · Mon–Fri", null],

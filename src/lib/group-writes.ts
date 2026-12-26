@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatClock } from "./display";
 import { groupAddedNotice, groupEditBody, newGroupBody, type GroupEditDraft, type NewGroupDraft } from "./group-form";
 import { internetRulePath, type GroupRuleRun, type GroupRun } from "./group-actions";
@@ -31,7 +31,7 @@ const undo = (run: (send: ApiRequest) => Promise<unknown>, { t }: Words) => ({ l
 const capital = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 
 /** A group's block-sheet choice: give its block more time, or block all its internet until a time or until unblocked. */
-export function applyGroupPause(mutate: Mutate, group: Group, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words = ENGLISH) {
+export function applyGroupPause(mutate: Mutate, group: Group, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words) {
   const { t } = words;
   const { name } = group;
   const path = internetRulePath(group);
@@ -54,7 +54,7 @@ export function applyGroupPause(mutate: Mutate, group: Group, request: PauseShee
  * A group sheet's choice (`groupSheet`): its block, its unblock (what blocks now until it ends,
  * or every rule until a time), or a pause of a rule area's rules for this group alone.
  */
-export function applyGroupSheet(mutate: Mutate, group: Group, target: GroupPauseSheetTarget, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words = ENGLISH) {
+export function applyGroupSheet(mutate: Mutate, group: Group, target: GroupPauseSheetTarget, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words) {
   if (target.kind === "block") return applyGroupPause(mutate, group, request, timezone, now, words);
   const { t } = words;
   const { name } = group;
@@ -117,7 +117,7 @@ export function runGroupHeaderAction(mutate: Mutate, group: Group, run: "unblock
  * A rule area's Resume: its rules apply to the group again. From the card's dropdown (`blockedAgain`:
  * the rule's name, and until when it was lifted) it says so, and Undo lifts it again until then.
  */
-export function resumeGroupRules(mutate: Mutate, group: Group, ruleIds: string[], blockedAgain?: { name: string; until: string | null }, words: Words = ENGLISH) {
+export function resumeGroupRules(mutate: Mutate, group: Group, ruleIds: string[], blockedAgain: { name: string; until: string | null } | undefined, words: Words) {
   const paths = ruleIds.map((ruleId) => `/api/v1/groups/${group.id}/rules/${ruleId}`);
   if (!blockedAgain) return mutate((send) => sendEach(send, paths, "resume"), { groupId: group.id });
   const { name, until: lifted } = blockedAgain;
@@ -131,7 +131,7 @@ export function resumeGroupRules(mutate: Mutate, group: Group, ruleIds: string[]
 }
 
 /** A rule's pause-sheet choice: extend its pause, or pause the rule until a time or until resumed. */
-export function applyRulePause(mutate: Mutate, rule: Pick<Rule, "id" | "name">, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words = ENGLISH) {
+export function applyRulePause(mutate: Mutate, rule: Pick<Rule, "id" | "name">, request: PauseSheetRequest, timezone: string, now: Date = new Date(), words: Words) {
   const path = `/api/v1/rules/${rule.id}`;
   if (request.kind === "extend") {
     return mutate((send) => send(`${path}/extend`, { method: "POST", body: { minutes: request.minutes } }));
@@ -168,7 +168,7 @@ export function answerAsk(
   openSheet: (target: GroupSheetTarget) => void = () => undefined,
   /** The household's, for the notice a yes for the child's length shows. */
   timezone = "UTC",
-  words: Words = ENGLISH,
+  words: Words,
 ) {
   const { t } = words;
   const answered = (state: GroupAsk["state"]) => (lists: { groups: Group[]; devices: Device[] }) => ({
@@ -232,7 +232,7 @@ export function answerAsk(
  * store's payload, or undefined when there was nothing to send or the write failed (the store
  * reports a failure).
  */
-export function createGroup(mutate: Mutate, draft: NewGroupDraft, words: Words = ENGLISH) {
+export function createGroup(mutate: Mutate, draft: NewGroupDraft, words: Words) {
   const body = newGroupBody(draft);
   if (!body) return Promise.resolve(undefined);
   return mutate((send) => send<{ group: Group; change: { changeId: string } }>("/api/v1/groups", { method: "POST", body }), {
@@ -282,7 +282,7 @@ export function assignDevice(mutate: Mutate, device: Pick<Device, "mac">, groupI
  * one sync pass that follows applies them all. They move at once. When one fails part way, the
  * store reports it and reads the household again, since the ones before it did move.
  */
-export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "reload">, devices: Pick<Device, "mac">[], group: Pick<Group, "id" | "name">, words: Words = ENGLISH) {
+export async function assignDevices(store: Pick<HouseholdStore, "mutate" | "reload">, devices: Pick<Device, "mac">[], group: Pick<Group, "id" | "name">, words: Words) {
   if (!devices.length) return undefined;
   const copy = deviceBulkCopy(words);
   let done = 0;
@@ -323,7 +323,7 @@ export function runRuleAction(mutate: Mutate, rule: Pick<Rule, "id">, run: "resu
 }
 
 /** One tap to a common internet rule for a group (`internetRulePresets`): a scheduled rule with that one window. */
-export function addInternetPreset(mutate: Mutate, group: Pick<Group, "id" | "name">, preset: InternetRulePreset, { t }: Words = ENGLISH) {
+export function addInternetPreset(mutate: Mutate, group: Pick<Group, "id" | "name">, preset: InternetRulePreset, { t }: Words) {
   return mutate(
     (send) =>
       send<{ rule: Rule }>("/api/v1/rules", {
@@ -364,7 +364,7 @@ export type GroupCardRun =
  * time open a sheet (`openSheet`, each platform its own way); Unblock with only the group's own
  * block holding it, Resume of an unblock, and a rule area's Resume write at once.
  */
-export function runGroupCardAction(mutate: Mutate, group: Group, tap: GroupCardRun, openSheet: (target: GroupSheetTarget) => void, words: Words = ENGLISH) {
+export function runGroupCardAction(mutate: Mutate, group: Group, tap: GroupCardRun, openSheet: (target: GroupSheetTarget) => void, words: Words) {
   if (tap.kind === "ask") return openSheet({ kind: "ask" });
   if (tap.kind === "header" && tap.ruleId && tap.name !== undefined) {
     const rule = { ruleIds: [tap.ruleId], name: tap.name, wording: "unblock" as const };

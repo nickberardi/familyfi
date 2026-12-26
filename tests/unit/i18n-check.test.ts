@@ -9,7 +9,7 @@ import { accept, literalText, main, problems } from "../../scripts/i18n/check.mj
 import { writeValues } from "../../scripts/i18n/values.mjs";
 import moved from "../../scripts/i18n/moved.json";
 import { FILES } from "../../src/i18n/tables";
-import { createWords } from "../../src/i18n/words";
+import { createWords, ENGLISH } from "../../src/i18n/words";
 import { lengthText } from "../../src/lib/lengths";
 
 const repoRoot = path.resolve(__dirname, "../..");
@@ -371,7 +371,7 @@ describe("words", () => {
   });
 
   it("write no time at all as they did before", () => {
-    expect(lengthText(0)).toBe("0 more minutes");
+    expect(lengthText(0, ENGLISH)).toBe("0 more minutes");
   });
 });
 

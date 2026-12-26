@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { windowSign } from "@/lib/ask-alert";
 import { deviceKind } from "@/lib/display";
 import { groupHeaderActions, unblocks } from "@/lib/group-actions";
@@ -43,7 +44,7 @@ describe("logic reads codes, not labels", () => {
         pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [],
         windows: [{ id: "w1", name: "", days, start: "16:00", end: "18:00" }],
       }) as unknown as Rule;
-    const times = (days: number[]) => groupScheduleRuleRows(group, [rule(days)], "America/New_York", new Date("2026-12-25T12:00:00Z"))[0]!.times;
+    const times = (days: number[]) => groupScheduleRuleRows(group, [rule(days)], "America/New_York", new Date("2026-12-25T12:00:00Z"), ENGLISH)[0]!.times;
     expect(times([0, 1, 2, 3, 4, 5, 6])).toBe("4 PM–6 PM");
     expect(times([1, 2, 3])).toBe("4 PM–6 PM · Jeden Tag");
   });
@@ -57,8 +58,8 @@ describe("logic reads codes, not labels", () => {
       id: "r1", name: "Unblock", kind: "category", scope: "group", groupIds: ["g1"], enabled: true, builtIn: null, mode: "scheduled",
       pause: { active: false, until: null, kind: "pause", by: null }, groupPauses: [], windows: [],
     } as unknown as Rule;
-    expect(unblocks(groupHeaderActions(paused, [], zone, now).action)).toBe(true);
-    expect(unblocks(groupHeaderActions({ ...open, blockButtonRuleId: "r1" }, [named], zone, now).action)).toBe(false);
+    expect(unblocks(groupHeaderActions(paused, [], zone, now, ENGLISH).action)).toBe(true);
+    expect(unblocks(groupHeaderActions({ ...open, blockButtonRuleId: "r1" }, [named], zone, now, ENGLISH).action)).toBe(false);
     expect((["unblock", "unblockNow", "pauseRule"] as const).every((run) => unblocks({ label: "", run }))).toBe(true);
     expect((["block", "moreBlock", "resume", "moreUnblock", "resumeRule", "moreRule"] as const).some((run) => unblocks({ label: "Unblock", run }))).toBe(false);
   });

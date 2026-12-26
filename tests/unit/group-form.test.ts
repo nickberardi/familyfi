@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   blockButtonChoices,
   rulesNeedDevice,
@@ -25,8 +26,8 @@ const group = (overrides: Partial<Group> = {}) =>
 
 describe("adding a group", () => {
   it("asks a family member for a role and a Things group for a monogram", () => {
-    expect(newGroupCopy("family")).toMatchObject({ title: "New person", create: "Add person" });
-    expect(newGroupCopy("things")).toMatchObject({ title: "New group", create: "Create group" });
+    expect(newGroupCopy("family", ENGLISH)).toMatchObject({ title: "New person", create: "Add person" });
+    expect(newGroupCopy("things", ENGLISH)).toMatchObject({ title: "New group", create: "Create group" });
     expect(newGroupBody({ kind: "family", name: " Sam ", familyRole: "teen", monogram: "XX" })).toEqual({
       kind: "family",
       name: "Sam",
@@ -47,8 +48,8 @@ describe("adding a group", () => {
 
   it("keeps a monogram to four capitals and suggests one from the name", () => {
     expect(normalizeMonogram("tvroom")).toBe("TVRO");
-    expect(monogramPlaceholder(" consoles")).toBe("CO");
-    expect(monogramPlaceholder("")).toBe("e.g. TV");
+    expect(monogramPlaceholder(" consoles", ENGLISH)).toBe("CO");
+    expect(monogramPlaceholder("", ENGLISH)).toBe("e.g. TV");
   });
 });
 
@@ -94,13 +95,13 @@ describe("editing a group", () => {
       rule("r-other", "Other", "category", { groupIds: ["g2"], targetIds: [4] }),
       rule("countries", "Block countries", "domain", { builtIn: "countries" }),
     ];
-    expect(blockButtonChoices(group(), rules)).toEqual([
-      { value: "", label: groupEditCopy().blockButtonAll },
+    expect(blockButtonChoices(group(), rules, ENGLISH)).toEqual([
+      { value: "", label: groupEditCopy(ENGLISH).blockButtonAll },
       { value: "r-video", label: "TV video" },
       { value: "r-screens", label: "Screens" },
       { value: "r-tiktok", label: "No TikTok" },
     ]);
-    expect(groupEditCopy().blockButton).toBe("Block button default");
+    expect(groupEditCopy(ENGLISH).blockButton).toBe("Block button default");
   });
 
   it("locks the role of a member with a personal login, not the recovery account's", () => {
@@ -109,15 +110,15 @@ describe("editing a group", () => {
   });
 
   it("says what deleting does before it happens", () => {
-    expect(deleteGroupConfirm(group())).toMatchObject({
+    expect(deleteGroupConfirm(group(), undefined, ENGLISH)).toMatchObject({
       title: "Delete Sam?",
       body: "Rules only Sam uses are deleted, and its devices become Unassigned until you assign them. A linked login stays.",
       confirm: "Delete group",
       cancel: "Cancel",
     });
-    expect(deleteGroupConfirm(group(), 0).body).toBe("Its devices become Unassigned until you assign them. A linked login stays.");
-    expect(deleteGroupConfirm(group(), 1).body).toMatch(/^The 1 rule only Sam uses is deleted, and its devices/);
-    expect(deleteGroupConfirm(group(), 3).body).toMatch(/^The 3 rules only Sam uses are deleted/);
+    expect(deleteGroupConfirm(group(), 0, ENGLISH).body).toBe("Its devices become Unassigned until you assign them. A linked login stays.");
+    expect(deleteGroupConfirm(group(), 1, ENGLISH).body).toMatch(/^The 1 rule only Sam uses is deleted, and its devices/);
+    expect(deleteGroupConfirm(group(), 3, ENGLISH).body).toMatch(/^The 3 rules only Sam uses are deleted/);
   });
 
   it("counts only the rules the server deletes with a group: its own, never a shared or built-in one", () => {
@@ -140,13 +141,13 @@ describe("editing a group", () => {
   });
 
   it("names an open card's Details link for its group", () => {
-    expect(groupCardCopy().detailsLabel("Sam")).toBe("Details for Sam");
+    expect(groupCardCopy(ENGLISH).detailsLabel("Sam")).toBe("Details for Sam");
   });
 
   it("heads a group's detail page with its role, or as a device group", () => {
-    expect(groupDetailSub(group({ familyRole: "teen" }))).toBe("Teen");
-    expect(groupDetailSub(group({ familyRole: null }))).toBe("Family member");
-    expect(groupDetailSub(group({ kind: "things", familyRole: null }))).toBe("Device group");
+    expect(groupDetailSub(group({ familyRole: "teen" }), ENGLISH)).toBe("Teen");
+    expect(groupDetailSub(group({ familyRole: null }), ENGLISH)).toBe("Family member");
+    expect(groupDetailSub(group({ kind: "things", familyRole: null }), ENGLISH)).toBe("Device group");
   });
 });
 
@@ -154,16 +155,16 @@ describe("the Edit sheet", () => {
   it("starts from the group, with its own endpoint shown in full", () => {
     expect(groupEditSheetDraft(group({ dohOverrideUrl: null }))).toMatchObject({ name: "Sam", familyRole: "child", doh: "default", url: "" });
     expect(groupEditSheetDraft(group({ dohOverrideUrl: "https://dns.nextdns.io/abc123" }))).toMatchObject({ doh: "custom", url: "https://dns.nextdns.io/abc123" });
-    expect(groupEditCopy().title("Sam")).toBe("Edit Sam");
+    expect(groupEditCopy(ENGLISH).title("Sam")).toBe("Edit Sam");
   });
 
   it("names what stops a save, in the design's words", () => {
-    expect(groupEditError({ name: " ", doh: "default", url: "" })).toBe("Give it a name.");
-    expect(groupEditError({ name: "Sam", doh: "default", url: "anything" })).toBeNull();
-    expect(groupEditError({ name: "Sam", doh: "custom", url: "  " })).toBe("Paste an https:// endpoint, or use the household default.");
-    expect(groupEditError({ name: "Sam", doh: "custom", url: "http://dns.example.com" })).toBe("The endpoint must start with https://");
-    expect(groupEditError({ name: "Sam", doh: "custom", url: "https://" })).toBe("The endpoint must start with https://");
-    expect(groupEditError({ name: "Sam", doh: "custom", url: " https://dns.example.com/q " })).toBeNull();
+    expect(groupEditError({ name: " ", doh: "default", url: "" }, ENGLISH)).toBe("Give it a name.");
+    expect(groupEditError({ name: "Sam", doh: "default", url: "anything" }, ENGLISH)).toBeNull();
+    expect(groupEditError({ name: "Sam", doh: "custom", url: "  " }, ENGLISH)).toBe("Paste an https:// endpoint, or use the household default.");
+    expect(groupEditError({ name: "Sam", doh: "custom", url: "http://dns.example.com" }, ENGLISH)).toBe("The endpoint must start with https://");
+    expect(groupEditError({ name: "Sam", doh: "custom", url: "https://" }, ENGLISH)).toBe("The endpoint must start with https://");
+    expect(groupEditError({ name: "Sam", doh: "custom", url: " https://dns.example.com/q " }, ENGLISH)).toBeNull();
   });
 
   it("sends a resolver call only when the DNS choice changed", () => {

@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatHhmm } from "./display";
 
 /**
@@ -48,7 +48,7 @@ export function timelineBandLook(band: Pick<TimelineBand, "kind" | "tone" | "dim
 const DIM_OPACITY = 0.35;
 
 /** The hour labels under the bar, left to right: "12 AM", "6 AM", "Noon", "6 PM", "12 AM", or "00:00" to "00:00" on a 24-hour clock. */
-export function timelineHourLabels(words: Words = ENGLISH): readonly string[] {
+export function timelineHourLabels(words: Words): readonly string[] {
   return [0, 6, 12, 18, 24].map((hour) => (hour === 12 && words.hour12 ? words.t("time.noon") : clock(hour * 60, words)));
 }
 
@@ -61,7 +61,7 @@ const HOUR_CHOICES = [[0, 1, 2, 3, 4], [0, 2, 4], [0, 4]] as const;
  * a phone's bar and run together, so the inner ones go: first 6 AM and 6 PM, then noon. Until the
  * bar and every label are measured, all five, as before.
  */
-export function timelineHours(width: number, labelWidths: readonly number[], gap = 8, words: Words = ENGLISH): readonly string[] {
+export function timelineHours(width: number, labelWidths: readonly number[], gap = 8, words: Words): readonly string[] {
   const hours = timelineHourLabels(words);
   if (!(width > 0) || labelWidths.length !== hours.length || labelWidths.some((labelWidth) => !(labelWidth > 0))) return hours;
   const fits = (choice: readonly number[]) => choice.reduce((sum, index) => sum + labelWidths[index]!, 0) + gap * (choice.length - 1) <= width;
@@ -80,7 +80,7 @@ function clock(minutes: number, words: Words): string {
 }
 
 /** "9:30 PM–6:45 AM" for a band. */
-export function bandTimes(band: Pick<TimelineBand, "from" | "to" | "times">, words: Words = ENGLISH): string {
+export function bandTimes(band: Pick<TimelineBand, "from" | "to" | "times">, words: Words): string {
   return band.times ?? `${clock(band.from, words)}–${clock(band.to, words)}`;
 }
 
@@ -90,7 +90,7 @@ export function timelineRank(band: Pick<TimelineBand, "kind">): number {
 }
 
 /** One legend entry per window, joining its evening and morning pieces. */
-export function timelineLegend(bands: TimelineBand[], words: Words = ENGLISH): { kind: TimelineBand["kind"]; tone?: number; label: string; source: string; times: string }[] {
+export function timelineLegend(bands: TimelineBand[], words: Words): { kind: TimelineBand["kind"]; tone?: number; label: string; source: string; times: string }[] {
   const items: { kind: TimelineBand["kind"]; tone?: number; label: string; source: string; times: string }[] = [];
   for (const band of bands) {
     if (band.kind === "faded") continue;

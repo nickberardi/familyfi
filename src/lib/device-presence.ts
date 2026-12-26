@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatLogWhen } from "./sync-copy";
 import type { Device } from "./types";
 
@@ -16,7 +16,7 @@ export function effectivePresence(device: Pick<Device, "presence" | "presenceChe
   return "stale_offline";
 }
 
-export function presenceLabel(presence: Presence, { t }: Words = ENGLISH): string {
+export function presenceLabel(presence: Presence, { t }: Words): string {
   if (presence === "online") return t("devices.presenceOnline");
   if (presence === "offline") return t("devices.presenceOffline");
   if (presence === "stale_online") return t("devices.presenceStaleOnline");
@@ -24,7 +24,7 @@ export function presenceLabel(presence: Presence, { t }: Words = ENGLISH): strin
   return t("devices.presenceUnknown");
 }
 
-export function connectionLabel(type: Device["connectionType"], { t }: Words = ENGLISH): string | null {
+export function connectionLabel(type: Device["connectionType"], { t }: Words): string | null {
   if (type === "wired") return t("devices.connectionWired");
   if (type === "wireless") return t("devices.connectionWireless");
   if (type === "vpn") return t("devices.connectionVpn");
@@ -32,7 +32,7 @@ export function connectionLabel(type: Device["connectionType"], { t }: Words = E
   return null;
 }
 
-export function presenceSummary(device: Device, timezone: string, now: Date, words: Words = ENGLISH): string {
+export function presenceSummary(device: Device, timezone: string, now: Date, words: Words): string {
   const { t } = words;
   const presence = effectivePresence(device, now);
   const when = (iso: string) => ({ time: formatLogWhen(iso, timezone, words) });

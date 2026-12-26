@@ -248,7 +248,7 @@ export const HOUSE_RADIUS_CHOICES = [100, 200, 300, 500, 1000, 2000, 5000] as co
 export { HOUSE_RADIUS_DEFAULT_METERS } from "./house-radius";
 
 /** A house area's size in both units, so a family in either reads it: "200 m (about 660 ft)". */
-export function houseRadiusLabel(meters: number, words: Words = ENGLISH): string {
+export function houseRadiusLabel(meters: number, words: Words): string {
   const feet = Math.round((meters * 3.28084) / 10) * 10;
   const metric = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
   const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString(dateLocale(words))} ft`;

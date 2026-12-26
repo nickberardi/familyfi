@@ -53,7 +53,7 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date, wor
   const them = name ?? "your child";
   const thing = text(data.t);
   const minutes = typeof data.m === "number" && Number.isInteger(data.m) && data.m > 0 ? data.m : null;
-  const allow = minutes ? `Allow ${minutesText(minutes)}` : null;
+  const allow = minutes ? `Allow ${minutesText(minutes, words)}` : null;
   const end = typeof data.e === "number" && Number.isFinite(data.e) ? data.e * 1000 : null;
   if (data.a === "pause") {
     // A pause that ends before the length runs out is only ended, which the sheet offers as Unblock: the app answers.
@@ -62,8 +62,8 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date, wor
       sign: "pause",
       line: thing ? `${thing} is blocked` : name ? `${name} is paused` : "Paused",
       title: thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`,
-      asked: minutes ? `for ${minutesText(minutes)}` : null,
-      body: fits ? `Yes ${thing ? `unblocks ${thing}` : `unpauses ${them}`} for ${minutesText(minutes!)}.` : "Open FamilyFi to answer.",
+      asked: minutes ? `for ${minutesText(minutes, words)}` : null,
+      body: fits ? `Yes ${thing ? `unblocks ${thing}` : `unpauses ${them}`} for ${minutesText(minutes!, words)}.` : "Open FamilyFi to answer.",
       allow: fits ? allow : null,
     };
   }
@@ -81,7 +81,7 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date, wor
     sign: (rule && windowSign(rule)) || "clock",
     line,
     title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for`,
-    asked: minutes ? lengthText(minutes) : thing ? null : "more time",
+    asked: minutes ? lengthText(minutes, words) : thing ? null : "more time",
     body: until ? (thing ? `Yes lifts ${rule} on ${thing} until ${until}.` : `Yes gives ${them} until ${until}.`) : "Open FamilyFi to answer.",
     allow: until ? allow : null,
   };

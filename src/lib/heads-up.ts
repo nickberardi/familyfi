@@ -169,7 +169,7 @@ export function headsUpNotices(
 type NoticeWords = { title: string; lateTitle: string; body: string };
 
 function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number, words: Words): NoticeWords {
-  const lead = minutesText(minutes);
+  const lead = minutesText(minutes, words);
   const at = formatShortClock(block.from, timeZone, words);
   const stops = voice === "apps" ? `Your apps pause at ${at}.` : `Your internet pauses at ${at}.`;
   if (block.afterExtraTime) {
@@ -181,7 +181,7 @@ function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, 
 }
 
 function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number, words: Words): NoticeWords {
-  const lead = minutesText(minutes);
+  const lead = minutesText(minutes, words);
   const at = formatShortClock(block.to!, timeZone, words);
   const back = voice === "apps" ? `Your apps are back at ${at}.` : `Your internet is back at ${at}.`;
   if (block.endPause) return { title: `Your pause ends in ${lead}`, lateTitle: `Your pause ends at ${at}`, body: back };

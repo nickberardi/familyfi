@@ -1,5 +1,5 @@
 import { listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { Group } from "./types";
 
 /**
@@ -7,7 +7,7 @@ import type { Group } from "./types";
  * is blocked, who is in a no-internet window and whose card reads Limited (a rule blocks part of
  * their internet, `limited` holds their group ids), or says everyone is online.
  */
-export function groupPageTitle(kind: Group["kind"], { t }: Words = ENGLISH): string {
+export function groupPageTitle(kind: Group["kind"], { t }: Words): string {
   return kind === "family" ? t("groups.pageFamily") : t("groups.pageThings");
 }
 
@@ -15,7 +15,7 @@ export function groupPageSummary(
   kind: Group["kind"],
   groups: Pick<Group, "id" | "kind" | "name" | "access">[],
   limited: ReadonlySet<string> = new Set(),
-  words: Words = ENGLISH,
+  words: Words,
 ): string {
   const { t } = words;
   if (kind === "things") return t("groups.pageThingsSummary");
@@ -36,7 +36,7 @@ export function groupPageSummary(
 }
 
 /** An open card's action row under its marks. */
-export function groupCardCopy({ t }: Words = ENGLISH) {
+export function groupCardCopy({ t }: Words) {
   return {
     /** An open card's way to close, since its header button takes the caret's corner. */
     showLess: t("groups.cardShowLess"),

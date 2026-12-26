@@ -1,5 +1,5 @@
 import { listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatHourMinute } from "./clock";
 import { formatClock, nextClockOnDays, relativeDayLabel } from "./display";
 import type { BlockingRule, GroupLiftState } from "./group-actions";
@@ -48,12 +48,12 @@ const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
  * all internet on every device in the group, so the copy names that scope and the devices.
  */
 
-export function pauseSheetTitle({ name }: Pick<Group, "name">, mode: PauseSheetMode, { t }: Words = ENGLISH): string {
+export function pauseSheetTitle({ name }: Pick<Group, "name">, mode: PauseSheetMode, { t }: Words): string {
   return mode === "extend" ? t("groups.blockSheetTitleMore", { name }) : t("groups.blockSheetTitle", { name });
 }
 
 /** `deviceNames` are the group's devices' known names; the first one names the devices. */
-export function pauseSheetBody(group: Pick<Group, "kind" | "deviceCount">, mode: PauseSheetMode, deviceNames: string[] = [], { t }: Words = ENGLISH): string {
+export function pauseSheetBody(group: Pick<Group, "kind" | "deviceCount">, mode: PauseSheetMode, deviceNames: string[] = [], { t }: Words): string {
   if (mode === "extend") return t("groups.blockSheetBodyMore");
   const { deviceCount } = group;
   const device = deviceNames.find((name) => name.trim())?.trim();
@@ -83,7 +83,7 @@ export function pauseSheetOptions(
   mode: PauseSheetMode,
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): PauseSheetOption[] {
   const { t } = words;
   // Extend adds to a timed pause; an open-ended one has nothing to add to, so it re-pauses.
@@ -118,7 +118,7 @@ export function pauseSheetOptions(
 }
 
 /** A group's option for a custom choice: back at the end of the time chosen. */
-export function pauseSheetCustom(group: Pick<Group, "suspension">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
+export function pauseSheetCustom(group: Pick<Group, "suspension">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words): PauseSheetOption | null {
   const extending = mode === "extend" && group.suspension.active && Boolean(group.suspension.until);
   return customOption(custom, extending ? group.suspension.until : null, "groups.sheetNoteBackAt", timezone, now, words);
 }
@@ -128,11 +128,11 @@ export function pauseSheetCustom(group: Pick<Group, "suspension">, custom: Custo
  * copy says the rule stops blocking rather than that internet goes off.
  */
 
-export function rulePauseSheetTitle(rule: Pick<Rule, "name">, mode: PauseSheetMode, { t }: Words = ENGLISH): string {
+export function rulePauseSheetTitle(rule: Pick<Rule, "name">, mode: PauseSheetMode, { t }: Words): string {
   return mode === "extend" ? t("groups.ruleSheetTitleMore", { rule: rule.name }) : t("groups.ruleSheetTitle", { rule: rule.name });
 }
 
-export function rulePauseSheetBody(rule: Pick<Rule, "groupIds" | "scope"> & Partial<Pick<Rule, "builtIn">>, mode: PauseSheetMode, { t }: Words = ENGLISH): string {
+export function rulePauseSheetBody(rule: Pick<Rule, "groupIds" | "scope"> & Partial<Pick<Rule, "builtIn">>, mode: PauseSheetMode, { t }: Words): string {
   if (mode === "extend") return t("groups.ruleSheetBodyMore");
   if (rule.builtIn === "quarantine") return t("groups.ruleSheetQuarantine");
   if (rule.builtIn === "dns") return rule.scope === "network" ? t("groups.ruleSheetDnsNetworks") : t("groups.ruleSheetDnsGroups");
@@ -147,8 +147,8 @@ export function rulePauseSheetOptions(
   mode: PauseSheetMode,
   timezone: string,
   now: Date,
-  wording?: "unblock",
-  words: Words = ENGLISH,
+  wording: "unblock" | undefined,
+  words: Words,
 ): PauseSheetOption[] {
   const { t } = words;
   const extending = mode === "extend" && rule.pause.active && Boolean(rule.pause.until);
@@ -184,7 +184,7 @@ export function rulePauseSheetOptions(
 }
 
 /** A rule's option for a custom choice: blocks again at the end of the time chosen. */
-export function rulePauseSheetCustom(rule: Pick<Rule, "pause">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
+export function rulePauseSheetCustom(rule: Pick<Rule, "pause">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words): PauseSheetOption | null {
   const extending = mode === "extend" && rule.pause.active && Boolean(rule.pause.until);
   return customOption(custom, extending ? rule.pause.until : null, "groups.sheetNoteBlocksAgainAt", timezone, now, words);
 }
@@ -196,11 +196,11 @@ export function rulePauseSheetCustom(rule: Pick<Rule, "pause">, custom: CustomPa
  * (`standingRule`). `blocking` is `rulesToUnblock`, longest first.
  */
 
-export function unblockSheetTitle({ name }: Pick<Group, "name">, mode: PauseSheetMode, { t }: Words = ENGLISH): string {
+export function unblockSheetTitle({ name }: Pick<Group, "name">, mode: PauseSheetMode, { t }: Words): string {
   return mode === "extend" ? t("groups.unblockSheetTitleMore", { name }) : t("groups.unblockSheetTitle", { name });
 }
 
-export function unblockSheetBody(group: Pick<Group, "name" | "suspension">, blocking: Pick<BlockingRule, "name">[], mode: PauseSheetMode, words: Words = ENGLISH): string {
+export function unblockSheetBody(group: Pick<Group, "name" | "suspension">, blocking: Pick<BlockingRule, "name">[], mode: PauseSheetMode, words: Words): string {
   const { t } = words;
   if (mode === "extend") return t("groups.unblockSheetBodyMore");
   const { name } = group;
@@ -221,7 +221,7 @@ export function unblockSheetOptions(
   mode: PauseSheetMode,
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): PauseSheetOption[] {
   const { t } = words;
   if (mode === "extend") {
@@ -244,7 +244,7 @@ export function unblockSheetOptions(
 }
 
 /** An unblock's option for a custom choice: its rules block again at the end of the time chosen. */
-export function unblockSheetCustom(unblock: GroupLiftState | null, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
+export function unblockSheetCustom(unblock: GroupLiftState | null, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words): PauseSheetOption | null {
   return customOption(custom, mode === "extend" ? (unblock?.until ?? null) : null, "groups.sheetNoteBlocksAgainAt", timezone, now, words);
 }
 
@@ -254,19 +254,19 @@ export function unblockSheetCustom(unblock: GroupLiftState | null, custom: Custo
  */
 
 /** A rule's sheet for one group; from the card's dropdown it reads as an unblock (`wording`), on the group's page as a pause. */
-export function groupRuleSheetTitle(group: Pick<Group, "name">, name: string, mode: PauseSheetMode, wording?: "unblock", { t }: Words = ENGLISH): string {
+export function groupRuleSheetTitle(group: Pick<Group, "name">, name: string, mode: PauseSheetMode, wording: "unblock" | undefined, { t }: Words): string {
   const values = { rule: name, name: group.name };
   if (mode === "extend") return wording === "unblock" ? t("groups.groupRuleSheetTitleUnblockMore", values) : t("groups.groupRuleSheetTitlePauseMore", values);
   return wording === "unblock" ? t("groups.groupRuleSheetTitleUnblock", values) : t("groups.groupRuleSheetTitlePause", values);
 }
 
-export function groupRuleSheetBody(group: Pick<Group, "name">, name: string, mode: PauseSheetMode, wording?: "unblock", { t }: Words = ENGLISH): string {
+export function groupRuleSheetBody(group: Pick<Group, "name">, name: string, mode: PauseSheetMode, wording: "unblock" | undefined, { t }: Words): string {
   if (mode === "extend") return wording === "unblock" ? t("groups.groupRuleSheetBodyUnblockMore", { rule: name }) : t("groups.ruleSheetBodyMore");
   return t("groups.groupRuleSheetBody", { rule: name, name: group.name });
 }
 
 /** "For 45 minutes", "For an hour", "For 2 hours 30 minutes", "Until 9:00 PM". */
-export function customPauseLabel(custom: CustomPause, words: Words = ENGLISH): string {
+export function customPauseLabel(custom: CustomPause, words: Words): string {
   const { t } = words;
   if (custom.kind === "until") {
     return t("groups.sheetUntilTime", { time: formatHourMinute(Number(custom.clock.slice(0, 2)), Number(custom.clock.slice(3, 5)), words) });
@@ -279,7 +279,7 @@ export function customPauseLabel(custom: CustomPause, words: Words = ENGLISH): s
  * already says the same, then the quick options with For… and Until… before Until I resume. `words`
  * are those the options were written in, since the one with no end time is told by its note.
  */
-export function withCustomChoices(options: PauseSheetOption[], recent: PauseSheetOption | null, { t }: Words = ENGLISH): PauseSheetChoice[] {
+export function withCustomChoices(options: PauseSheetOption[], recent: PauseSheetOption | null, { t }: Words): PauseSheetChoice[] {
   const noEndTime = (option: PauseSheetOption) => option.note === t("groups.sheetNoEndTime");
   // The option with no end time comes last on every sheet: Pause's and Block's, and Unblock's
   // "Until I resume" when a rule blocking now has no end of its own.
@@ -296,7 +296,7 @@ export function withCustomChoices(options: PauseSheetOption[], recent: PauseShee
 }
 
 /** An answer to a child's ask for a time of the parent's own (`askSheetCustom`): the rule is lifted until then. */
-export function askSheetCustomOption(custom: CustomPause, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
+export function askSheetCustomOption(custom: CustomPause, timezone: string, now: Date, words: Words): PauseSheetOption | null {
   return customOption(custom, null, "groups.sheetNoteUntil", timezone, now, words);
 }
 

@@ -194,7 +194,7 @@ export const ASK_LENGTH_TITLE = "How long";
 
 /** What a screen reader says of the third segment once the child picked a length there: "Change length, 1 hour 30 minutes chosen". */
 export function askLengthChosenLabel(minutes: number): string {
-  return `Change length, ${minutesText(minutes)} chosen`;
+  return `Change length, ${minutesText(minutes, ENGLISH)} chosen`;
 }
 
 /** Whether FamilyFi takes this many minutes as an ask. */
@@ -206,13 +206,13 @@ export function askLengthAllowed(minutes: number): boolean {
 export function askLengthChoices(): { value: AskLength; label: string }[] {
   const choices: { value: AskLength; label: string }[] = [];
   for (let minutes = ASK_LENGTH_STEP; minutes <= ASK_MINUTES.max; minutes += ASK_LENGTH_STEP) {
-    if (askLengthAllowed(minutes)) choices.push({ value: minutes, label: minutesText(minutes) });
+    if (askLengthAllowed(minutes)) choices.push({ value: minutes, label: minutesText(minutes, ENGLISH) });
   }
   return choices;
 }
 
 /** What the child's app says of a length FamilyFi would not take: "You can ask for 5 minutes to 4 hours." */
-export const ASK_LENGTH_REFUSAL = `You can ask for ${minutesText(ASK_MINUTES.min)} to ${minutesText(ASK_MINUTES.max)}.`;
+export const ASK_LENGTH_REFUSAL = `You can ask for ${minutesText(ASK_MINUTES.min, ENGLISH)} to ${minutesText(ASK_MINUTES.max, ENGLISH)}.`;
 
 /** A child can ask again this long after a no, when FamilyFi does not say (`againAt`). */
 export const ASK_AGAIN_AFTER = 30;
@@ -714,10 +714,10 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           sign: "waiting",
           text:
             withLength && ask.minutes
-              ? `You asked for ${lengthText(ask.minutes)} at ${clock(ask.at, words)}. Waiting for an answer.`
+              ? `You asked for ${lengthText(ask.minutes, words)} at ${clock(ask.at, words)}. Waiting for an answer.`
               : // Unblocked for a time, not more of it: "2 hours".
                 withLength && ask.unblockFor
-                ? `You asked for ${minutesText(ask.unblockFor)} at ${clock(ask.at, words)}. Waiting for an answer.`
+                ? `You asked for ${minutesText(ask.unblockFor, words)} at ${clock(ask.at, words)}. Waiting for an answer.`
               : voice.endWaiting(clock(ask.at, words)),
         },
       };
@@ -871,8 +871,8 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
         title: `Allowed until ${clock(until, words)}`,
         detail: asked
           ? asked.by
-            ? `${asked.by} said yes to ${lengthText(asked.minutes)}`
-            : `You got ${lengthText(asked.minutes)}`
+            ? `${asked.by} said yes to ${lengthText(asked.minutes, words)}`
+            : `You got ${lengthText(asked.minutes, words)}`
           : by
             ? `${by} said yes`
             : `${window.label} is off for now`,
@@ -1035,7 +1035,7 @@ export function topAnswer({ day, voice }: DayStory, words: Words = ENGLISH): Top
 /** "Dad said yes to 30 more minutes.", "Dad said yes.", or with no name "Bedtime is off for now." */
 function extendedSentence(day: Extract<Day, { kind: "extended" }>, voice: DayVoice): string {
   if (!day.by) return day.pause ? voice.unpausedByNoOne : `${day.window.label} is off for now.`;
-  return day.minutes ? `${day.by} said yes to ${lengthText(day.minutes)}.` : `${day.by} said yes.`;
+  return day.minutes ? `${day.by} said yes to ${lengthText(day.minutes, ENGLISH)}.` : `${day.by} said yes.`;
 }
 
 /** A Thing's tile: its one word, the line under it, and its colour. */

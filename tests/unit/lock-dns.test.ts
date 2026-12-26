@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { ENCRYPTED_DNS_SERVICES, encryptedDnsAddresses, encryptedDnsHosts, encryptedDnsSummary } from "@/lib/encrypted-dns";
 import { groupHeaderActions, groupStatus } from "@/lib/group-actions";
 import { fromLockDnsRule, lockDnsDirty, lockDnsOpenLabel, lockDnsSummary, lockDnsWrites, validateLockDnsDraft } from "@/lib/lock-dns";
@@ -374,8 +375,8 @@ describe("Lock DNS on the clients", () => {
   it("never blocks the group it covers: its status, button and rule list leave it out", () => {
     const kid = group("kid");
     expect(groupScopedRules([lockDns], "kid")).toEqual([]);
-    expect(groupStatus(kid, [lockDns], "America/New_York", now).tone).toBe("on");
-    expect(groupHeaderActions(kid, [lockDns], "America/New_York", now).action.run).toBe("block");
+    expect(groupStatus(kid, [lockDns], "America/New_York", now, ENGLISH).tone).toBe("on");
+    expect(groupHeaderActions(kid, [lockDns], "America/New_York", now, ENGLISH).action.run).toBe("block");
   });
 
   it("lists on Rules for its groups, without counting as a rule that filters them", () => {
@@ -388,8 +389,8 @@ describe("Lock DNS on the clients", () => {
   it("says an allowance lets a group use any DNS server, never that it unblocks it", () => {
     const allowed = { ...lockDns, groupPauses: [{ groupId: "kid", pause: { active: true, until: null, kind: "allow" as const, by: null } }] };
     expect(ruleGroupStateLines(allowed, { kid: "Emma" }, "America/New_York", now)).toEqual(["Allowed for Emma until resumed"]);
-    expect(rulePauseSheetBody(lockDns, "pause")).toBe("The groups it covers can use any DNS server until it ends. Their rules and pauses stay as they are.");
-    expect(rulePauseSheetBody({ ...lockDns, scope: "network" }, "pause")).toBe(
+    expect(rulePauseSheetBody(lockDns, "pause", ENGLISH)).toBe("The groups it covers can use any DNS server until it ends. Their rules and pauses stay as they are.");
+    expect(rulePauseSheetBody({ ...lockDns, scope: "network" }, "pause", ENGLISH)).toBe(
       "Everything on its networks can use any DNS server until it ends. Other rules, and any pause on a group, stay as they are.",
     );
   });

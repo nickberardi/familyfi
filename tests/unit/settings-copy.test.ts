@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { HOUSE_AREA_COPY, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
 import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
@@ -173,9 +174,9 @@ describe("the house area card", () => {
   });
 
   it("names each size in metres and feet, keeping a size set elsewhere on offer", () => {
-    expect(houseRadiusLabel(200)).toBe("200 m (about 660 ft)");
-    expect(houseRadiusLabel(1000)).toBe("1 km (about 3,280 ft)");
-    expect(houseRadiusLabel(5000)).toBe("5 km (about 3.1 mi)");
+    expect(houseRadiusLabel(200, ENGLISH)).toBe("200 m (about 660 ft)");
+    expect(houseRadiusLabel(1000, ENGLISH)).toBe("1 km (about 3,280 ft)");
+    expect(houseRadiusLabel(5000, ENGLISH)).toBe("5 km (about 3.1 mi)");
     expect(houseRadiusChoices(200).map((choice) => choice.value)).toEqual([100, 200, 300, 500, 1000, 2000, 5000]);
     expect(houseRadiusChoices(250).map((choice) => choice.value)).toEqual([100, 200, 250, 300, 500, 1000, 2000, 5000]);
   });

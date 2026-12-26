@@ -4,7 +4,7 @@
  * every client.
  */
 import { compareNames } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { effectivePresence } from "./device-presence";
 import { deviceKind, type DeviceKind } from "./display";
 import type { Device } from "./types";
@@ -93,7 +93,7 @@ const PHONE_KINDS: ReadonlySet<DeviceKind> = new Set(["phone", "tablet"]);
  * those online now in no group, phones and tablets first. Never the computer FamilyFi runs on, or a
  * device another paired app already runs on.
  */
-export function meCandidates(devices: Device[], now: Date, words: Words = ENGLISH): Device[] {
+export function meCandidates(devices: Device[], now: Date, words: Words): Device[] {
   const byName = compareNames(words);
   const rank = (device: Device) => (PHONE_KINDS.has(deviceKind(device.hostname)) ? 0 : 1);
   const online = (device: Device) => ["online", "stale_online"].includes(effectivePresence(device, now));
@@ -108,7 +108,7 @@ export function meCandidates(devices: Device[], now: Date, words: Words = ENGLIS
  * then phones and tablets, then by name. Never the computer FamilyFi runs on, or a device another
  * paired app already runs on.
  */
-export function meDeviceChoices(devices: Device[], groupId: string, words: Words = ENGLISH): Device[] {
+export function meDeviceChoices(devices: Device[], groupId: string, words: Words): Device[] {
   const byName = compareNames(words);
   const rank = (device: Device) => (device.groupId === groupId ? 0 : 2) + (PHONE_KINDS.has(deviceKind(device.hostname)) ? 0 : 1);
   return devices

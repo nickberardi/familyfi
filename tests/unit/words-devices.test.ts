@@ -51,26 +51,26 @@ const said = (copy: object, ...args: unknown[]) => strings(Object.values(copy).m
 
 describe("devices in words", () => {
   it("counts no devices, one and two", () => {
-    const joined = [1, 2].map((minutes) => deviceJoinedLine(device({ firstSeenAt: new Date(NOW.getTime() - minutes * 60_000).toISOString() }), NOW));
+    const joined = [1, 2].map((minutes) => deviceJoinedLine(device({ firstSeenAt: new Date(NOW.getTime() - minutes * 60_000).toISOString() }), NOW, ENGLISH));
     expect(joined).toEqual(["Joined 1 minute ago", "Joined 2 minutes ago"]);
     expect([0, 1, 2].map((count) => ENGLISH.t("devices.count", { count }))).toEqual(["0 devices", "1 device", "2 devices"]);
-    expect([0, 1, 2].map((count) => deviceBulkCopy().menuTitle(count))).toEqual(["Put 0 devices in", "Put 1 device in", "Put 2 devices in"]);
+    expect([0, 1, 2].map((count) => deviceBulkCopy(ENGLISH).menuTitle(count))).toEqual(["Put 0 devices in", "Put 1 device in", "Put 2 devices in"]);
   });
 
   it("asks about one device going offline and two", () => {
     const two = [device({ name: "iPad" }), device({ name: "Kindle", mac: "02:00:00:00:00:02" })];
-    expect(quarantineTurnOnCopy([])).toBeNull();
-    expect(quarantineTurnOnCopy(two.slice(0, 1))?.message).toContain("1 device isn’t in a group yet, so it goes offline as soon as quarantine is on: iPad.");
-    expect(quarantineTurnOnCopy(two)?.message).toContain("2 devices aren’t in a group yet, so they go offline as soon as quarantine is on: ");
+    expect(quarantineTurnOnCopy([], ENGLISH)).toBeNull();
+    expect(quarantineTurnOnCopy(two.slice(0, 1), ENGLISH)?.message).toContain("1 device isn’t in a group yet, so it goes offline as soon as quarantine is on: iPad.");
+    expect(quarantineTurnOnCopy(two, ENGLISH)?.message).toContain("2 devices aren’t in a group yet, so they go offline as soon as quarantine is on: ");
   });
 
   it("shows a name as it was typed, whatever is in it", () => {
-    expect(deviceName(device({ name: ODD }))).toBe(ODD);
-    expect(deviceGroupLabel(device({ name: ODD }))).toBe(`Group for ${ODD}`);
-    expect(deviceRemoveCopy(device({ name: ODD })).title).toBe(`Remove ${ODD}?`);
-    expect(deviceBulkCopy().put(2, { name: ODD })).toBe(`Put 2 in ${ODD}`);
-    expect(assignDevicesCopy({ name: ODD }).needsTitle).toBe(`${ODD} needs devices`);
-    expect(deviceGroupOptions([{ id: "g", name: ODD, kind: "things" }]).at(-1)?.label).toBe(`${ODD} (group)`);
+    expect(deviceName(device({ name: ODD }), ENGLISH)).toBe(ODD);
+    expect(deviceGroupLabel(device({ name: ODD }), ENGLISH)).toBe(`Group for ${ODD}`);
+    expect(deviceRemoveCopy(device({ name: ODD }), undefined, ENGLISH).title).toBe(`Remove ${ODD}?`);
+    expect(deviceBulkCopy(ENGLISH).put(2, { name: ODD })).toBe(`Put 2 in ${ODD}`);
+    expect(assignDevicesCopy({ name: ODD }, ENGLISH).needsTitle).toBe(`${ODD} needs devices`);
+    expect(deviceGroupOptions([{ id: "g", name: ODD, kind: "things" }], ENGLISH).at(-1)?.label).toBe(`${ODD} (group)`);
   });
 
   it("sorts and searches in the language given", () => {
@@ -87,7 +87,7 @@ describe("devices in words", () => {
     const suggested = (words: Words) => deviceSuggestions(loose, [{ id: "g", name: "Emma", kind: "family" }], words).map((item) => item.devices.map((each) => each.name));
     expect(suggested(ENGLISH)).toEqual([["Emma Östen", "Emma Zebra"]]);
     expect(suggested(swedish)).toEqual([["Emma Zebra", "Emma Östen"]]);
-    expect(familyfiCandidates(list, NOW, swedish).map((item) => item.hostname)).toEqual(familyfiCandidates(list, NOW).map((item) => item.hostname).reverse());
+    expect(familyfiCandidates(list, NOW, swedish).map((item) => item.hostname)).toEqual(familyfiCandidates(list, NOW, ENGLISH).map((item) => item.hostname).reverse());
   });
 
   it("takes every word from the language files", () => {

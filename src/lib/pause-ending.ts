@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import type { Group } from "./types";
 
 /**
@@ -17,7 +17,7 @@ export type PauseEndingNotice = {
 };
 
 /** The notice for a block ending at `until`, or null when it ends too soon for one. */
-export function pauseEndingNotice(group: Pick<Group, "name">, until: number, now: number, { t }: Words = ENGLISH): PauseEndingNotice | null {
+export function pauseEndingNotice(group: Pick<Group, "name">, until: number, now: number, { t }: Words): PauseEndingNotice | null {
   const at = until - PAUSE_ENDING_LEAD_MS;
   if (at <= now) return null;
   return {
@@ -28,7 +28,7 @@ export function pauseEndingNotice(group: Pick<Group, "name">, until: number, now
 }
 
 /** The notice for an unblock (the group's `groupUnblock`) ending at `until`, or null when it ends too soon for one. */
-export function allowanceEndingNotice(group: Pick<Group, "name">, until: number, now: number, { t }: Words = ENGLISH): PauseEndingNotice | null {
+export function allowanceEndingNotice(group: Pick<Group, "name">, until: number, now: number, { t }: Words): PauseEndingNotice | null {
   const at = until - PAUSE_ENDING_LEAD_MS;
   if (at <= now) return null;
   return {
