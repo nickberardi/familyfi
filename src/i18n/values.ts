@@ -2003,7 +2003,6 @@ export type EntryValues = {
   "me.permissionLocalNetwork": Nothing;
   "me.permissionCamera": Nothing;
   "me.permissionLocation": Nothing;
-  "me.permissionLocationAlways": Nothing;
   "me.thisIphone": Nothing;
   "me.thisIpad": Nothing;
   "me.thisPhone": Nothing;
@@ -2026,6 +2025,7 @@ export type EntryValues = {
   "me.askNothing": Nothing;
   "me.askUnreachable": Nothing;
   "me.askFailed": Nothing;
+  "me.askNotSent": { button: Shown };
   "me.lengthClose": Nothing;
   "me.lengthHours": Nothing;
   "me.lengthMinutes": Nothing;
@@ -2036,6 +2036,8 @@ export type EntryValues = {
   "me.thingsAwayBody": { device: Shown };
   "me.thingGone": Nothing;
   "me.unreachableBody": { device: Shown };
+  "me.serverOld": Nothing;
+  "me.serverOldBody": Nothing;
   "me.protectionOff": Nothing;
   "me.protectionOffScreenTime": Nothing;
   "me.protectionOffBody": Nothing;
@@ -2091,6 +2093,7 @@ export type EntryValues = {
   "me.housesAlreadyPaired": { device: Shown };
   "me.locationTitle": Nothing;
   "me.locationBody": { device: Shown };
+  "me.locationApps": Nothing;
   "me.locationPrivate": { device: Shown };
   "me.locationWithout": Nothing;
   "me.locationSettings": Nothing;
@@ -2103,6 +2106,10 @@ export type EntryValues = {
   "me.shieldSetByFamily": Nothing;
   "me.shieldAskNotice": Nothing;
   "me.headsUpSampleBlock": Nothing;
+  "me.spotChoose": Nothing;
+  "me.spotChooseAbout": Nothing;
+  "me.spotShow": Nothing;
+  "me.spotThing": Nothing;
   "phone.permissionLocalNetwork": Nothing;
   "phone.permissionCamera": Nothing;
   "phone.permissionLocation": Nothing;
@@ -3519,6 +3526,14 @@ export type EntryValues = {
   "tv.pairOffline": Nothing;
   "tv.pairLocalNetwork": Nothing;
   "tv.pairFailed": Nothing;
+  "tv.pairServerOld": Nothing;
+  "tv.pairNothingSetUp": Nothing;
+  "tv.joinTitle": Nothing;
+  "tv.joinBody": { home: Shown };
+  "tv.joinBodyNamed": { home: Shown; name: Shown };
+  "tv.joinNote": Nothing;
+  "tv.join": Nothing;
+  "tv.joinNot": Nothing;
   "tv.unreachableBody": Nothing;
   "waits.off": Nothing;
   "waits.never": Nothing;
@@ -3540,7 +3555,13 @@ export type EntryValues = {
   "watch.pickerHoursValue": { count: number };
   "watch.pickerMinutesValue": { count: number };
   "watch.pickerTooShort": Nothing;
-  "watch.countdownStartsDayAt": { block: Shown; day: Shown; time: Shown };
+  "watch.checking": Nothing;
+  "watch.checkingNamed": { name: Shown };
+  "watch.asked": Nothing;
+  "watch.more": Nothing;
+  "watch.nowUntil": { time: Shown };
+  "watch.startsInMinutes": { count: number; block: Shown };
+  "watch.serverNeedsUpdate": Nothing;
   "watch.countdownLeft": { block: Shown; line: Shown; left: Shown };
   "watch.countdownEnded": Nothing;
   "watch.nextName": Nothing;
@@ -3550,6 +3571,11 @@ export type EntryValues = {
   "watch.nextOpen": Nothing;
   "watch.nextNow": { block: Shown };
   "watch.nextSampleBlock": Nothing;
+  "watch.spotName": Nothing;
+  "watch.spotAbout": Nothing;
+  "watch.spotChooseAbout": Nothing;
+  "watch.spotShow": Nothing;
+  "watch.spotNotHere": Nothing;
   "watch.channelCountdowns": Nothing;
   "watch.channelCountdownsNote": Nothing;
   "watch.channelEnding": Nothing;
