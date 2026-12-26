@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 import { request } from "@/lib/api";
-import { CATEGORIES_COPY as COPY } from "@/lib/upstream-writes";
+import { categoriesCopy } from "@/lib/upstream-writes";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
 import { NewCategorySheet } from "@/components/upstream/NewCategorySheet";
@@ -11,6 +12,7 @@ import { ResolverCard } from "@/ui/ResolverCard";
 import { useUpstreamCategories } from "@/ui/use-upstream-categories";
 
 export default function CategoriesPage() {
+  const copy = categoriesCopy(useWords());
   const { household } = useAppData();
   const { categories, resolver, error, busy, load, checkAll, toggle } = useUpstreamCategories(request);
   const [newOpen, setNewOpen] = useState(false);
@@ -23,7 +25,7 @@ export default function CategoriesPage() {
 
   return (
     <>
-      <PageHeader title={COPY.title} sub={COPY.subtitle} actionLabel={COPY.newCategory} onAction={() => setNewOpen(true)} />
+      <PageHeader title={copy.title} sub={copy.subtitle} actionLabel={copy.newCategory} onAction={() => setNewOpen(true)} />
       <div className="flex flex-col gap-4 px-4 py-4 md:px-6">
         <CategoriesStance />
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { domainVerdict, domainVerdictStyle, verdictDetailText, type UpstreamCheckRow, type UpstreamDomainRow } from "@/lib/upstream";
 
 function domain(overrides: Partial<UpstreamDomainRow> = {}): Pick<UpstreamDomainRow, "domain" | "removed"> {
@@ -55,13 +56,13 @@ describe("domainVerdict", () => {
 
 describe("domainVerdictStyle", () => {
   it("shares the same labels as the category-level verdict chip", () => {
-    expect(domainVerdictStyle(domain(), check([{ domain: "example.com", blocked: true }])).label).toBe(
+    expect(domainVerdictStyle(domain(), check([{ domain: "example.com", blocked: true }]), ENGLISH).label).toBe(
       "Blocked upstream",
     );
-    expect(domainVerdictStyle(domain(), check([{ domain: "example.com", blocked: false }])).label).toBe(
+    expect(domainVerdictStyle(domain(), check([{ domain: "example.com", blocked: false }]), ENGLISH).label).toBe(
       "Not blocked",
     );
-    expect(domainVerdictStyle(domain(), null).label).toBe("Not checked");
+    expect(domainVerdictStyle(domain(), null, ENGLISH).label).toBe("Not checked");
   });
 });
 
@@ -73,6 +74,6 @@ it("describes a multi-server count as consensus rather than a device-wide answer
         { address: "192.0.2.54", verdict: "open", error: null },
       ] }],
   };
-  expect(verdictDetailText(measured)).toBe("0 of 1 test domains blocked by every required DNS server");
+  expect(verdictDetailText(measured, ENGLISH)).toBe("0 of 1 test domains blocked by every required DNS server");
   expect(domainVerdict(domain(), measured)).toBe("unknown");
 });

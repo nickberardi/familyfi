@@ -1,7 +1,7 @@
 /** Client-safe types and presentation for upstream categories. */
 
 import { weekdayName } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { PlainKey, Words } from "@/i18n/words";
 import { formatHhmm, relativeDayLabel } from "@/lib/display";
 import { isWindowActive, type RuleWindowSpec } from "@/lib/rule-windows";
 
@@ -86,35 +86,39 @@ type VerdictStyle = {
   line: string;
 };
 
-const VERDICT: Record<UpstreamVerdictValue, VerdictStyle> = {
+const VERDICT: Record<UpstreamVerdictValue, Omit<VerdictStyle, "label"> & { label: PlainKey }> = {
   blocked: {
-    label: "Blocked upstream",
+    label: "settings.verdictBlocked",
     ink: "var(--ff-verdict-blocked-ink)",
     fill: "var(--ff-verdict-blocked-fill)",
     line: "var(--ff-verdict-blocked-line)",
   },
   partial: {
-    label: "Partially blocked",
+    label: "settings.verdictPartial",
     ink: "var(--ff-verdict-partial-ink)",
     fill: "var(--ff-verdict-partial-fill)",
     line: "var(--ff-verdict-partial-line)",
   },
   open: {
-    label: "Not blocked",
+    label: "settings.verdictOpen",
     ink: "var(--ff-verdict-open-ink)",
     fill: "var(--ff-verdict-open-fill)",
     line: "var(--ff-verdict-open-line)",
   },
   unknown: {
-    label: "Not checked",
+    label: "settings.verdictUnknown",
     ink: "var(--ff-verdict-unknown-ink)",
     fill: "var(--ff-verdict-unknown-fill)",
     line: "var(--ff-verdict-unknown-line)",
   },
 };
 
-export function verdictStyle(check: Pick<UpstreamCheckRow, "verdict"> | null): VerdictStyle {
-  return VERDICT[check?.verdict ?? "unknown"];
+export function verdictStyle(check: Pick<UpstreamCheckRow, "verdict"> | null, words: Words): VerdictStyle {
+  return styleOf(check?.verdict ?? "unknown", words);
+}
+
+function styleOf(verdict: UpstreamVerdictValue, { t }: Words): VerdictStyle {
+  return { ...VERDICT[verdict], label: t(VERDICT[verdict].label) };
 }
 
 /**
@@ -140,8 +144,9 @@ export function domainVerdict(
 export function domainVerdictStyle(
   domain: Pick<UpstreamDomainRow, "domain" | "removed">,
   check: UpstreamCheckRow | null,
+  words: Words,
 ): VerdictStyle {
-  return VERDICT[domainVerdict(domain, check)];
+  return styleOf(domainVerdict(domain, check), words);
 }
 
 /**
@@ -180,13 +185,12 @@ export function usesOwnResolver(group?: UpstreamGroupContext | null): boolean {
  * The line under the chip. `unknown` says we could not look rather than implying
  * anything about what is filtered — the whole point of having a fourth state.
  */
-export function verdictDetailText(check: UpstreamCheckRow | null): string {
-  if (!check) return "Not checked yet";
-  if (check.verdict === "unknown") return "Last check couldn't determine a reliable answer";
-  if (check.source === "dhcp" && (check.networks?.reduce((total, network) => total + network.servers.length, 0) ?? 0) > 1) {
-    return `${check.blockedCount} of ${check.totalCount} test domains blocked by every required DNS server`;
-  }
-  return `${check.blockedCount} of ${check.totalCount} test domains blocked`;
+export function verdictDetailText(check: UpstreamCheckRow | null, { t }: Words): string {
+  if (!check) return t("settings.checkNever");
+  if (check.verdict === "unknown") return t("settings.checkUnreliable");
+  const measured = { blocked: check.blockedCount, count: check.totalCount };
+  const servers = check.networks?.reduce((total, network) => total + network.servers.length, 0) ?? 0;
+  return check.source === "dhcp" && servers > 1 ? t("settings.checkBlockedEvery", measured) : t("settings.checkBlocked", measured);
 }
 
 /** "Daily" / "Weekdays" / "Weekends" / a list of day names, for the check-schedule line. */
@@ -198,16 +202,12 @@ export function probeScheduleWhen(days: number[], words: Words): string {
   return set.map((day) => weekdayName(day, "long", words)).join(", ");
 }
 
-export function sourceNoteText(source: "seed" | "user"): string {
-  return source === "seed"
-    ? "Built-in category — label follows FamilyFi updates, domains are yours to edit"
-    : "Custom category — report-only, no UniFi policy";
+export function sourceNoteText(source: "seed" | "user", { t }: Words): string {
+  return source === "seed" ? t("settings.categorySourceSeed") : t("settings.categorySourceUser");
 }
 
-export function enabledNoteText(enabled: boolean): string {
-  return enabled
-    ? "Checked on every sweep"
-    : "Automatic checks off — earlier results cleared; Check now is available";
+export function enabledNoteText(enabled: boolean, { t }: Words): string {
+  return enabled ? t("settings.categoryChecked") : t("settings.categoryNotChecked");
 }
 
 /** Coarse relative age, enough to judge whether a verdict is worth trusting. */
@@ -223,12 +223,13 @@ export function checkedAgo(checkedAt: string, now = Date.now(), { t }: Words): s
 }
 
 /** The check schedule in a line: paused, never, or when it runs and when it runs next. */
-export function resolverScheduleLine(resolver: Pick<UpstreamResolverSettings, "probeEnabled" | "probeDays" | "probeTime" | "nextRunAt">, timezone: string, now: Date, words: Words = ENGLISH): string {
-  if (!resolver.probeEnabled) return "Paused — earlier results cleared";
-  if (resolver.probeDays.length === 0) return "No days selected — checking won't run";
-  const when = `${probeScheduleWhen(resolver.probeDays, words)} at ${formatHhmm(resolver.probeTime, words)}`;
+export function resolverScheduleLine(resolver: Pick<UpstreamResolverSettings, "probeEnabled" | "probeDays" | "probeTime" | "nextRunAt">, timezone: string, now: Date, words: Words): string {
+  const { t } = words;
+  if (!resolver.probeEnabled) return t("settings.resolverPaused");
+  if (resolver.probeDays.length === 0) return t("settings.resolverNoDays");
+  const when = t("settings.updateScheduleAt", { days: probeScheduleWhen(resolver.probeDays, words), time: formatHhmm(resolver.probeTime, words) });
   if (!resolver.nextRunAt) return when;
-  return `${when} · next ${relativeDayLabel(new Date(resolver.nextRunAt), timezone, now, words)}`;
+  return `${when} · ${t("settings.updateScheduleNext", { day: relativeDayLabel(new Date(resolver.nextRunAt), timezone, now, words) })}`;
 }
 
 /** The check days with one turned on or off, in order. */
@@ -237,9 +238,11 @@ export function toggleProbeDay(days: number[], day: number): number[] {
 }
 
 /** A category's last check in a line: where it was measured, what it found, and how long ago. */
-export function categoryCheckLine(check: UpstreamCheckRow | null, now = Date.now()): string {
-  const via = check?.source === "doh" ? "DoH override · " : check?.source === "dhcp" ? "UniFi DHCP · " : "";
-  return `${via}${verdictDetailText(check)}${check ? ` · checked ${checkedAgo(check.checkedAt, now, ENGLISH)}` : ""}`;
+export function categoryCheckLine(check: UpstreamCheckRow | null, now: number | undefined, words: Words): string {
+  const { t } = words;
+  const via = check?.source === "doh" ? [t("settings.checkViaDoh")] : check?.source === "dhcp" ? [t("settings.checkViaDhcp")] : [];
+  const when = check ? [t("settings.checkupChecked", { ago: checkedAgo(check.checkedAt, now, words) })] : [];
+  return [...via, verdictDetailText(check, words), ...when].join(" · ");
 }
 
 /**
@@ -263,7 +266,7 @@ export function activeDomainList(domains: UpstreamDomainRow[]): string[] {
 
 export function suggestedMonogramFor(label: string): string {
   const letters = label.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase();
-  return letters || "NEW";
+  return letters || "NEW"; // not shown: a code, the monogram the server gives a name without letters
 }
 
 /**

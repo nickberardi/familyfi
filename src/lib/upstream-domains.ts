@@ -287,15 +287,15 @@ export type UpstreamSeedCategory = {
  * monogram is still stored for every category, seeded ones included.
  */
 export const UPSTREAM_SEED_CATEGORIES: readonly UpstreamSeedCategory[] = [
-  { slug: "adult", label: "Adult", monogram: "18+", icon: "prohibit" },
-  { slug: "video", label: "Video", monogram: "VID", icon: "play-circle" },
-  { slug: "social", label: "Social", monogram: "SOC", icon: "users-three" },
-  { slug: "gaming", label: "Gaming", monogram: "GAM", icon: "game-controller" },
-  { slug: "vpn", label: "VPN", monogram: "VPN", icon: "shield-check" },
-  { slug: "messaging", label: "Messaging", monogram: "MSG", icon: "chat-circle" },
-  { slug: "ai", label: "AI", monogram: "AI", icon: "sparkle" },
-  { slug: "gambling", label: "Gambling", monogram: "GMB", icon: "poker-chip" },
-  { slug: "dating", label: "Dating", monogram: "DAT", icon: "heart" },
+  { slug: "adult", label: "Adult", monogram: "18+", icon: "prohibit" }, // not shown: written by the server, stage 3
+  { slug: "video", label: "Video", monogram: "VID", icon: "play-circle" }, // not shown: written by the server, stage 3
+  { slug: "social", label: "Social", monogram: "SOC", icon: "users-three" }, // not shown: written by the server, stage 3
+  { slug: "gaming", label: "Gaming", monogram: "GAM", icon: "game-controller" }, // not shown: written by the server, stage 3
+  { slug: "vpn", label: "VPN", monogram: "VPN", icon: "shield-check" }, // not shown: written by the server, stage 3
+  { slug: "messaging", label: "Messaging", monogram: "MSG", icon: "chat-circle" }, // not shown: written by the server, stage 3
+  { slug: "ai", label: "AI", monogram: "AI", icon: "sparkle" }, // not shown: written by the server, stage 3
+  { slug: "gambling", label: "Gambling", monogram: "GMB", icon: "poker-chip" }, // not shown: written by the server, stage 3
+  { slug: "dating", label: "Dating", monogram: "DAT", icon: "heart" }, // not shown: written by the server, stage 3
 ] as const;
 
 /**
@@ -347,6 +347,6 @@ export function estimateProbeSeconds(activeDomains: number): number {
 export function probeCostNote(activeDomains: number): string {
   const seconds = estimateProbeSeconds(activeDomains);
   return activeDomains > UPSTREAM_PROBE_NOTICE_DOMAINS
-    ? `A full pass now takes about ${seconds}s — adding more domains makes it take longer.`
-    : `A full pass takes about ${seconds}s.`;
+    ? `A full pass now takes about ${seconds}s — adding more domains makes it take longer.` // not shown: written by the server, stage 3
+    : `A full pass takes about ${seconds}s.`; // not shown: written by the server, stage 3
 }

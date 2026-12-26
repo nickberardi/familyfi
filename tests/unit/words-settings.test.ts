@@ -3,6 +3,27 @@ import { linkParts } from "@/i18n/format";
 import { tableFor } from "@/i18n/tables";
 import { createWords, ENGLISH } from "@/i18n/words";
 import { backupCopy, importSummaryLines } from "@/lib/backup-copy";
+import {
+  CHECKUP_CHECKS,
+  checkupCopy,
+  checkupMessage,
+  checkupPageCopy,
+  checkupSummary,
+  driftRows,
+  gatewayDriftFindings,
+  leftoverCopyNote,
+  leftoverPolicyLine,
+  leftoverRemovalNotice,
+  outsideDnsNote,
+  privateAddressCopy,
+  protectionLine,
+  protectionTitle,
+  type CheckupCheck,
+  type CheckupDetails,
+  type CheckupDrift,
+  type CheckupFinding,
+  type CheckupState,
+} from "@/lib/checkup";
 import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, requestFigure, requestFigures, requestWindow } from "@/lib/diagnostics-copy";
 import {
   asksCardCopy,
@@ -47,6 +68,8 @@ import {
 } from "@/lib/sync-copy";
 import type { Account, GatewayDeviceHealth, ImportSummary, SyncStatus, UnifiSettings, UpdateCheck, UpdateSettings } from "@/lib/types";
 import { localIntegrationBaseFromHost } from "@/lib/unifi-host";
+import { categoryCheckLine, enabledNoteText, resolverScheduleLine, sourceNoteText, verdictStyle, type UpstreamCheckRow } from "@/lib/upstream";
+import { categoriesCopy, deleteCategoryCopy } from "@/lib/upstream-writes";
 import { checkedLine, installCopy, installCountdownLine, updateCopy, updateRunLine, updateScheduleLine } from "@/lib/update-copy";
 import { MARKED, outsideMarks, strings, unmarked } from "../helpers/marked-words";
 
@@ -59,7 +82,7 @@ const wordsWith = (settings: Record<string, string>) => createWords("en", { ...t
 
 /** What a copy object says, its functions called with `value`. */
 function called(copy: Record<string, unknown>, value: unknown = "Sam"): unknown[] {
-  return Object.values(copy).map((each) => (typeof each === "function" ? each(value) : each && typeof each === "object" ? called(each as Record<string, unknown>, value) : each));
+  return Object.values(copy).map((each) => (typeof each === "function" ? each(value, value) : each && typeof each === "object" ? called(each as Record<string, unknown>, value) : each));
 }
 
 const unifi: UnifiSettings = {
@@ -236,6 +259,128 @@ describe("Sync", () => {
   });
 });
 
+const drift = (patch: Partial<CheckupDrift> = {}): CheckupDrift => ({
+  rule: { id: "r1", name: "Bedtime" },
+  changes: [
+    { field: "switch", familyfi: true, gateway: false },
+    { field: "devices", familyfi: ["A", "B", "C", "D", "E"], gateway: ["A", "F"] },
+    { field: "devices", familyfi: ["A"], gateway: [] },
+    { field: "schedule", familyfi: "always", gateway: "different" },
+    { field: "name", familyfi: "Bedtime", gateway: "Bed" },
+    { field: "other" },
+  ],
+  seenAt: "2026-11-16T16:00:00Z",
+  putBack: false,
+  ...patch,
+});
+const phone = (reason: "unmatched" | "other_group" | "private", patch = {}): CheckupDetails => ({
+  devices: reason === "unmatched" ? [] : [{ mac: "a", name: "iPad" }],
+  phone: { id: "p1", name: "Sam’s iPad", person: { id: "g1", name: "Sam" }, reason, ...patch },
+});
+const twoDevices = [{ mac: "a", name: "Den", wired: true }, { mac: "b", name: "Bath", wired: false }];
+const twoNetworks = [{ id: "n1", name: "Guest", clientCount: 1, dnsServers: ["10.1.2.3"] }, { id: "n2", name: "Work", clientCount: 2, dnsServers: [] }];
+const twoWifis = [{ id: "w1", name: "Home", settings: ["multicast_to_unicast", "client_isolation"] }, { id: "w2", name: "Old", settings: ["no_2_4_ghz", "wpa3_only"] }];
+const policy = (patch = {}) => ({ id: "x", name: "FamilyFi Old", enabled: true, blocks: true, what: "internet" as const, devices: 2, scheduled: true, ...patch });
+
+/** Details for each check, in each of the forms its words take. */
+const DETAILS: Record<CheckupCheck, CheckupDetails[]> = {
+  leftover_policies: [{ policies: [policy()] }, { policies: [policy(), policy()] }],
+  gateway_drift: [{ drift: drift() }, { drift: drift({ putBack: true }) }, { drift: drift({ group: { id: "g1", name: "Sam", kind: "family" } }) }, { drift: drift({ rule: { id: "quarantine", name: "Quarantine" } }) }],
+  sonos_mixed: [{ devices: twoDevices }, { devices: [...twoDevices, ...twoDevices] }],
+  private_addresses: [{ devices: twoDevices.slice(1) }, { devices: twoDevices }],
+  wifi_multicast: [{ wifis: twoWifis }],
+  sonos_mdns: [{ devices: twoDevices.slice(1), networks: twoNetworks }, { devices: twoDevices, networks: twoNetworks }],
+  casting_mdns: [{ devices: twoDevices.slice(1), networks: twoNetworks }, { devices: twoDevices, networks: twoNetworks }],
+  dns_override: [{ networks: twoNetworks.slice(0, 1) }],
+  smart_home_wifi: [{ wifis: twoWifis.slice(1) }],
+  unmanaged_networks: [{ networks: twoNetworks.slice(0, 1) }, { networks: twoNetworks }],
+  update_tag: [{ updateTag: "nxt" }],
+  update_available: [{ currentVersion: "0.5.1", latestVersion: "0.6.0" }],
+  familyfi_computer: [{ rules: [{ id: "r1", name: "Bedtime" }], networks: twoNetworks, devices: twoDevices }],
+  me_phone_network: [phone("unmatched"), phone("private"), phone("other_group"), phone("other_group", { group: { id: "g2", name: "TV" } })],
+  home_port: [{ homePort: "10.1.2.3:7003" }],
+};
+const everyFinding = CHECKUP_CHECKS.flatMap((check) => DETAILS[check].map((details) => ({ check, details })));
+const finding = (check: CheckupCheck, kind: CheckupFinding["kind"], details: CheckupDetails = {}): CheckupFinding => ({
+  id: check,
+  check,
+  kind,
+  details,
+  message: checkupMessage({ check, details }),
+  firstSeenAt: "2026-11-16T16:00:00Z",
+  lastSeenAt: "2026-11-16T16:00:00Z",
+  dismissed: false,
+});
+const checkup = (patch: Partial<CheckupState> = {}): CheckupState => ({ ranAt: "2026-11-16T16:56:00Z", error: null, passed: [], findings: [], ...patch });
+
+describe("Checkup", () => {
+  it("writes a finding from its check and details, whatever sentence the server sent", () => {
+    const other = wordsWith({ checkupTagTitle: "Unbekannte Einstellung", checkupTagSeen: "„{{tag}}“ kennt FamilyFi nicht." });
+    const sent = finding("update_tag", "problem", { updateTag: "nxt" });
+    expect(sent.message.text).toBe("FamilyFi can’t follow your update setting");
+    expect(checkupCopy(sent, other)).toMatchObject({ title: "Unbekannte Einstellung", seen: "„nxt“ kennt FamilyFi nicht." });
+  });
+
+  it("agrees with none, one and several, beside a name as it was typed", () => {
+    const seen = (clientCount: number) => checkupCopy({ check: "unmanaged_networks", details: { networks: [{ id: "n", name: ODD[0], clientCount }] } }, ENGLISH).seen;
+    expect([0, 1, 2].map(seen)).toEqual([
+      `0 devices on ${ODD[0]} get no rules or quarantine.`,
+      // As it has always read for one.
+      `1 device on ${ODD[0]} get no rules or quarantine.`,
+      `2 devices on ${ODD[0]} get no rules or quarantine.`,
+    ]);
+    expect([0, 1, 2].map((devices) => leftoverPolicyLine(policy({ devices }), ENGLISH))).toEqual([
+      "Blocks all internet for 0 devices, on a schedule",
+      "Blocks all internet for 1 device, on a schedule",
+      "Blocks all internet for 2 devices, on a schedule",
+    ]);
+    expect([1, 2].map((count) => leftoverRemovalNotice({ removed: [], skipped: Array(count).fill("a"), failed: [] }, ENGLISH))).toEqual([
+      "1 policy was left alone because it changed since the last check.",
+      "2 policies were left alone because they changed since the last check.",
+    ]);
+  });
+
+  it("saves findings in one order, whoever reads them", () => {
+    // Swedish sorts Å and Ä after Z; what is saved always sorts as English does.
+    const names = ["Zoe", "Åsa", "Ben", "Ärla"].map((name, index) => ({ ...drift({ rule: { id: `r${index}`, name } }) }));
+    expect(gatewayDriftFindings(names).map((each) => each.details.drift!.rule.name)).toEqual(["Ärla", "Åsa", "Ben", "Zoe"]);
+  });
+
+  it("gives a line to copy into a file as it is in every language", () => {
+    const other = wordsWith({ checkupPortPorts: "Unter ports: {{line}}" });
+    expect(checkupCopy({ check: "home_port", details: { homePort: "10.1.2.3:7003" } }, other).fix[1]).toBe('Unter ports: - "${FAMILYFI_HOME_PORT:-7003}:${FAMILYFI_HOME_PORT:-7003}"');
+  });
+});
+
+const categoryCheck = (patch: Partial<UpstreamCheckRow> = {}): UpstreamCheckRow => ({
+  verdict: "partial",
+  blockedCount: 1,
+  totalCount: 2,
+  checkedAt: "2026-11-16T16:55:00Z",
+  error: null,
+  groupId: null,
+  results: [],
+  source: "doh",
+  ...patch,
+});
+const servers = [1, 2].map((id) => ({ address: `10.1.2.${id}`, verdict: "open" as const, error: null }));
+
+describe("Categories", () => {
+  it("shows a category's name as the server sent it, in any sentence", () => {
+    const { detail } = categoriesCopy(ENGLISH);
+    for (const label of ["Adult", ...ODD]) {
+      expect(detail.removeMessage({ block: "on", source: "seed" }, label)).toBe(`Rules that block ${label} stop blocking it, and Checkup stops looking it up until you restore it.`);
+      expect(deleteCategoryCopy({ label }, ENGLISH).title).toBe(`Delete ${label}?`);
+    }
+  });
+
+  it("changes a verdict's word and never its colours", () => {
+    const { label, ...colours } = verdictStyle(categoryCheck(), wordsWith({ verdictPartial: "Teilweise" }));
+    expect(label).toBe("Teilweise");
+    expect(verdictStyle(categoryCheck(), ENGLISH)).toEqual({ label: "Partially blocked", ...colours });
+  });
+});
+
 describe("the settings area's text", () => {
   /** Everything these modules write, in the given language. */
   function everything(words = ENGLISH): unknown[] {
@@ -284,6 +429,35 @@ describe("the settings area's text", () => {
       }),
       syncStatusCard(sync(), { busy: true }, words).message,
       [waiting("Ann"), waiting("Ann", "Ben", "Cy")].map((each) => [noMembersAttention(each, words)!.title, noMembersAttention(each, words)!.message]),
+      ...everyFinding.map((each) => {
+        const { title, seen, why, fix, guide, show } = checkupCopy(each, words);
+        return [title, seen, why, fix, guide?.label, show?.label];
+      }),
+      driftRows(drift(), words).map((row) => [row.label, row.familyfi, row.gateway]),
+      (["internet", "categories", "apps", "websites", "countries", "traffic"] as const).flatMap((what) =>
+        [true, false].flatMap((blocks) => [true, false].flatMap((scheduled) => [null, 1, 2].map((devices) => leftoverPolicyLine({ blocks, what, devices, scheduled }, words)))),
+      ),
+      [policy({ copyOf: "Bedtime" }), policy({ copyOf: "Bedtime", enabled: false }), policy({ copyOf: "Bedtime", blocks: false })].map((each) => leftoverCopyNote(each, words)),
+      [1, 2].map((count) => leftoverRemovalNotice({ removed: Array(count).fill("a"), skipped: Array(count).fill("a"), failed: Array(count).fill("a") }, words)),
+      outsideDnsNote({ kind: "domain", scope: "network", groupIds: [], networkIds: ["n1"] }, [], checkup({ findings: [finding("dns_override", "note", { networks: twoNetworks })] }), words),
+      [null, checkup(), checkup({ ranAt: NOW.toISOString(), findings: [finding("home_port", "problem"), finding("sonos_mixed", "note")] }), checkup({ ranAt: "2026-11-16T05:00:00Z" }), checkup({ ranAt: "2026-11-06T05:00:00Z" })].map((each) => checkupSummary(each, NOW, words)),
+      (["quarantine", "dns", "countries"] as const).flatMap((builtIn) => [
+        protectionTitle({ builtIn }, words),
+        ...[
+          { scope: "network" as const, groupIds: [], networkIds: ["n1", "gone"] },
+          { scope: "group" as const, groupIds: [], networkIds: [] },
+          { scope: "group" as const, groupIds: ["g1", "gone", "g2"], networkIds: [] },
+        ].map((covers) => protectionLine({ builtIn, countries: ["KP"], ...covers }, [{ id: "g1", name: "Sam" }], [{ id: "n1", name: "LAN" }], words)),
+      ]),
+      called(privateAddressCopy(words), 2),
+      called(checkupPageCopy(words), 1),
+      { ...called(categoriesCopy(words), 1), resolver: { ...categoriesCopy(words).resolver, placeholder: "" } },
+      deleteCategoryCopy({ label: "Gambling" }, words),
+      (["seed", "user"] as const).flatMap((source) => (["on", "off"] as const).map((block) => categoriesCopy(words).detail.removeMessage({ block, source }, "Adult"))),
+      [null, categoryCheck(), categoryCheck({ verdict: "unknown", source: "unknown" }), categoryCheck({ source: "dhcp", networks: [{ id: "n1", name: "LAN", verdict: "open", error: null, servers }] })].map((each) => categoryCheckLine(each, NOW.getTime(), words)),
+      (["blocked", "partial", "open", "unknown"] as const).map((verdict) => verdictStyle({ verdict }, words).label),
+      [sourceNoteText("seed", words), sourceNoteText("user", words), enabledNoteText(true, words), enabledNoteText(false, words)],
+      [{ probeEnabled: false }, { probeDays: [] }, {}, { nextRunAt: null }].map((patch) => resolverScheduleLine({ probeEnabled: true, probeDays: [1, 2, 3, 4, 5], probeTime: "03:00", nextRunAt: "2026-11-17T08:00:00Z", ...patch }, NY, NOW, words)),
       diagnosticsCopy(words),
       [59, 11_100, 1_300_000].map((seconds) => formatUptime(seconds, words)),
       [0, 5, 150].map((minutes) => checkedAgo(new Date(NOW.getTime() - minutes * 60_000).toISOString(), NOW, words)),
@@ -291,11 +465,11 @@ describe("the settings area's text", () => {
     ];
   }
 
-  it("comes from the language files, but for names and the joins between whole sentences", () => {
+  it("comes from the language files, but for names and the punctuation between whole sentences", () => {
     expect(strings(everything(MARKED)).map(unmarked)).toEqual(strings(everything()));
-    // Two whole sentences share a space, two facts a middle dot.
-    const loose = strings(everything(MARKED)).filter((text) => !["", " ", " · ", " ·  · ", " ·  ·  · ", "—"].includes(outsideMarks(text)));
-    expect(loose.map(outsideMarks)).toEqual([]);
+    // Outside the entries there is only punctuation, names a family typed and an example address.
+    const loose = strings(everything(MARKED)).map(outsideMarks).filter((text) => /\p{L}/u.test(text));
+    expect(loose).toEqual(["Bath.", "A", "Bedtime", "Bed", "https://dns.example.com/dns-query/profile"]);
   });
 
   it("must be told the language", () => {
@@ -318,6 +492,12 @@ describe("the settings area's text", () => {
       syncProblem(sync());
       // @ts-expect-error the language is required
       relativeSweep(null, NOW);
+      // @ts-expect-error the language is required
+      checkupCopy(finding("home_port", "problem"));
+      // @ts-expect-error the language is required
+      checkupSummary(null, NOW);
+      // @ts-expect-error the language is required
+      resolverScheduleLine({ probeEnabled: false, probeDays: [], probeTime: "03:00", nextRunAt: null }, NY, NOW);
     };
     expect(forgotten).toBeTypeOf("function");
   });

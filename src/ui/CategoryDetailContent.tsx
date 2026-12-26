@@ -1,8 +1,10 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "@/lib/api-client";
 import {
   activeDomainList,
@@ -19,7 +21,7 @@ import {
 } from "@/lib/upstream";
 import { upstreamCategoryIcon } from "@/lib/upstream-domains";
 import {
-  CATEGORIES_COPY,
+  categoriesCopy,
   checkCategory,
   deleteCategory,
   deleteCategoryCopy,
@@ -35,7 +37,6 @@ import { PRESS_OPACITY, useUI } from "./UIContext";
 import { useLargeText } from "./use-large-text";
 import { VerdictChip } from "./VerdictChip";
 
-const COPY = CATEGORIES_COPY.detail;
 /** The Domains card's width below which a blockable category's rows stack: room for a domain beside the three cells. */
 const STACKED_BELOW = 560;
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
@@ -66,6 +67,9 @@ export function CategoryDetailContent({
   onDeleted: () => void;
 }) {
   const ui = useUI();
+  const words = useWords();
+  const page = categoriesCopy(words);
+  const copy = page.detail;
   const [newDomain, setNewDomain] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -102,18 +106,18 @@ export function CategoryDetailContent({
   function add() {
     const value = newDomain.trim();
     if (!value || off) return;
-    void run(() => patchCategoryDomains(request, category, [...active, value]), COPY.addFailed).then(() => setNewDomain(""));
+    void run(() => patchCategoryDomains(request, category, [...active, value]), copy.addFailed).then(() => setNewDomain(""));
   }
 
   async function removeDomain(domain: UpstreamDomainRow) {
     const confirmed = await ui.confirm({
-      title: COPY.removeTitle(domain.domain),
-      message: COPY.removeMessage(domain, category.label),
-      confirmLabel: COPY.removeConfirm,
+      title: copy.removeTitle(domain.domain),
+      message: copy.removeMessage(domain, category.label),
+      confirmLabel: copy.removeConfirm,
       destructive: true,
     });
     if (!confirmed) return;
-    void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), COPY.removeFailed, domain.block === "on");
+    void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), copy.removeFailed, domain.block === "on");
   }
 
   function blockCell(domain: UpstreamDomainRow) {
@@ -126,13 +130,13 @@ export function CategoryDetailContent({
               // A screen reader ignores aria-label on the web's text, so the full words go beside it, hidden.
               <View>
                 <Text aria-hidden style={small(14, 20, "ink-3")}>
-                  {COPY.gateway}
+                  {copy.gateway}
                 </Text>
-                <Text style={styles.visuallyHidden}>{COPY.gatewayLabel(domain.domain, category.label)}</Text>
+                <Text style={styles.visuallyHidden}>{copy.gatewayLabel(domain.domain, category.label)}</Text>
               </View>
             ) : (
-              <Text accessibilityLabel={COPY.gatewayLabel(domain.domain, category.label)} style={small(14, 20, "ink-3")}>
-                {COPY.gateway}
+              <Text accessibilityLabel={copy.gatewayLabel(domain.domain, category.label)} style={small(14, 20, "ink-3")}>
+                {copy.gateway}
               </Text>
             )
           ) : null}
@@ -143,9 +147,9 @@ export function CategoryDetailContent({
     return (
       <View style={stacked ? undefined : styles.blockCell}>
         <ui.Toggle
-          label={COPY.blockLabel(domain.domain)}
+          label={copy.blockLabel(domain.domain)}
           on={on}
-          onToggle={() => void run(() => patchCategoryBlockedWebsites(request, category, blockedListAfter(category.domains, domain, !on)), COPY.blockFailed, true)}
+          onToggle={() => void run(() => patchCategoryBlockedWebsites(request, category, blockedListAfter(category.domains, domain, !on)), copy.blockFailed, true)}
           disabled={off}
           testID={`category-domain-block-${domain.domain}`}
         />
@@ -154,11 +158,11 @@ export function CategoryDetailContent({
   }
 
   async function remove() {
-    if (!(await ui.confirm({ ...confirmCopy(category), destructive: true }))) return;
+    if (!(await ui.confirm({ ...confirmCopy(category, words), destructive: true }))) return;
     void run(async () => {
       await deleteCategory(request, category);
       onDeleted();
-    }, COPY.deleteFailed);
+    }, copy.deleteFailed);
   }
 
   const outline = (label: string, onPress: () => void, testID: string) => <Button kind="secondary" size="md" label={label} onPress={onPress} disabled={off} testID={testID} />;
@@ -187,44 +191,44 @@ export function CategoryDetailContent({
                 <Text role="heading" aria-level={1} style={[styles.title, { fontFamily: ui.font, color: ui.color("ink") }]}>
                   {category.label}
                 </Text>
-                <Text style={[small(14, 20), styles.sourceNote]}>{sourceNoteText(category.source)}</Text>
+                <Text style={[small(14, 20), styles.sourceNote]}>{sourceNoteText(category.source, words)}</Text>
               </>
             ) : null}
           </View>
-          <VerdictChip style={verdictStyle(check)} size="detail" testID="category-verdict" />
-          {outline(COPY.checkNow, () => void run(() => checkCategory(request, category), COPY.checkFailed), "category-check-now")}
+          <VerdictChip style={verdictStyle(check, words)} size="detail" testID="category-verdict" />
+          {outline(copy.checkNow, () => void run(() => checkCategory(request, category), copy.checkFailed), "category-check-now")}
         </View>
-        <Text style={[small(14, 20), styles.checkLine]}>{categoryCheckLine(check)}</Text>
+        <Text style={[small(14, 20), styles.checkLine]}>{categoryCheckLine(check, undefined, words)}</Text>
         <NetworkCheckDetails check={check} />
         <View style={[styles.checking, { borderTopColor: ui.color("hairline") }]}>
           <ui.Toggle
-            label={CATEGORIES_COPY.checkingLabel(category.label)}
+            label={page.checkingLabel(category.label)}
             on={category.enabled}
-            onToggle={() => void run(() => setCategoryChecking(request, category, !category.enabled), CATEGORIES_COPY.toggleFailed)}
-            onLabel={COPY.checkingOn}
-            offLabel={COPY.checkingOff}
+            onToggle={() => void run(() => setCategoryChecking(request, category, !category.enabled), page.toggleFailed)}
+            onLabel={copy.checkingOn}
+            offLabel={copy.checkingOff}
             disabled={off}
             testID="category-checking"
           />
-          <Text style={small(14, 20)}>{enabledNoteText(category.enabled)}</Text>
+          <Text style={small(14, 20)}>{enabledNoteText(category.enabled, words)}</Text>
           <View style={styles.grow} />
-          {category.source === "user" ? textButton(COPY.deleteCategory, "danger", () => void remove(), "category-delete") : null}
+          {category.source === "user" ? textButton(copy.deleteCategory, "danger", () => void remove(), "category-delete") : null}
         </View>
       </View>
 
       <View style={[styles.card, styles.domains, card]} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         <View style={[styles.sectionHead, { borderBottomColor: ui.color("hairline-card") }]}>
           <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontFamily: ui.font, color: ui.color("ink") }]}>
-            {COPY.domains}
+            {copy.domains}
           </Text>
-          {blockable ? <Text style={small(14, 20, "ink-2")}>{COPY.blockNote(category.label)}</Text> : null}
+          {blockable ? <Text style={small(14, 20, "ink-2")}>{copy.blockNote(category.label)}</Text> : null}
         </View>
         {blockable && !stacked ? (
           // Devices' table header: 14px semibold ink-2 on the field-soft band. Each cell names itself.
           <View style={[styles.columns, { backgroundColor: ui.color("field-soft") }]} aria-hidden>
-            <Text style={[columnTitle, styles.grow]}>{COPY.domainColumn}</Text>
-            <Text style={[columnTitle, styles.chipCell, styles.center]}>{COPY.checkupColumn}</Text>
-            <Text style={[columnTitle, styles.blockCell, styles.center]}>{COPY.blockColumn}</Text>
+            <Text style={[columnTitle, styles.grow]}>{copy.domainColumn}</Text>
+            <Text style={[columnTitle, styles.chipCell, styles.center]}>{copy.checkupColumn}</Text>
+            <Text style={[columnTitle, styles.blockCell, styles.center]}>{copy.blockColumn}</Text>
             <View style={styles.removeCell} />
           </View>
         ) : null}
@@ -242,22 +246,22 @@ export function CategoryDetailContent({
           );
           const chip = (
             <View style={blockable && !stacked ? [styles.chipCell, styles.middle] : undefined}>
-              <VerdictChip style={domainVerdictStyle(domain, check)} />
+              <VerdictChip style={domainVerdictStyle(domain, check, words)} />
             </View>
           );
           const action = domain.removed ? (
             textButton(
-              COPY.restore,
+              copy.restore,
               "accent",
-              () => void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), COPY.restoreFailed, domain.block === "on"),
+              () => void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), copy.restoreFailed, domain.block === "on"),
               `category-domain-restore-${domain.domain}`,
-              `${COPY.restore} ${domain.domain}`,
+              `${copy.restore} ${domain.domain}`,
             )
           ) : (
             // The same row remove as a device's on Devices: a red ×, asked first.
             <Pressable
               role="button"
-              aria-label={COPY.removeLabel(domain.domain)}
+              aria-label={copy.removeLabel(domain.domain)}
               aria-disabled={off}
               disabled={off}
               onPress={() => void removeDomain(domain)}
@@ -279,7 +283,7 @@ export function CategoryDetailContent({
                 {/* Without the column titles, Block names its own cell. */}
                 {domain.block !== undefined && !(domain.removed && domain.block !== "gateway") ? (
                   <Text aria-hidden style={small(14, 20, "ink-2")}>
-                    {COPY.blockColumn}
+                    {copy.blockColumn}
                   </Text>
                 ) : null}
                 {blockCell(domain)}
@@ -296,7 +300,7 @@ export function CategoryDetailContent({
         })}
         <View style={[styles.addRow, { borderTopColor: ui.color("hairline") }]}>
           <View style={styles.grow}>
-            <ui.TextField label={COPY.addLabel} value={newDomain} onChange={setNewDomain} placeholder={COPY.addPlaceholder} mono onSubmit={add} disabled={!enabled} testID="category-domain-add" />
+            <ui.TextField label={copy.addLabel} value={newDomain} onChange={setNewDomain} placeholder={copy.addPlaceholder} mono onSubmit={add} disabled={!enabled} testID="category-domain-add" />
           </View>
           <Pressable
             role="button"
@@ -306,14 +310,14 @@ export function CategoryDetailContent({
             testID="category-domain-add-button"
             style={({ pressed }) => [styles.add, { backgroundColor: ui.color("accent") }, (off || !newDomain.trim()) && { opacity: 0.6 }, pressed && { opacity: PRESS_OPACITY }]}
           >
-            <Text style={[small(14, 20, "ink-on-fill"), styles.bold]}>{COPY.add}</Text>
+            <Text style={[small(14, 20, "ink-on-fill"), styles.bold]}>{copy.add}</Text>
           </Pressable>
         </View>
         {/* Lists are uncapped by decision; this is how growth is priced. */}
         <Text style={[small(14, 20, "ink-4"), styles.cost]}>{category.costNote}</Text>
         {blockSaved ? (
           <Text role="status" style={[small(14, 20, "ink-2"), styles.cost]} testID="category-block-saved">
-            {COPY.blockSaved(category.label)}
+            {copy.blockSaved(category.label)}
           </Text>
         ) : null}
       </View>
@@ -323,8 +327,8 @@ export function CategoryDetailContent({
   );
 }
 
-function confirmCopy(category: Pick<UpstreamCategoryRow, "label">) {
-  const copy = deleteCategoryCopy(category);
+function confirmCopy(category: Pick<UpstreamCategoryRow, "label">, words: Words) {
+  const copy = deleteCategoryCopy(category, words);
   return { title: copy.title, message: copy.message, confirmLabel: copy.confirm };
 }
 

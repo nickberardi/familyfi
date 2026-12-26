@@ -4,6 +4,7 @@
  * through the rules blocking it. All go straight to the API rather than through the household store, and a
  * failure rejects with the server's message.
  */
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { curatedSlotOfCategory, type CategoryWebsites } from "./rules";
 import type { UpstreamCategoryRow, UpstreamResolverSettings } from "./upstream";
@@ -100,121 +101,118 @@ export function canSaveResolverUrl(url: string): boolean {
   return url.trim().length > 8;
 }
 
-export const CATEGORIES_COPY = {
-  title: "Categories",
-  subtitle: "Domain lists checked against your resolver",
-  newCategory: "New category",
-  stance:
-    "Domain-list categories, checked against the household’s own DNS resolver. Reporting only — FamilyFi never creates a policy from these. The switch only turns checking on or off, it never blocks or unblocks anything.",
-  count: (count: number) => `${count} categories`,
-  checkAll: "Check all now",
-  checkingLabel: (label: string) => `Checking ${label}`,
-  checkingTitle: "Only turns checking on or off — never blocks or unblocks anything",
-  rowDetail: (domains: number, detail: string) => `${domains} domains · ${detail}`,
-  loadFailed: "Could not load categories.",
-  toggleFailed: "Could not change checking.",
-  sweepFailed: "Could not run the checks.",
+export const categoriesCopy = ({ t }: Words) => ({
+  title: t("settings.categoriesTitle"),
+  subtitle: t("settings.categoriesSubtitle"),
+  newCategory: t("settings.categoriesNewCategory"),
+  stance: t("settings.categoriesStance"),
+  count: (count: number) => t("settings.categoriesCount", { count }),
+  checkAll: t("settings.categoriesCheckAll"),
+  checkingLabel: (category: string) => t("settings.categoriesCheckingLabel", { category }),
+  checkingTitle: t("settings.categoriesCheckingTitle"),
+  rowDetail: (domains: number, detail: string) => `${t("settings.categoriesDomains", { count: domains })} · ${detail}`,
+  loadFailed: t("settings.categoriesLoadFailed"),
+  toggleFailed: t("settings.categoriesToggleFailed"),
+  sweepFailed: t("settings.categoriesSweepFailed"),
   detail: {
-    back: "Categories",
-    title: "Category",
-    notFoundTitle: "Category not found",
-    notFoundLine: "This category was deleted, or the link is out of date.",
-    retry: "Try again",
-    loading: "Loading…",
-    loadFailed: "Could not load this category.",
-    checkNow: "Check now",
-    checkFailed: "Could not check the category.",
-    checkingOn: "On",
-    checkingOff: "Off",
-    deleteCategory: "Delete category",
-    deleteFailed: "Could not delete the category.",
-    domains: "Domains",
-    restore: "Restore",
-    remove: "Remove",
-    restoreFailed: "Could not restore the domain.",
-    removeFailed: "Could not remove the domain.",
-    addLabel: "Add a domain",
-    addPlaceholder: "Add a domain, e.g. example.com",
-    add: "Add",
-    addFailed: "Could not add the domain.",
-    resultsByNetwork: "Results by network",
+    back: t("settings.categoryBack"),
+    title: t("settings.categoryTitle"),
+    notFoundTitle: t("settings.categoryNotFoundTitle"),
+    notFoundLine: t("settings.categoryNotFoundLine"),
+    retry: t("settings.categoryRetry"),
+    loading: t("settings.categoryLoading"),
+    loadFailed: t("settings.categoryLoadFailed"),
+    checkNow: t("settings.categoryCheckNow"),
+    checkFailed: t("settings.categoryCheckFailed"),
+    checkingOn: t("settings.categoryCheckingOn"),
+    checkingOff: t("settings.categoryCheckingOff"),
+    deleteCategory: t("settings.categoryDeleteCategory"),
+    deleteFailed: t("settings.categoryDeleteFailed"),
+    domains: t("settings.categoryDomains"),
+    restore: t("settings.categoryRestore"),
+    remove: t("settings.categoryRemove"),
+    restoreFailed: t("settings.categoryRestoreFailed"),
+    removeFailed: t("settings.categoryRemoveFailed"),
+    addLabel: t("settings.categoryAddLabel"),
+    addPlaceholder: t("settings.categoryAddPlaceholder"),
+    add: t("settings.categoryAdd"),
+    addFailed: t("settings.categoryAddFailed"),
+    resultsByNetwork: t("settings.categoryResultsByNetwork"),
     /** The Block column, only on a category a rule can block. */
-    domainColumn: "Domain",
-    checkupColumn: "Checkup",
-    blockColumn: "Block",
-    blockNote: (label: string) =>
-      `Your gateway’s ${label} category already blocks the ones marked Gateway. For a website it misses, switch Block on and every rule that blocks ${label} blocks it too.`,
-    gateway: "Gateway",
-    blockLabel: (domain: string) => `Block ${domain}`,
-    blockFailed: "Could not change the Block switch.",
-    removeLabel: (domain: string) => `Remove ${domain}`,
+    domainColumn: t("settings.categoryDomainColumn"),
+    checkupColumn: t("settings.categoryCheckupColumn"),
+    blockColumn: t("settings.categoryBlockColumn"),
+    blockNote: (category: string) => t("settings.categoryBlockNote", { category }),
+    gateway: t("settings.categoryGateway"),
+    blockLabel: (domain: string) => t("settings.categoryBlockLabel", { domain }),
+    blockFailed: t("settings.categoryBlockFailed"),
+    removeLabel: (domain: string) => t("settings.categoryRemoveLabel", { domain }),
     /** Asked before a domain leaves the list, as a device's × asks on Devices. */
-    removeTitle: (domain: string) => `Remove ${domain}?`,
-    removeMessage: (domain: { block?: "gateway" | "on" | "off"; source: "seed" | "user" }, label: string) =>
-      domain.block === "on"
-        ? `Rules that block ${label} stop blocking it, and Checkup stops looking it up${domain.source === "seed" ? " until you restore it" : ""}.`
-        : domain.source === "seed"
-          ? "Checkup stops looking it up until you restore it."
-          : "Checkup stops looking it up.",
-    removeConfirm: "Remove domain",
-    gatewayLabel: (domain: string, label: string) => `${domain}: your gateway’s ${label} category has it`,
+    removeTitle: (domain: string) => t("settings.categoryRemoveTitle", { domain }),
+    removeMessage: (domain: { block?: "gateway" | "on" | "off"; source: "seed" | "user" }, category: string) => {
+      const seeded = domain.source === "seed";
+      if (domain.block === "on") return seeded ? t("settings.categoryRemoveBlockedSeeded", { category }) : t("settings.categoryRemoveBlocked", { category });
+      return seeded ? t("settings.categoryRemoveSeeded") : t("settings.categoryRemoveAdded");
+    },
+    removeConfirm: t("settings.categoryRemoveConfirm"),
+    gatewayLabel: (domain: string, category: string) => t("settings.categoryGatewayLabel", { domain, category }),
     /** After a Block switch changes, which changes the gateway, unlike every other save here. */
-    blockSaved: (label: string) => `Saved. Every rule that blocks ${label} picks this up at the next sync.`,
+    blockSaved: (category: string) => t("settings.categoryBlockSaved", { category }),
   },
   resolver: {
-    title: "DNS resolver",
-    dhcp: "Using DNS servers assigned by UniFi DHCP.",
-    unavailable: "Resolver information is unavailable.",
-    note: "Checks run from the FamilyFi host. A device on another VLAN may get a different answer. Turning checking off clears earlier results. Check now stays available.",
-    schedule: "Check schedule",
-    time: "Check time",
-    endpoint: "DNS-over-HTTPS endpoint",
-    placeholder: "https://dns.example.com/dns-query/profile",
-    save: "Save",
-    cancel: "Cancel",
-    add: "Add DoH override",
-    replace: "Replace DoH override",
-    checking: "Checking",
-    checkingOn: "On",
-    checkingOff: "Off",
+    title: t("settings.resolverTitle"),
+    dhcp: t("settings.resolverDhcp"),
+    unavailable: t("settings.resolverUnavailable"),
+    note: t("settings.resolverNote"),
+    schedule: t("settings.resolverSchedule"),
+    time: t("settings.resolverTime"),
+    endpoint: t("settings.resolverEndpoint"),
+    placeholder: "https://dns.example.com/dns-query/profile", // not shown: an example address, the same in every language
+    save: t("settings.resolverSave"),
+    cancel: t("settings.resolverCancel"),
+    add: t("settings.resolverAdd"),
+    replace: t("settings.resolverReplace"),
+    checking: t("settings.resolverChecking"),
+    checkingOn: t("settings.resolverCheckingOn"),
+    checkingOff: t("settings.resolverCheckingOff"),
     /** Turning checking off clears every category's results, so it asks first. */
     turnOff: {
-      title: "Turn off checking?",
-      message: "Earlier results for every category are cleared. Check now stays available.",
-      confirm: "Turn off checking",
+      title: t("settings.resolverTurnOffTitle"),
+      message: t("settings.resolverTurnOffMessage"),
+      confirm: t("settings.resolverTurnOffConfirm"),
     },
-    remove: "Remove",
+    remove: t("settings.resolverRemove"),
     removeConfirm: {
-      title: "Remove the DoH override?",
-      message: "Checks go back to the DNS servers your gateway hands out, and earlier results are cleared.",
-      confirm: "Remove override",
+      title: t("settings.resolverRemoveConfirmTitle"),
+      message: t("settings.resolverRemoveConfirmMessage"),
+      confirm: t("settings.resolverRemoveConfirmConfirm"),
     },
-    daysFailed: "Could not change the check days.",
-    timeFailed: "Could not change the check time.",
-    saveFailed: "Could not save the endpoint.",
-    toggleFailed: "Could not change checking.",
-    clearFailed: "Could not clear the endpoint.",
+    daysFailed: t("settings.resolverDaysFailed"),
+    timeFailed: t("settings.resolverTimeFailed"),
+    saveFailed: t("settings.resolverSaveFailed"),
+    toggleFailed: t("settings.resolverToggleFailed"),
+    clearFailed: t("settings.resolverClearFailed"),
   },
   create: {
-    title: "New category",
-    body: "A domain list checked against DNS — reporting only, add domains afterward.",
-    name: "Name",
-    nameLabel: "Category name",
-    namePlaceholder: "e.g. Gambling",
-    monogram: "Monogram — up to 4 characters, e.g. GA, HW",
-    monogramLabel: "Monogram",
-    monogramPlaceholder: "e.g. GA",
-    cancel: "Cancel",
-    create: "Create category",
-    failed: "Could not create the category.",
+    title: t("settings.newCategoryTitle"),
+    body: t("settings.newCategoryBody"),
+    name: t("settings.newCategoryName"),
+    nameLabel: t("settings.newCategoryNameLabel"),
+    namePlaceholder: t("settings.newCategoryNamePlaceholder"),
+    monogram: t("settings.newCategoryMonogram"),
+    monogramLabel: t("settings.newCategoryMonogramLabel"),
+    monogramPlaceholder: t("settings.newCategoryMonogramPlaceholder"),
+    cancel: t("settings.newCategoryCancel"),
+    create: t("settings.newCategoryCreate"),
+    failed: t("settings.newCategoryFailed"),
   },
-} as const;
+});
 
 /** What deleting a custom category says before it goes, where a client asks. */
-export function deleteCategoryCopy(category: Pick<UpstreamCategoryRow, "label">) {
+export function deleteCategoryCopy(category: Pick<UpstreamCategoryRow, "label">, { t }: Words) {
   return {
-    title: `Delete ${category.label}?`,
-    message: "Its domains and check results are removed. Nothing is blocked or unblocked.",
-    confirm: "Delete category",
-  } as const;
+    title: t("settings.categoryDeleteTitle", { category: category.label }),
+    message: t("settings.categoryDeleteMessage"),
+    confirm: t("settings.categoryDeleteCategory"),
+  };
 }
