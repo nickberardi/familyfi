@@ -155,9 +155,9 @@ describe("Devices and the computer FamilyFi runs on", () => {
 
   it("searches the chooser the way Devices does: name, MAC or IP", () => {
     const nas = { hostname: "Synology NAS", mac: "02:00:00:00:01:15", ip: "192.0.2.38" };
-    for (const query of ["synology", " NAS ", "01:15", "192.0.2.38", ""]) expect(matchesDeviceSearch(nas, query)).toBe(true);
-    expect(matchesDeviceSearch(nas, "imac")).toBe(false);
-    expect(matchesDeviceSearch(nas, "servers", "Servers")).toBe(true);
+    for (const query of ["synology", " NAS ", "01:15", "192.0.2.38", ""]) expect(matchesDeviceSearch(nas, query, undefined, ENGLISH)).toBe(true);
+    expect(matchesDeviceSearch(nas, "imac", undefined, ENGLISH)).toBe(false);
+    expect(matchesDeviceSearch(nas, "servers", "Servers", ENGLISH)).toBe(true);
   });
 
   it("doesn't ask when quarantine would take nothing offline", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { formatTvCode, normalizeTvCode, TV_CODE_ALPHABET, TV_CODE_INVALID, tvCodeLink } from "@/lib/tv-code";
 import { openOnTv, sealForTv, tvKeyPair } from "@/lib/tv-pairing";
 
@@ -9,7 +10,7 @@ describe("pairing a TV", () => {
     expect(normalizeTvCode(tvCodeLink("K7M2XP"))).toBe("K7M2XP");
     expect(normalizeTvCode("https://getfamilyfi.com/tv#k7m-2xp")).toBe("K7M2XP");
     for (const bad of ["K7M2X", "K7M2XPQ", "K0M2XP", "KIM2XP", "", "https://example.com/?code=K7M2XP"]) {
-      expect(() => normalizeTvCode(bad), bad).toThrow(TV_CODE_INVALID);
+      expect(() => normalizeTvCode(bad), bad).toThrow(ENGLISH.t(TV_CODE_INVALID));
     }
   });
 

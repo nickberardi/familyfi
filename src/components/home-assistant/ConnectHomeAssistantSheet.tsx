@@ -1,11 +1,14 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { countdown, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { HOME_ASSISTANT_ADD_URL, HOME_ASSISTANT_MARKETPLACE_URL } from "@/lib/home-assistant";
 import { CopyRow } from "@/components/ui/CopyRow";
 import { Icon } from "@/components/ui/Icon";
+import { bold } from "@/components/ui/Bold";
+import { Marked, VALUE } from "@/ui/Marked";
 import { useAppData } from "@/components/AppDataProvider";
 import { usePairingCode } from "@/components/pair/pairing-code-session";
 import { CANCEL_BUTTON, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
@@ -17,6 +20,7 @@ import { CANCEL_BUTTON, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/She
  * Closing the sheet or making a new code cancels a code nobody claimed.
  */
 export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: () => void; onConnected: () => void }) {
+  const { t } = useWords();
   // Home Assistant acts as whoever connects it, and nothing acts as the built-in admin.
   const recovery = useAppData().session?.kind === "recovery";
   const { issued, state, expired, claimed, remaining, error, busy, generate } = usePairingCode({
@@ -32,20 +36,15 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
       .catch(() => setHome(null));
   }, []);
   const unsafe = home !== null && homeAddress(home) === null;
-  // In-home access is edited in Settings › Household.
-  const homeLink = <span className="font-semibold">Settings › Household › In-home access</span>;
   const warning = unsafe ? (
     <p data-testid="ha-home-warning" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
-      <span className="font-semibold">Set your home network address.</span> This page isn&rsquo;t on your home network, so Home Assistant may not
-      get through it, for example behind a sign-in such as Cloudflare Access. Close this, set the address in {homeLink}, then connect Home
-      Assistant again.
+      <Marked text={t("connect.haHomeWarning")} mark={bold} />
     </p>
   ) : null;
 
   const recoveryNote = recovery ? (
     <p data-testid="ha-recovery-note" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
-      <span className="font-semibold">Sign in as yourself to connect Home Assistant.</span> It acts as the adult who connects it, and nothing
-      acts as the built-in admin. Sign out, then sign in with your own administrator account.
+      <Marked text={t("connect.haRecovery")} mark={bold} />
     </p>
   ) : null;
 
@@ -70,24 +69,24 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
   if (!issued) {
     return (
       <SheetFrame
-        title="Connect Home Assistant"
+        title={t("connect.connectHomeAssistant")}
         size="form"
-        sub="Makes a code for Home Assistant on your home network. It can block and unblock, answer asks and install updates, and you can revoke it here. It never sees your password."
+        sub={t("connect.haSub")}
         onClose={onClose}
         footer={
           <>
             <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
-              Cancel
+              {t("connect.cancel")}
             </button>
             <button type="button" className={PRIMARY_BUTTON} disabled={busy || recovery} onClick={() => void generate()}>
-              Show code
+              {t("connect.haShowCode")}
             </button>
           </>
         }
       >
-        <p className="text-[14px] text-[var(--ff-muted)]">Install the FamilyFi integration in Home Assistant first.</p>
-        {outLink(HOME_ASSISTANT_MARKETPLACE_URL, "FamilyFi in the Marketplace", "ha-marketplace")}
-        <p className="text-[14px] text-[var(--ff-muted)]">Home Assistant can&rsquo;t change accounts, gateway settings, remote access or paired devices.</p>
+        <p className="text-[14px] text-[var(--ff-muted)]">{t("connect.haInstallFirst")}</p>
+        {outLink(HOME_ASSISTANT_MARKETPLACE_URL, t("connect.haMarketplace"), "ha-marketplace")}
+        <p className="text-[14px] text-[var(--ff-muted)]">{t("connect.haCantChange")}</p>
         {recoveryNote ?? warning}
         {errorLine}
       </SheetFrame>
@@ -97,25 +96,25 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
   return (
     <SheetFrame
       size="form"
-      title={claimed ? "Home Assistant connected" : "Paste this code into Home Assistant"}
+      title={claimed ? t("connect.haConnectedTitle") : t("connect.haPasteTitle")}
       sub={
         claimed
-          ? `${state?.device?.displayName ?? "Home Assistant"} is connected. It acts as you.`
-          : "Open Home Assistant, add FamilyFi and paste the code. This sheet updates when it connects."
+          ? t("connect.haConnectedSub", { name: state?.device?.displayName ?? t("connect.appHomeAssistant") })
+          : t("connect.haPasteSub")
       }
       onClose={onClose}
       footer={
         claimed ? (
           <button type="button" className={PRIMARY_BUTTON} onClick={onClose}>
-            Done
+            {t("connect.done")}
           </button>
         ) : (
           <>
             <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
-              Cancel
+              {t("connect.cancel")}
             </button>
             <button type="button" className={PRIMARY_BUTTON} disabled={busy} onClick={() => void generate()}>
-              New code
+              {t("connect.newCode")}
             </button>
           </>
         )
@@ -123,18 +122,22 @@ export function ConnectHomeAssistantSheet({ onClose, onConnected }: { onClose: (
     >
       {claimed ? (
         <p data-testid="ha-connected" className="rounded-[9px] bg-[var(--ff-on-tint)] px-3 py-2.5 text-[14px] font-semibold text-[var(--ff-on-ink)]">
-          Connected {state?.device?.displayName ?? ""} ✓
+          {t("connect.connectedName", { name: state?.device?.displayName ?? "" })}
         </p>
       ) : (
         <>
-          <CopyRow label="Pairing code" value={issued.code} testId="ha-code" />
-          {outLink(HOME_ASSISTANT_ADD_URL, "Open Home Assistant", "ha-open")}
+          <CopyRow label={t("connect.pairingCode")} copyLabel={t("connect.copyPairingCode")} value={issued.code} testId="ha-code" />
+          {outLink(HOME_ASSISTANT_ADD_URL, t("connect.haOpen"), "ha-open")}
           <p data-testid="ha-address" className="text-[14px] text-[var(--ff-muted)]">
-            Home Assistant connects at <span className="font-mono break-all">{issued.url ?? window.location.origin}</span>. Change it in {homeLink}.
+            <Marked
+              text={t("connect.haConnectsAt", { address: VALUE })}
+              mark={bold}
+              value={<span className="font-mono break-all">{issued.url ?? window.location.origin}</span>}
+            />
           </p>
           {warning}
           <p data-testid="ha-countdown" className="text-[14px] text-[var(--ff-muted)]">
-            {expired ? "This code expired. Make a new one." : `The code works once and expires in ${countdown(remaining)}.`}
+            {expired ? t("connect.codeExpired") : t("connect.codeWorksOnce", { time: countdown(remaining) })}
           </p>
         </>
       )}

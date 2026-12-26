@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/words";
+import { accessLabel } from "@/lib/agent-prompt";
 import {
   APP_STORE_URL,
   TESTFLIGHT_URL,
   appStoresFor,
-  CHILD_PHONES_COPY,
+  childPhonesCopy,
   ME_TESTFLIGHT_URL,
   isPreReleaseVersion,
   meAppStoresFor,
   storeReleaseFor,
   ME_APP_STORE_URL,
-  ME_PAGE_COPY,
-  PAIR_COPY,
-  PLAY_BETA,
+  mePageCopy,
+  pairCopy,
+  playBeta,
   canRepair,
   childPhoneName,
   childPhonesOf,
@@ -78,7 +79,7 @@ describe("pair device", () => {
   it("shows both store badges, linking only to a store that has a link", () => {
     for (const release of ["pre-release", "full"] as const) {
       const stores = appStoresFor(release);
-      expect(stores.map((store) => store.label)).toEqual(["Download on the App Store", "Get it on Google Play"]);
+      expect(stores.map((store) => ENGLISH.t(store.label))).toEqual(["Download on the App Store", "Get it on Google Play"]);
       expect(stores.every((store) => store.url === null || store.url.startsWith("https://"))).toBe(true);
     }
   });
@@ -99,8 +100,8 @@ describe("pair device", () => {
 
   it("opens Google Play's closed beta steps, each linked over HTTPS", () => {
     expect(appStoresFor("full").filter((store) => "steps" in store && store.steps).map((store) => store.id)).toEqual(["google"]);
-    expect(PLAY_BETA.steps.map((step) => step.text)).toEqual(["Sign in to the Google account you use on your Android phone", "Join the beta group", "Become a tester", "Install FamilyFi from Google Play"]);
-    expect(PLAY_BETA.steps.every((step) => step.url.startsWith("https://"))).toBe(true);
+    expect(playBeta(ENGLISH).steps.map((step) => step.text)).toEqual(["Sign in to the Google account you use on your Android phone", "Join the beta group", "Become a tester", "Install FamilyFi from Google Play"]);
+    expect(playBeta(ENGLISH).steps.every((step) => step.url.startsWith("https://"))).toBe(true);
   });
 
   it("splits active phones from revoked ones, keeping the API's order", () => {
@@ -118,13 +119,13 @@ describe("pair device", () => {
   });
 
   it("asks before revoking or removing, in the web's words", () => {
-    expect(revokeConfirm(phone())).toMatchObject({ title: "Revoke A phone?", message: "It is signed out now and must be paired again. Its shortcuts and system controls, and any Watch, phone or agent it paired, stop working too." });
-    expect(revokeConfirm(phone({ clientType: "app-watch", displayName: "A Watch" }))).toMatchObject({ title: "Revoke A Watch?", message: "It is signed out now and must be paired again." });
-    expect(removeConfirm(phone())).toMatchObject({ title: "Remove A phone from the list?", message: "This can't be undone; setup would be needed again." });
-    expect(removeAllConfirm(3)).toMatchObject({ title: "Remove all 3 revoked devices from the list?", message: "This can't be undone." });
-    expect(showAllLabel(12)).toBe("Show all 12 devices");
-    expect(revokedToggleLabel(false, 2)).toBe("Show revoked (2)");
-    expect(revokedToggleLabel(true, 2)).toBe("Hide revoked (2)");
+    expect(revokeConfirm(phone(), ENGLISH)).toMatchObject({ title: "Revoke A phone?", message: "It is signed out now and must be paired again. Its shortcuts and system controls, and any Watch, phone or agent it paired, stop working too." });
+    expect(revokeConfirm(phone({ clientType: "app-watch", displayName: "A Watch" }), ENGLISH)).toMatchObject({ title: "Revoke A Watch?", message: "It is signed out now and must be paired again." });
+    expect(removeConfirm(phone(), ENGLISH)).toMatchObject({ title: "Remove A phone from the list?", message: "This can't be undone; setup would be needed again." });
+    expect(removeAllConfirm(3, ENGLISH)).toMatchObject({ title: "Remove all 3 revoked devices from the list?", message: "This can't be undone." });
+    expect(showAllLabel(12, ENGLISH)).toBe("Show all 12 devices");
+    expect(revokedToggleLabel(false, 2, ENGLISH)).toBe("Show revoked (2)");
+    expect(revokedToggleLabel(true, 2, ENGLISH)).toBe("Hide revoked (2)");
   });
 
   it("describes every device the same way: access, how it reaches home, and its dates", () => {
@@ -144,8 +145,8 @@ describe("pair device", () => {
     expect(revoked.expired).toBe(false);
     expect(phoneLines(phone(), now, undefined, ENGLISH)).toMatchObject({ dates: expect.not.stringContaining("expires"), expired: true });
     // An expired phone is re-paired in place; Watches and agents, which have no Re-pair, pair again.
-    expect(PAIR_COPY.expired).toBe("Expired. Re-pair it to sign it in again.");
-    expect(PAIR_COPY.expiredPairAgain).toBe("Expired. Revoke it and pair again.");
+    expect(pairCopy(ENGLISH).expired).toBe("Expired. Re-pair it to sign it in again.");
+    expect(pairCopy(ENGLISH).expiredPairAgain).toBe("Expired. Revoke it and pair again.");
     expect(phoneLines(phone({ pairedVia: null }), now, undefined, ENGLISH).origin).toBe("via a route that was removed");
   });
 
@@ -184,11 +185,11 @@ describe("pair device", () => {
     expect(isAppControls(phone({ clientType: "app-controls", scope: "app:rulesOnly" }))).toBe(true);
     expect(isAppControls(phone())).toBe(false);
     expect(isAppControls(phone({ clientType: "app-watch", scope: "app:rulesOnly" }))).toBe(false);
-    expect(revokeConfirm(phone({ clientType: "app-controls", scope: "app:rulesOnly", displayName: "Siri and Shortcuts on A phone" }))).toMatchObject({
+    expect(revokeConfirm(phone({ clientType: "app-controls", scope: "app:rulesOnly", displayName: "Siri and Shortcuts on A phone" }), ENGLISH)).toMatchObject({
       title: "Revoke Siri and Shortcuts on A phone?",
       message: "They stop working now, until you next open FamilyFi on that device. The app itself stays paired.",
     });
-    expect(removeConfirm(phone({ clientType: "app-controls", scope: "app:rulesOnly" })).message).toBe("This can't be undone.");
+    expect(removeConfirm(phone({ clientType: "app-controls", scope: "app:rulesOnly" }), ENGLISH).message).toBe("This can't be undone.");
   });
 
   it("invites a phone as the app", async () => {
@@ -202,34 +203,34 @@ describe("pair device", () => {
   });
 
   it("says how devices find a Quick tunnel's new address, and when they must pair again", () => {
-    expect(quickTunnelNote({ routeLookup: true, home: true })).toContain("Devices find the new one through FamilyFi's lookup service or on home Wi-Fi.");
-    expect(quickTunnelNote({ routeLookup: undefined, home: false })).toContain("Devices find the new one through FamilyFi's lookup service.");
-    expect(quickTunnelNote({ routeLookup: false, home: true })).toContain("so devices find the new one. Until then they pick it up on home Wi-Fi.");
-    expect(quickTunnelNote({ routeLookup: false, home: false })).toContain("Until then they must be paired again after a restart.");
-    expect(quickTunnelNote({ routeLookup: false, home: false })).not.toContain(";");
+    expect(quickTunnelNote({ routeLookup: true, home: true }, ENGLISH)).toContain("Devices find the new one through FamilyFi's lookup service or on home Wi-Fi.");
+    expect(quickTunnelNote({ routeLookup: undefined, home: false }, ENGLISH)).toContain("Devices find the new one through FamilyFi's lookup service.");
+    expect(quickTunnelNote({ routeLookup: false, home: true }, ENGLISH)).toContain("so devices find the new one. Until then they pick it up on home Wi-Fi.");
+    expect(quickTunnelNote({ routeLookup: false, home: false }, ENGLISH)).toContain("Until then they must be paired again after a restart.");
+    expect(quickTunnelNote({ routeLookup: false, home: false }, ENGLISH)).not.toContain(";");
   });
 
   it("titles each step of the pairing sheet", () => {
-    expect(pairingSheetCopy().name.title).toBe("Pair a device");
-    expect(pairingSheetCopy({ replacing: { displayName: "Old phone" } }).name.title).toBe("Re-pair Old phone");
-    expect(pairingSheetCopy({ replacing: { displayName: "Old phone" } }).name.sub).toBe(
+    expect(pairingSheetCopy(undefined, ENGLISH).name.title).toBe("Pair a device");
+    expect(pairingSheetCopy({ replacing: { displayName: "Old phone" } }, ENGLISH).name.title).toBe("Re-pair Old phone");
+    expect(pairingSheetCopy({ replacing: { displayName: "Old phone" } }, ENGLISH).name.sub).toBe(
       "Makes a new single-use code for this device. Its old pairing keeps working until the code is used, then is signed out and removed, and its Watch moves to the new pairing.",
     );
-    expect(pairingSheetCopy().code.title).toBe("Scan with the FamilyFi app");
-    expect(pairingSheetCopy().name.sub).toBe("Makes a single-use code that pairs one device and signs it in as the adult you choose. It expires in five minutes.");
-    expect(pairingSheetCopy({ claimed: true, claimedName: "New phone" }).code).toEqual({ title: "Device paired", sub: "New phone is paired and signed in." });
-    expect(pairingSheetCopy({ claimed: true, replacing: { displayName: "Old" } }).code.sub).toBe("The device is paired and signed in; its old entry is gone.");
+    expect(pairingSheetCopy(undefined, ENGLISH).code.title).toBe("Scan with the FamilyFi app");
+    expect(pairingSheetCopy(undefined, ENGLISH).name.sub).toBe("Makes a single-use code that pairs one device and signs it in as the adult you choose. It expires in five minutes.");
+    expect(pairingSheetCopy({ claimed: true, claimedName: "New phone" }, ENGLISH).code).toEqual({ title: "Device paired", sub: "New phone is paired and signed in." });
+    expect(pairingSheetCopy({ claimed: true, replacing: { displayName: "Old" } }, ENGLISH).code.sub).toBe("The device is paired and signed in; its old entry is gone.");
   });
 
   it("says a device pairing over the home route must be on home Wi-Fi", () => {
-    expect(pairingSheetCopy({ home: true }).routeNote).toBe("The device must be on home Wi-Fi while it pairs. Turn on Remote access so it reaches home from anywhere.");
-    expect(pairingSheetCopy({ home: true, child: true }).routeNote).toMatch(/^The phone must be on home Wi-Fi/);
-    expect(pairingSheetCopy().routeNote).toBe("The device must reach this address while it pairs. Change it under Remote access.");
+    expect(pairingSheetCopy({ home: true }, ENGLISH).routeNote).toBe("The device must be on home Wi-Fi while it pairs. Turn on Remote access so it reaches home from anywhere.");
+    expect(pairingSheetCopy({ home: true, child: true }, ENGLISH).routeNote).toMatch(/^The phone must be on home Wi-Fi/);
+    expect(pairingSheetCopy(undefined, ENGLISH).routeNote).toBe("The device must reach this address while it pairs. Change it under Remote access.");
   });
 
   it("speaks of any phone, not only an iPhone, since the app runs on Android too", () => {
-    expect(PAIR_COPY.sub).not.toContain("iPhone");
-    expect(pairingSheetCopy().defaultName).not.toContain("iPhone");
+    expect(pairCopy(ENGLISH).sub).not.toContain("iPhone");
+    expect(pairingSheetCopy(undefined, ENGLISH).defaultName).not.toContain("iPhone");
   });
 
   it("expires a code at its time, or when the server says so", () => {
@@ -300,16 +301,16 @@ describe("pair device", () => {
 describe("with no route to pair over", () => {
   // The app has no In-home access or remote access setting, so its wording sends the household to the web.
   it("tells the app where on the web to set one up, and keeps the web's own wording", () => {
-    const app = [PAIR_COPY.remoteFirstOnWeb, PAIR_COPY.remoteFirstPhonesOnWeb, CHILD_PHONES_COPY.remoteFirstOnWeb];
+    const app = [pairCopy(ENGLISH).remoteFirstOnWeb, pairCopy(ENGLISH).remoteFirstPhonesOnWeb, childPhonesCopy(ENGLISH).remoteFirstOnWeb];
     for (const words of app) {
       expect(words).toMatch(/^In FamilyFi on the web, save an In-home access address in Settings › Household, or turn on remote access under Pair Device\. Then pair /);
     }
-    expect(PAIR_COPY.remoteFirstOnWeb).toContain("Agents connect over the home network.");
-    expect(PAIR_COPY.remoteFirstPhonesOnWeb).not.toContain("Agents");
-    expect(CHILD_PHONES_COPY.remoteFirstOnWeb).toMatch(/Then pair FamilyFi Me\.$/);
-    expect(PAIR_COPY.remoteFirst).toBe("Save an In-home access address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.");
-    expect(PAIR_COPY.remoteFirstPhones).toBe("Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.");
-    expect(CHILD_PHONES_COPY.remoteFirst).toBe("Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.");
+    expect(pairCopy(ENGLISH).remoteFirstOnWeb).toContain("Agents connect over the home network.");
+    expect(pairCopy(ENGLISH).remoteFirstPhonesOnWeb).not.toContain("Agents");
+    expect(childPhonesCopy(ENGLISH).remoteFirstOnWeb).toMatch(/Then pair FamilyFi Me\.$/);
+    expect(pairCopy(ENGLISH).remoteFirst).toBe("Save an In-home access address in Settings › Household, or turn on remote access, then pair a device. Agents connect over the home network.");
+    expect(pairCopy(ENGLISH).remoteFirstPhones).toBe("Save an In-home access address in Settings › Household, or turn on remote access, then pair a device.");
+    expect(childPhonesCopy(ENGLISH).remoteFirst).toBe("Save an In-home access address in Settings › Household, or turn on remote access under Pair Device, then pair FamilyFi Me.");
   });
 });
 
@@ -381,11 +382,11 @@ describe("FamilyFi Me on a child's phone", () => {
   });
 
   it("says how many devices paired through a route are on FamilyFi Me", () => {
-    expect(pairedHereLabel(0, 0)).toBe("");
-    expect(pairedHereLabel(3, 0)).toBe(" · 3 devices paired here");
-    expect(pairedHereLabel(2, 2)).toBe(" · 2 devices paired here, all on FamilyFi Me");
-    expect(pairedHereLabel(1, 1)).toBe(" · 1 device paired here, on FamilyFi Me");
-    expect(pairedHereLabel(3, 1)).toBe(" · 3 devices paired here, 1 on FamilyFi Me");
+    expect(pairedHereLabel(0, 0, ENGLISH)).toBe("");
+    expect(pairedHereLabel(3, 0, ENGLISH)).toBe(" · 3 devices paired here");
+    expect(pairedHereLabel(2, 2, ENGLISH)).toBe(" · 2 devices paired here, all on FamilyFi Me");
+    expect(pairedHereLabel(1, 1, ENGLISH)).toBe(" · 1 device paired here, on FamilyFi Me");
+    expect(pairedHereLabel(3, 1, ENGLISH)).toBe(" · 3 devices paired here, 1 on FamilyFi Me");
   });
 
   it("points FamilyFi Me's App Store badge at its listing on a full release, with Google Play coming", () => {
@@ -398,7 +399,7 @@ describe("FamilyFi Me on a child's phone", () => {
   });
 
   it("never says child or children on Pair FamilyFi Me", () => {
-    const words = [...Object.values(ME_PAGE_COPY), ...Object.values(pairingSheetCopy({ child: true })).flatMap((value) => (typeof value === "string" ? [value] : Object.values(value)))];
+    const words = [...Object.values(mePageCopy(ENGLISH)), ...Object.values(pairingSheetCopy({ child: true }, ENGLISH)).flatMap((value) => (typeof value === "string" ? [value] : Object.values(value)))];
     expect(words.filter((word) => /\bchild(ren)?\b|\bkids?\b/i.test(word))).toEqual([]);
   });
 
@@ -411,22 +412,22 @@ describe("FamilyFi Me on a child's phone", () => {
     ] as Group[];
     // Children, then teens, then adults: the first is who a phone is most likely for.
     expect(pairingChildGroups(groups).map((group) => group.id)).toEqual(["g1", "t2", "a1"]);
-    expect(childPhoneName({ name: "Emma" })).toBe("Emma's phone");
-    expect(childPhoneName(undefined)).toBe("Phone");
+    expect(childPhoneName({ name: "Emma" }, ENGLISH)).toBe("Emma's phone");
+    expect(childPhoneName(undefined, ENGLISH)).toBe("Phone");
   });
 
   it("says what the code is for at each step", () => {
-    const copy = pairingSheetCopy({ child: true });
-    expect(copy.name.title).toBe(PAIR_COPY.pairMe);
+    const copy = pairingSheetCopy({ child: true }, ENGLISH);
+    expect(copy.name.title).toBe(pairCopy(ENGLISH).pairMe);
     expect(copy.code.title).toBe("Scan with FamilyFi Me");
     expect(copy.phone).toBe("Phone name");
-    expect(pairingSheetCopy({ child: true, claimed: true, claimedName: "Emma's phone" }).code).toEqual({ title: "Phone paired", sub: "Emma's phone is paired. If it has downtime or app limits, add FamilyFi Me to its always allowed apps so they can still ask you for more time." });
-    expect(CHILD_PHONES_COPY.empty("Emma")).toBe("Pair FamilyFi Me on Emma's phone so they can see their rules and ask you for more time.");
+    expect(pairingSheetCopy({ child: true, claimed: true, claimedName: "Emma's phone" }, ENGLISH).code).toEqual({ title: "Phone paired", sub: "Emma's phone is paired. If it has downtime or app limits, add FamilyFi Me to its always allowed apps so they can still ask you for more time." });
+    expect(childPhonesCopy(ENGLISH).empty("Emma")).toBe("Pair FamilyFi Me on Emma's phone so they can see their rules and ask you for more time.");
   });
 
   it("says what revoking takes from the child", () => {
-    expect(revokeConfirm(child()).message).toBe("FamilyFi Me on it signs out now and can't show Emma's rules or ask for more time until it is paired again. Its Watch, if it has one, signs out too.");
-    expect(revokeConfirm({ ...child(), clientType: "me-watch", displayName: "Watch" }).message).toBe("FamilyFi Me on it signs out now and can't show Emma's rules or ask for more time until FamilyFi Me is next opened on Emma's phone. The phone stays paired.");
+    expect(revokeConfirm(child(), ENGLISH).message).toBe("FamilyFi Me on it signs out now and can't show Emma's rules or ask for more time until it is paired again. Its Watch, if it has one, signs out too.");
+    expect(revokeConfirm({ ...child(), clientType: "me-watch", displayName: "Watch" }, ENGLISH).message).toBe("FamilyFi Me on it signs out now and can't show Emma's rules or ask for more time until FamilyFi Me is next opened on Emma's phone. The phone stays paired.");
   });
 
   it("lists FamilyFi Me's Watch with its phone on Pair FamilyFi Me, not on Pair Device", () => {
@@ -464,18 +465,26 @@ describe("filtering paired devices by person and access", () => {
     expect(devicePerson(phone({ clientType: "me", scope: "me:askOnly", actsAs: null, person: null }))).toBeNull();
   });
 
+  /** The choices as the chips show them: each access level by its label. */
+  const choices = (phones: PairedPhone[]) => {
+    const { people, access } = deviceFilterChoices(phones, ENGLISH);
+    return { people, access: access.map((each) => accessLabel(each, ENGLISH)) };
+  };
+  /** The access level a chip's label stands for. */
+  const accessNamed = (label: string | null) => (label === null ? null : (deviceFilterChoices(devices, ENGLISH).access.find((each) => accessLabel(each, ENGLISH) === label) ?? label));
+
   it("offers each person once by name and each access level once from most to least, and no row with a single choice", () => {
-    expect(deviceFilterChoices(devices, ENGLISH)).toEqual({ people: [{ id: "account:betsy", name: "Betsy" }, { id: "account:nick", name: "Nick" }], access: ["Full access", "Rules only", "Read only"] });
-    expect(deviceFilterChoices([devices[2], devices[1], devices[0]], ENGLISH).access).toEqual(["Full access", "Rules only", "Read only"]);
-    expect(deviceFilterChoices(devices.slice(0, 1), ENGLISH)).toEqual({ people: [], access: [] });
+    expect(choices(devices)).toEqual({ people: [{ id: "account:betsy", name: "Betsy" }, { id: "account:nick", name: "Nick" }], access: ["Full access", "Rules only", "Read only"] });
+    expect(choices([devices[2], devices[1], devices[0]]).access).toEqual(["Full access", "Rules only", "Read only"]);
+    expect(choices(devices.slice(0, 1))).toEqual({ people: [], access: [] });
     // Revoked devices are folded away, so they add no chip of their own.
-    expect(deviceFilterChoices([devices[0], { ...devices[2], revokedAt: "2026-09-20T00:00:00Z" }], ENGLISH)).toEqual({ people: [], access: [] });
+    expect(choices([devices[0], { ...devices[2], revokedAt: "2026-09-20T00:00:00Z" }])).toEqual({ people: [], access: [] });
     // Two people of one name stay two chips.
-    expect(deviceFilterChoices([devices[0], phone({ id: "other", actsAs: { username: "nick2", displayName: "Nick" } })], ENGLISH).people.map((person) => person.id)).toEqual(["account:nick", "account:nick2"]);
+    expect(choices([devices[0], phone({ id: "other", actsAs: { username: "nick2", displayName: "Nick" } })]).people.map((person) => person.id)).toEqual(["account:nick", "account:nick2"]);
   });
 
   it("keeps the devices both picks match, an unset pick matching all", () => {
-    const ids = (filter: { person: string | null; access: string | null }) => devices.filter((device) => matchesDeviceFilter(device, filter)).map((device) => device.id);
+    const ids = (filter: { person: string | null; access: string | null }) => devices.filter((device) => matchesDeviceFilter(device, { ...filter, access: accessNamed(filter.access) })).map((device) => device.id);
     expect(ids({ person: null, access: null })).toEqual(["app", "watch", "agent", "ha"]);
     expect(ids({ person: "account:nick", access: null })).toEqual(["app", "watch", "ha"]);
     expect(ids({ person: null, access: "Full access" })).toEqual(["app", "ha"]);

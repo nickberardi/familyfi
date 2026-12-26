@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import type { ApiRequest } from "@/lib/api-client";
 import { APP_ALERT_KINDS, ME_ALERT_KINDS } from "@/lib/alert-kinds";
-import { ALERTS_SCREEN_COPY, alertChoiceRows, alertDestination, readAlertChoices, registerAlerts, setAlertChoice, supportsAlerts, unregisterAlerts } from "@/lib/alert-registration";
+import { alertsScreenCopy, alertChoiceRows, alertDestination, readAlertChoices, registerAlerts, setAlertChoice, supportsAlerts, unregisterAlerts } from "@/lib/alert-registration";
 
 describe("alert registration", () => {
   it("is offered only by a server whose contract has alerts", () => {
@@ -52,7 +53,7 @@ describe("alert registration", () => {
   });
 
   it("names every kind of alert in the Alerts screen's intro", () => {
-    expect(ALERTS_SCREEN_COPY.intro).toBe("Get an alert on this device about asks for more time, FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.");
+    expect(alertsScreenCopy(ENGLISH).intro).toBe("Get an alert on this device about asks for more time, FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.");
   });
 
   it("opens new devices in Unassigned and gateway trouble on Sync", () => {

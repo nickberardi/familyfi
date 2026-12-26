@@ -1661,6 +1661,12 @@
         "display"
       ]
     },
+    "tests/unit/words-connect.test.ts": {
+      "categories": [
+        "display",
+        "pairing"
+      ]
+    },
     "tests/unit/words-countries.test.ts": {
       "categories": [
         "display"

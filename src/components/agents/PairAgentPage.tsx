@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AssistantAccessCard } from "@/components/agents/AssistantAccessCard";
@@ -9,7 +10,7 @@ import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
 import { PRIMARY_BUTTON } from "@/components/pair/SheetFrame";
 import { askConfirm } from "@/components/ui/ConfirmHost";
 import { request } from "@/lib/api";
-import { AGENT_PAGE_COPY as COPY, PAIR_COPY, agentList, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
+import { agentList, agentPageCopy, pairCopy, removeConfirm, removeEachRevoked, removePhone, revokeConfirm, revokePhone } from "@/lib/pair-device";
 import { Alert } from "@/ui/Alert";
 import { DeviceFilters, useDeviceFilter } from "@/ui/DeviceFilters";
 import { PairedDevicesCard } from "@/ui/PairedDevices";
@@ -23,6 +24,9 @@ const CARD = "overflow-hidden rounded-[12px] border border-[var(--ff-hairline-ca
  * Connect an agent once, from a link (`pairConnectLink`); closing it takes the parameter off the address.
  */
 export function PairAgentPage({ connect = false }: { connect?: boolean }) {
+  const words = useWords();
+  const copy = agentPageCopy(words);
+  const pair = pairCopy(words);
   const { phones, error, forbidden, load, run } = usePairDevice(request);
   const router = useRouter();
   const pathname = usePathname();
@@ -33,9 +37,9 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
   if (forbidden) {
     return (
       <>
-        <PageHeader title={COPY.title} sub={COPY.sub} />
+        <PageHeader title={copy.title} sub={copy.sub} />
         <div className="p-4 md:p-6">
-          <div className={`${CARD} px-[18px] py-4 text-[14px]`}>{PAIR_COPY.adminOnly}</div>
+          <div className={`${CARD} px-[18px] py-4 text-[14px]`}>{pair.adminOnly}</div>
         </div>
       </>
     );
@@ -44,11 +48,11 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
   return (
     <>
       <PageHeader
-        title={COPY.title}
-        sub={COPY.sub}
+        title={copy.title}
+        sub={copy.sub}
         secondary={
           <button type="button" className={PRIMARY_BUTTON} onClick={() => setConnecting(true)} data-testid="pair-connect-agent">
-            {PAIR_COPY.connectAgent}
+            {pair.connectAgent}
           </button>
         }
       />
@@ -71,17 +75,17 @@ export function PairAgentPage({ connect = false }: { connect?: boolean }) {
           filter={agents.matches}
           canPair
           onRevoke={async (agent) => {
-            if (!(await askConfirm({ ...revokeConfirm(agent), destructive: true }))) return;
+            if (!(await askConfirm({ ...revokeConfirm(agent, words), destructive: true }))) return;
             void run(() => revokePhone(request, agent));
           }}
           // Agents are never re-paired from the list: a new one connects with a new code.
           onRepair={() => undefined}
           onRemove={async (agent) => {
-            if (!(await askConfirm({ ...removeConfirm(agent), destructive: true }))) return;
+            if (!(await askConfirm({ ...removeConfirm(agent, words), destructive: true }))) return;
             void run(() => removePhone(request, agent));
           }}
           onRemoveAllRevoked={async (count, shown) => {
-            if (!(await askConfirm({ ...COPY.removeAllConfirm(count), destructive: true }))) return;
+            if (!(await askConfirm({ ...copy.removeAllConfirm(count), destructive: true }))) return;
             void run(() => removeEachRevoked(request, shown));
           }}
         />

@@ -11,9 +11,10 @@
  *    manifest, which must be signed by the key just checked, name the same household, and include
  *    the route the phone paired over. There is no password and no device credential.
  */
+import type { PlainKey, Words } from "@/i18n/words";
 import { ApiError, TransportError, type ApiRequest } from "./api-client";
 import { ApiMismatchError, apiCompatibility, type HealthVersions } from "./api-compat";
-import { COMPANION_OFFLINE_GUARD } from "./household-store";
+import { companionOfflineGuard, type HouseholdState } from "./household-store";
 import {
   mergeEdgeCredentials,
   requireEndpoint,
@@ -53,14 +54,13 @@ export type ConnectionProfile = {
 /** A signed-in phone's session: its one-hour bearer and the rotating refresh token that renews it. */
 export type StoredSession = { token: string; session: Session; refreshToken: string | null };
 
-export const PAIRING_UNREACHABLE = "Can't reach FamilyFi at the address in this code. Check this device is on the home network, then try again.";
+export const PAIRING_UNREACHABLE: PlainKey = "connect.pairingUnreachable";
 
 /** What to show when a pairing step fails: the check's own message, the server's, or that it could not be reached. */
-export function pairingErrorMessage(error: unknown): string {
-  if (error instanceof PairingCodeError || error instanceof TrustError || error instanceof ApiError || error instanceof ApiMismatchError) {
-    return error.message;
-  }
-  if (error instanceof TransportError) return PAIRING_UNREACHABLE;
+export function pairingErrorMessage(error: unknown, { t }: Words): string {
+  if (error instanceof PairingCodeError || error instanceof TrustError) return t(error.reason);
+  if (error instanceof ApiError || error instanceof ApiMismatchError) return error.message;
+  if (error instanceof TransportError) return t(PAIRING_UNREACHABLE);
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -68,11 +68,9 @@ export function pairingErrorMessage(error: unknown): string {
  * Android 17 puts connections to the local network behind a runtime permission (Nearby devices).
  * A household reached only over the internet works without it; one with a home-network route may not.
  */
-export const LOCAL_NETWORK_DENIED =
-  "FamilyFi couldn't reach your household. To reach it on your home network, allow Nearby devices for FamilyFi in Settings, then try again.";
-export const LOCAL_NETWORK_OFF =
-  "Can't reach FamilyFi — Nearby devices is off for FamilyFi, and it needs that on your home network. Allow it in Settings.";
-export const ROUTES_UNREACHABLE = "Couldn't reach FamilyFi on any route. These are the routes it last signed.";
+export const LOCAL_NETWORK_DENIED: PlainKey = "connect.localNetworkDenied";
+export const LOCAL_NETWORK_OFF: PlainKey = "connect.localNetworkOff";
+export const ROUTES_UNREACHABLE: PlainKey = "connect.routesUnreachable";
 
 /** Whether reaching this household may need local network access: it has an enabled home-network route. */
 export function needsLocalNetwork(routes: readonly Pick<ConnectionRoute, "enabled" | "transport">[]): boolean {
@@ -80,20 +78,26 @@ export function needsLocalNetwork(routes: readonly Pick<ConnectionRoute, "enable
 }
 
 /** What a failed pairing step says, and whether Settings can fix it (local network access was refused). */
-export function pairingFailure(error: unknown, localNetwork: boolean): { message: string; settings: boolean } {
-  if (!localNetwork && error instanceof TransportError) return { message: LOCAL_NETWORK_DENIED, settings: true };
-  return { message: pairingErrorMessage(error), settings: false };
+export function pairingFailure(error: unknown, localNetwork: boolean, words: Words): { message: string; settings: boolean } {
+  if (!localNetwork && error instanceof TransportError) return { message: words.t(LOCAL_NETWORK_DENIED), settings: true };
+  return { message: pairingErrorMessage(error, words), settings: false };
 }
 
 /** A failed check of the signed routes (the phone's Connection screen). */
-export function routeCheckError(error: unknown): string {
-  if (error instanceof TransportError) return ROUTES_UNREACHABLE;
+export function routeCheckError(error: unknown, { t }: Words): string {
+  if (error instanceof TransportError) return t(ROUTES_UNREACHABLE);
+  if (error instanceof TrustError) return t(error.reason);
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The stale message to show: the permission's, while it is off and may be why the household is unreachable. */
-export function companionStaleMessage(message: string, localNetwork: boolean): string {
-  return message === COMPANION_OFFLINE_GUARD.stale && !localNetwork ? LOCAL_NETWORK_OFF : message;
+/**
+ * The store's error as a companion shows it, chosen by its kind: a message about the connection in the
+ * language on screen, and the permission's while it is off and may be why the household is unreachable.
+ */
+export function companionStaleMessage({ error, errorKind }: Pick<HouseholdState, "error" | "errorKind">, localNetwork: boolean, words: Words): string {
+  if (errorKind === "stale" && !localNetwork) return words.t(LOCAL_NETWORK_OFF);
+  if (errorKind === null || errorKind === "load") return error;
+  return companionOfflineGuard(words)[errorKind];
 }
 
 /**
@@ -103,10 +107,10 @@ export function companionStaleMessage(message: string, localNetwork: boolean): s
 export type PairingClient = Extract<ClientType, "app" | "me" | "me-tv">;
 
 /** A code made for the other client, worded for the one that read it. */
-export const PAIRING_CODE_OTHER_CLIENT: Record<PairingClient, string> = {
-  app: "This code isn't for this app. In FamilyFi, open Pair Device and choose Pair a device.",
-  me: "This code isn't for FamilyFi Me. In FamilyFi, open Pair FamilyFi Me and pair it there.",
-  "me-tv": "This code isn't for a TV. In FamilyFi, open Pair FamilyFi Me and choose Pair a TV.",
+export const PAIRING_CODE_OTHER_CLIENT: Record<PairingClient, PlainKey> = {
+  app: "connect.codeOtherApp",
+  me: "connect.codeOtherMe",
+  "me-tv": "connect.codeOtherTv",
 };
 
 /** A household that verified but is not yet trusted: it holds the unspent code, so it lives only in memory. */

@@ -195,7 +195,7 @@ describe("watch", () => {
   it("never hands the Watch a manifest the household's key did not sign", () => {
     const home = household();
     const forged = home.manifest(generateKeyPairSync("ed25519"));
-    expect(() => watchProvisioning("watch-1", enrollment(forged), { instanceId: "ff_1", publicKeyX: home.x })).toThrow(MANIFEST_SIGNATURE_INVALID);
+    expect(() => watchProvisioning("watch-1", enrollment(forged), { instanceId: "ff_1", publicKeyX: home.x })).toThrow(ENGLISH.t(MANIFEST_SIGNATURE_INVALID));
   });
 
   it("lists the Watches this phone set up, removes one, and renames one", async () => {

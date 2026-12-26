@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { accessRollout, addressConflict, assistantBlocker, assistantBlockerNotice, endsAssistants, canPin, countdown, homeAddress, homeOrigin, isPrivateOrigin, ownRouteStatus, remoteChoice, remoteStatus, removeRouteConfirm, routeForAddress, routeTrust, savedRoute, savedRoutes, shortPin, sortRoutes, transportLabel } from "@/lib/connection-routes";
 import type { ConnectionRoute, ConnectionTransport, RouteKind } from "@/lib/types";
 
@@ -15,16 +16,16 @@ describe("connection routes", () => {
     expect(assistantBlocker(route("tailnet", 0, "own", "tailscale"))).toBe("tailscale");
     expect(assistantBlocker({ ...route("access", 0, "own", "cloudflare"), edgeAuth: "serviceToken" })).toBe("access");
     // Assistants get an address of their own on Pair Agent instead.
-    expect(assistantBlockerNotice("access").body).toContain("Remote access for AI assistants");
-    expect(assistantBlockerNotice("access").body).not.toContain("Claude");
-    expect(assistantBlockerNotice("tailscale").title).toBe("AI assistants can’t get through Tailscale");
-    expect(assistantBlockerNotice("access").title).toBe("AI assistants can’t get through Cloudflare Access");
+    expect(assistantBlockerNotice("access", ENGLISH).body).toContain("Remote access for AI assistants");
+    expect(assistantBlockerNotice("access", ENGLISH).body).not.toContain("Claude");
+    expect(assistantBlockerNotice("tailscale", ENGLISH).title).toBe("AI assistants can’t get through Tailscale");
+    expect(assistantBlockerNotice("access", ENGLISH).title).toBe("AI assistants can’t get through Cloudflare Access");
   });
 
   it("labels the three transports for parents and only lets a home-network route pin", () => {
-    expect(transportLabel("lan")).toBe("My domain");
-    expect(transportLabel("tailscale")).toBe("Tailscale");
-    expect(transportLabel("cloudflare")).toBe("Cloudflare Tunnel");
+    expect(transportLabel("lan", ENGLISH)).toBe("My domain");
+    expect(transportLabel("tailscale", ENGLISH)).toBe("Tailscale");
+    expect(transportLabel("cloudflare", ENGLISH)).toBe("Cloudflare Tunnel");
     expect(canPin("lan")).toBe(true);
     expect(canPin("tailscale")).toBe(false);
     expect(canPin("cloudflare")).toBe(false);
@@ -49,8 +50,8 @@ describe("connection routes", () => {
 
   it("says how a phone trusts a route: its pin or the system, and Access in front", () => {
     const pin = "a".repeat(43);
-    expect(routeTrust({ trustMode: "pinned", spkiSha256: pin, edgeAuth: "none" })).toBe(`Pinned certificate ${shortPin(pin)}`);
-    expect(routeTrust({ trustMode: "system", spkiSha256: null, edgeAuth: "serviceToken" })).toBe(
+    expect(routeTrust({ trustMode: "pinned", spkiSha256: pin, edgeAuth: "none" }, ENGLISH)).toBe(`Pinned certificate ${shortPin(pin)}`);
+    expect(routeTrust({ trustMode: "system", spkiSha256: null, edgeAuth: "serviceToken" }, ENGLISH)).toBe(
       "Certificate checked by the system · behind Cloudflare Access",
     );
   });
@@ -104,11 +105,11 @@ describe("connection routes", () => {
     });
 
     it("names the choice that already holds the address", () => {
-      expect(addressConflict(routes[1]!)).toBe("This address is already saved as your Tailscale route. Choose Tailscale to use it, or enter a different address.");
-      expect(addressConflict(routes[0]!)).toContain("your My domain route. Choose My domain");
-      expect(addressConflict(routes[2]!)).toContain("Choose Cloudflare Advanced");
-      expect(addressConflict(routes[3]!)).toContain("Choose Quick tunnel");
-      expect(addressConflict(routes[4]!)).toContain("Choose Cloudflare Automatic");
+      expect(addressConflict(routes[1]!, ENGLISH)).toBe("This address is already saved as your Tailscale route. Choose Tailscale to use it, or enter a different address.");
+      expect(addressConflict(routes[0]!, ENGLISH)).toContain("your My domain route. Choose My domain");
+      expect(addressConflict(routes[2]!, ENGLISH)).toContain("Choose Cloudflare Advanced");
+      expect(addressConflict(routes[3]!, ENGLISH)).toContain("Choose Quick tunnel");
+      expect(addressConflict(routes[4]!, ENGLISH)).toContain("Choose Cloudflare Automatic");
     });
   });
 
@@ -133,10 +134,10 @@ describe("connection routes", () => {
 
   it("warns that removing the published route turns remote access off, and counts the devices paired through it", () => {
     const home = { url: "https://familyfi.home" };
-    expect(removeRouteConfirm(home, { published: false, pairedCount: 0 })).toEqual({ title: "Remove https://familyfi.home?", message: "Devices aren't using it now.", confirmLabel: "Remove" });
-    expect(removeRouteConfirm(home, { published: false, pairedCount: 1 }).message).toBe("Devices aren't using it now. 1 device first paired through it.");
-    expect(removeRouteConfirm(home, { published: true, pairedCount: 0 }).message).toBe("Devices reach home through it now, so remote access turns off.");
-    expect(removeRouteConfirm(home, { published: true, pairedCount: 2 }).message).toBe(
+    expect(removeRouteConfirm(home, { published: false, pairedCount: 0 }, ENGLISH)).toEqual({ title: "Remove https://familyfi.home?", message: "Devices aren't using it now.", confirmLabel: "Remove" });
+    expect(removeRouteConfirm(home, { published: false, pairedCount: 1 }, ENGLISH).message).toBe("Devices aren't using it now. 1 device first paired through it.");
+    expect(removeRouteConfirm(home, { published: true, pairedCount: 0 }, ENGLISH).message).toBe("Devices reach home through it now, so remote access turns off.");
+    expect(removeRouteConfirm(home, { published: true, pairedCount: 2 }, ENGLISH).message).toBe(
       "Devices reach home through it now, so remote access turns off. 2 devices paired through it can't reach home from outside until you publish another route.",
     );
   });
@@ -152,24 +153,24 @@ describe("connection routes", () => {
     });
     const first = { id: "cf", edgeTokenVersion: 1 };
     const third = { id: "cf", edgeTokenVersion: 3 };
-    expect(accessRollout(first, [], now)).toEqual({ done: true, text: "No active phones yet." });
-    expect(accessRollout(first, [phone("A", 1), phone("B", 1)], now)).toEqual({ done: true, text: "Every active phone has the token." });
-    expect(accessRollout(first, [phone("A", 1), phone("Sam's iPhone", null)], now)).toEqual({
+    expect(accessRollout(first, [], now, ENGLISH)).toEqual({ done: true, text: "No active phones yet." });
+    expect(accessRollout(first, [phone("A", 1), phone("B", 1)], now, ENGLISH)).toEqual({ done: true, text: "Every active phone has the token." });
+    expect(accessRollout(first, [phone("A", 1), phone("Sam's iPhone", null)], now, ENGLISH)).toEqual({
       done: false,
       text: "1 of 2 active phones have the token. Waiting for Sam's iPhone. Create the Access application in Cloudflare after that; if it already exists, Cloudflare turns them away until then.",
     });
-    expect(accessRollout(third, [phone("A", 2), phone("B", null), phone("C", 3)], now)).toEqual({
+    expect(accessRollout(third, [phone("A", 2), phone("B", null), phone("C", 3)], now, ENGLISH)).toEqual({
       done: false,
       text: "1 of 3 active phones have the new token. Waiting for A, B. Keep the old token in Cloudflare until then.",
     });
     // Revoked phones, and phones not seen within Cloudflare's longest grace period, are not waited for.
     const stale = new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString();
-    expect(accessRollout(third, [phone("C", 3), phone("Old", 1, { lastSeenAt: stale }), phone("Gone", 1, { revokedAt: seen }), phone("Never", null, { lastSeenAt: null })], now)).toEqual({
+    expect(accessRollout(third, [phone("C", 3), phone("Old", 1, { lastSeenAt: stale }), phone("Gone", 1, { revokedAt: seen }), phone("Never", null, { lastSeenAt: null })], now, ENGLISH)).toEqual({
       done: true,
       text: "Every active phone has the new token. You can remove the old one in Cloudflare.",
     });
     // A token handed out for another route doesn't count.
-    expect(accessRollout(first, [{ ...phone("A", null), edgeTokens: [{ endpointId: "other", version: 5 }] }], now).done).toBe(false);
+    expect(accessRollout(first, [{ ...phone("A", null), edgeTokens: [{ endpointId: "other", version: 5 }] }], now, ENGLISH).done).toBe(false);
   });
 
   it("formats the countdown", () => {
@@ -192,37 +193,37 @@ describe("homeAddress", () => {
     const nothing = { reachedAt: null, checkedAt: null, result: null, message: null } as const;
 
     it("is never On without evidence", () => {
-      expect(ownRouteStatus(nothing, now)).toEqual({ label: "Published", ink: "var(--ff-muted)", detail: "Nothing has come in through this address yet." });
-      expect(remoteStatus({ status: "running", reachability: nothing }, now).label).toBe("Published");
+      expect(ownRouteStatus(nothing, now, ENGLISH)).toEqual({ label: "Published", ink: "var(--ff-muted)", detail: "Nothing has come in through this address yet." });
+      expect(remoteStatus({ status: "running", reachability: nothing }, now, ENGLISH).label).toBe("Published");
     });
 
     it("says when a phone last came in through it, or FamilyFi's own check reached it", () => {
-      expect(ownRouteStatus({ ...nothing, reachedAt: "2026-10-18T11:55:00Z" }, now)).toEqual({ label: "Reached 5m ago", ink: "var(--ff-on-ink)", detail: null });
-      expect(ownRouteStatus({ ...nothing, checkedAt: "2026-10-18T11:59:40Z", result: "reached" }, now).label).toBe("Reached just now");
+      expect(ownRouteStatus({ ...nothing, reachedAt: "2026-10-18T11:55:00Z" }, now, ENGLISH)).toEqual({ label: "Reached 5m ago", ink: "var(--ff-on-ink)", detail: null });
+      expect(ownRouteStatus({ ...nothing, checkedAt: "2026-10-18T11:59:40Z", result: "reached" }, now, ENGLISH).label).toBe("Reached just now");
       // The newer of the two.
-      expect(ownRouteStatus({ reachedAt: "2026-10-18T09:00:00Z", checkedAt: "2026-10-18T11:00:00Z", result: "reached", message: null }, now).label).toBe("Reached 1h ago");
+      expect(ownRouteStatus({ reachedAt: "2026-10-18T09:00:00Z", checkedAt: "2026-10-18T11:00:00Z", result: "reached", message: null }, now, ENGLISH).label).toBe("Reached 1h ago");
     });
 
     it("is Not reached only when a check failed and nothing has come in through it", () => {
       const failed = { ...nothing, checkedAt: "2026-10-18T11:59:00Z", result: "failed", message: "No answer from familyfi.example.com within 5 seconds." } as const;
-      expect(ownRouteStatus(failed, now)).toEqual({
+      expect(ownRouteStatus(failed, now, ENGLISH)).toEqual({
         label: "Not reached",
         ink: "var(--ff-danger)",
         detail: "No phone has come in through this address, and FamilyFi couldn't reach it. No answer from familyfi.example.com within 5 seconds.",
       });
       // A check from inside the home can fail while phones come in from outside.
-      expect(ownRouteStatus({ ...failed, reachedAt: "2026-10-18T10:00:00Z" }, now)).toEqual({
+      expect(ownRouteStatus({ ...failed, reachedAt: "2026-10-18T10:00:00Z" }, now, ENGLISH)).toEqual({
         label: "Reached 2h ago",
         ink: "var(--ff-on-ink)",
         detail: "Couldn't check from FamilyFi. No answer from familyfi.example.com within 5 seconds.",
       });
       // A phone that came in after the failed check settles it.
-      expect(ownRouteStatus({ ...failed, reachedAt: "2026-10-18T11:59:30Z" }, now)).toEqual({ label: "Reached just now", ink: "var(--ff-on-ink)", detail: null });
+      expect(ownRouteStatus({ ...failed, reachedAt: "2026-10-18T11:59:30Z" }, now, ENGLISH)).toEqual({ label: "Reached just now", ink: "var(--ff-on-ink)", detail: null });
     });
 
     it("leaves FamilyFi's own tunnel to its status", () => {
-      expect(remoteStatus({ status: "running", reachability: null }, now)).toEqual({ label: "On", ink: "var(--ff-on-ink)", detail: null });
-      expect(remoteStatus(null, now).label).toBe("Off");
+      expect(remoteStatus({ status: "running", reachability: null }, now, ENGLISH)).toEqual({ label: "On", ink: "var(--ff-on-ink)", detail: null });
+      expect(remoteStatus(null, now, ENGLISH).label).toBe("Off");
     });
   });
 });

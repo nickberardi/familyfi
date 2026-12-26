@@ -80,8 +80,8 @@ export function FamilyfiComputerDialog({ device, now, onClose }: { device: Devic
 
   const choice = candidates.find((item) => item.mac === picked) ?? null;
   // The chosen one stays listed whatever the search, so the choice never disappears from view.
-  const shown = candidates.filter((item) => item.mac === picked || matchesDeviceSearch(item, query));
-  const nothingFound = query.trim() !== "" && !candidates.some((item) => item.mac !== picked && matchesDeviceSearch(item, query));
+  const shown = candidates.filter((item) => item.mac === picked || matchesDeviceSearch(item, query, undefined, words));
+  const nothingFound = query.trim() !== "" && !candidates.some((item) => item.mac !== picked && matchesDeviceSearch(item, query, undefined, words));
   const changing = picked !== (device?.mac ?? NONE);
   const consequence = [device ? copy.goesBack(deviceName(device, words)) : null, choice ? null : copy.notListedLine].filter(Boolean).join(" ");
   async function save() {

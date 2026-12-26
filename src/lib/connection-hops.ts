@@ -1,3 +1,4 @@
+import type { Words } from "@/i18n/words";
 import type { UnifiSettings } from "./types";
 
 /**
@@ -40,17 +41,19 @@ export type ReachState = "checking" | "connected" | "trying";
  * tone and spoken label. Nothing is drawn alarming while the device tries: both links are grey, and
  * the gateway's is unknown, since the device can't ask.
  */
-export function hopLinks(state: ReachState, unifi: Pick<UnifiSettings, "connectionStatus"> | null): { phone: HopLink; unifi: HopLink } {
+export function hopLinks(state: ReachState, unifi: Pick<UnifiSettings, "connectionStatus"> | null, { t }: Words): { phone: HopLink; unifi: HopLink } {
   const phone: HopLink =
-    state === "connected" ? { tone: "on", mark: "ok", label: "Connected" } : { tone: "muted", mark: "trying", label: state === "checking" ? "Checking" : "Trying" };
+    state === "connected"
+      ? { tone: "on", mark: "ok", label: t("connect.connected") }
+      : { tone: "muted", mark: "trying", label: t(state === "checking" ? "connect.hopChecking" : "connect.hopTrying") };
   const status = unifi?.connectionStatus ?? null;
   const gateway: HopLink =
     state !== "connected" || !status
-      ? { tone: "muted", mark: "unknown", label: "Unknown" }
+      ? { tone: "muted", mark: "unknown", label: t("connect.gatewayUnknown") }
       : status === "connected"
-        ? { tone: "on", mark: "ok", label: "Connected" }
+        ? { tone: "on", mark: "ok", label: t("connect.connected") }
         : status === "error"
-          ? { tone: "danger", mark: "failed", label: "Can’t reach your gateway" }
-          : { tone: "muted", mark: "off", label: "Not set up" };
+          ? { tone: "danger", mark: "failed", label: t("connect.gatewayUnreachable") }
+          : { tone: "muted", mark: "off", label: t("connect.gatewayNotSetUp") };
   return { phone, unifi: gateway };
 }

@@ -4,7 +4,7 @@
  * every client.
  */
 import { compareNames } from "@/i18n/format";
-import type { Words } from "@/i18n/words";
+import type { PlainKey, Words } from "@/i18n/words";
 import { effectivePresence } from "./device-presence";
 import { deviceKind, type DeviceKind } from "./display";
 import type { Device } from "./types";
@@ -17,14 +17,14 @@ export function isNetworkLinked(clientType: string): boolean {
 }
 
 /** Each paired app's name on Devices. */
-const APP_NAME: Record<string, string> = {
-  app: "FamilyFi app",
-  "app-watch": "FamilyFi Watch",
-  me: "FamilyFi Me",
-  "me-watch": "FamilyFi Me Watch",
-  "me-tv": "FamilyFi Me",
-  "home-assistant": "Home Assistant",
-};
+const APP_NAME = new Map<string, PlainKey>([
+  ["app", "connect.appFamilyFi"],
+  ["app-watch", "connect.appFamilyFiWatch"],
+  ["me", "connect.familyfiMe"],
+  ["me-watch", "connect.appMeWatch"],
+  ["me-tv", "connect.familyfiMe"],
+  ["home-assistant", "connect.appHomeAssistant"],
+]);
 
 /** The icon beside it. */
 const APP_ICON: Record<string, "device-mobile" | "watch" | "television" | "house-line"> = {
@@ -39,8 +39,8 @@ const APP_ICON: Record<string, "device-mobile" | "watch" | "television" | "house
 type Linked = NonNullable<Device["pairedApp"]>;
 
 /** The mark under a device's name: "FamilyFi Me · Emma", "FamilyFi app · Nick", "Home Assistant". */
-export function pairedAppMark(app: Pick<Linked, "clientType" | "person">): string {
-  const name = APP_NAME[app.clientType] ?? "Paired app";
+export function pairedAppMark(app: Pick<Linked, "clientType" | "person">, { t }: Words): string {
+  const name = t(APP_NAME.get(app.clientType) ?? "connect.appOther");
   return app.person ? `${name} · ${app.person}` : name;
 }
 
@@ -54,35 +54,39 @@ export function pairedAppLocked(device: Pick<Device, "groupId" | "pairedApp">): 
 }
 
 /** What Devices says about a device that runs a person's paired app: its locked group and the ? that changes it. */
-export const PAIRED_APP_COPY = {
-  ownerLabel: (person: string, app: string) => `Belongs to ${person}, because ${app} on it is paired for ${person}`,
-  ask: (person: string) => `Move this device out of ${person}’s group?`,
-  title: (name: string, person: string) => `${name} belongs to ${person}`,
-  body: (app: string, person: string) =>
-    `${app} on this device is paired for ${person}, so FamilyFi keeps it in ${person}’s group, where ${person}’s rules reach it on home Wi-Fi.`,
-  moveTo: "Move it anyway to",
-  unassigned: "Unassigned devices are offline while quarantine is on, until they’re in a group.",
-  notTheirs: (person: string) => `If this isn’t ${person}’s, choose Not theirs. FamilyFi stops matching it, and Checkup asks you to find the right one.`,
-  cancel: "Cancel",
-  notTheirsAction: "Not theirs",
-  move: "Move it",
-  saving: "Saving…",
-} as const;
+function personAppCopy({ t }: Words) {
+  return {
+    ownerLabel: (person: string, app: string) => t("connect.ownerLabel", { person, app }),
+    ask: (person: string) => t("connect.ownerAsk", { person }),
+    title: (name: string, person: string) => t("connect.ownerTitle", { name, person }),
+    body: (app: string, person: string) => t("connect.ownerBody", { app, person }),
+    moveTo: t("connect.ownerMoveTo"),
+    unassigned: t("connect.ownerUnassigned"),
+    notTheirs: (person: string) => t("connect.ownerNotTheirsNote", { person }),
+    cancel: t("connect.cancel"),
+    notTheirsAction: t("connect.ownerNotTheirs"),
+    move: t("connect.ownerMove"),
+    saving: t("connect.saving"),
+  };
+}
 
 /** The same for FamilyFi Me on a TV, which is paired for a Things group, not a person. */
-export const PAIRED_TV_COPY = {
-  ...PAIRED_APP_COPY,
-  ownerLabel: (group: string, _app: string) => `In ${group}, because FamilyFi Me on it is paired for ${group}`,
-  ask: (group: string) => `Move this TV out of ${group}?`,
-  title: (name: string, group: string) => `${name} stays in ${group}`,
-  body: (_app: string, group: string) => `FamilyFi Me on this TV is paired for ${group}, so FamilyFi keeps it there, where ${group}’s rules and its asks for more time reach it.`,
-  notTheirs: (_group: string) => `If FamilyFi Me isn’t on this one, choose Not this TV. FamilyFi stops matching it and finds the right one the next time FamilyFi Me opens.`,
-  notTheirsAction: "Not this TV",
-} as const;
+function tvAppCopy(words: Words): ReturnType<typeof personAppCopy> {
+  const { t } = words;
+  return {
+    ...personAppCopy(words),
+    ownerLabel: (group) => t("connect.tvOwnerLabel", { group }),
+    ask: (group) => t("connect.tvOwnerAsk", { group }),
+    title: (name, group) => t("connect.tvOwnerTitle", { name, group }),
+    body: (_app, group) => t("connect.tvOwnerBody", { group }),
+    notTheirs: () => t("connect.tvOwnerNotThisNote"),
+    notTheirsAction: t("connect.tvOwnerNotThis"),
+  };
+}
 
 /** The copy for a device's paired app: a TV's, or a person's. */
-export function pairedAppCopy(clientType: string) {
-  return clientType === "me-tv" ? PAIRED_TV_COPY : PAIRED_APP_COPY;
+export function pairedAppCopy(clientType: string, words: Words) {
+  return clientType === "me-tv" ? tvAppCopy(words) : personAppCopy(words);
 }
 
 /** Phones and tablets lead the devices offered as a child's phone, then the rest, by name. */
@@ -117,53 +121,55 @@ export function meDeviceChoices(devices: Device[], groupId: string, words: Words
 }
 
 /** While the sheet reads the FamilyFi Me that Checkup's link names, or when it couldn't. */
-export const ME_CHOOSE_LOAD_COPY = {
-  /** The sheet's title until it knows whose app it is. */
-  title: "Which device is it?",
-  loading: "Loading FamilyFi Me…",
-  /** A link for an app that is gone, or another kind of app: Checkup has moved on. */
-  nothing: "There’s nothing to choose for this FamilyFi Me now. Checkup has the latest.",
-  close: "Done",
-  failed: "Could not load FamilyFi Me.",
-  tryAgain: "Try again",
-} as const;
+export function meChooseLoadCopy({ t }: Words) {
+  return {
+    /** The sheet's title until it knows whose app it is. */
+    title: t("connect.meChooseLoadTitle"),
+    loading: t("connect.meChooseLoading"),
+    /** A link for an app that is gone, or another kind of app: Checkup has moved on. */
+    nothing: t("connect.meChooseNothing"),
+    close: t("connect.done"),
+    failed: t("connect.meChooseLoadFailed"),
+    tryAgain: t("connect.tryAgain"),
+  } as const;
+}
 
 /** What the sheet over Devices says while choosing the device FamilyFi Me runs on, from Checkup's "Choose it on Devices". */
-export function meChooseCopy(paired: string, person: string) {
+export function meChooseCopy(paired: string, person: string, { t }: Words) {
   return {
-    title: `Which device is ${paired}?`,
-    body: `FamilyFi Me is set up on ${paired}, but FamilyFi doesn’t know which device on your network it is. Choose it so ${person}’s rules reach it on home Wi-Fi.`,
-    inGroup: `In ${person}’s group`,
-    noGroup: "In no group",
-    noMatch: "No device here matches this search.",
-    notListed: `Not listed? Open FamilyFi Me on ${paired} while it’s on home Wi-Fi, and FamilyFi finds it.`,
-    none: `No device in ${person}’s group or in no group could be ${paired}. Open FamilyFi Me on it while it’s on home Wi-Fi, and FamilyFi finds it.`,
+    title: t("connect.meChooseTitle", { device: paired }),
+    body: t("connect.meChooseBody", { device: paired, person }),
+    inGroup: t("connect.meChooseInGroup", { person }),
+    noGroup: t("connect.meChooseNoGroup"),
+    noMatch: t("connect.meChooseNoMatch"),
+    notListed: t("connect.meChooseNotListed", { device: paired }),
+    none: t("connect.meChooseNone", { device: paired, person }),
     /** The button: the device chosen is in the child's group already, or goes into it. */
-    save: (inGroup: boolean) => (inGroup ? `This is ${paired}` : `Put it in ${person}`),
-    saving: "Saving…",
-    done: (device: string) => `FamilyFi keeps ${device} in ${person}’s group now, so ${person}’s rules reach it on home Wi-Fi.`,
-    failed: "Could not save that. Try again.",
+    save: (inGroup: boolean) => (inGroup ? t("connect.meChooseThisIs", { device: paired }) : t("connect.mePutIn", { person })),
+    saving: t("connect.saving"),
+    done: (device: string) => t("connect.meChooseDone", { device, person }),
+    failed: t("connect.meChooseFailed"),
   } as const;
 }
 
 /** What the pairing sheet says after FamilyFi Me is paired, while it finds the phone on the network. */
-export function meNetworkCopy(person: string) {
+export function meNetworkCopy(person: string, { t }: Words) {
   return {
-    looking: `Looking for ${person}’s phone on your network…`,
-    found: (name: string) => `Found it on your network: ${name}.`,
-    inGroup: `It’s in ${person}’s group, so ${person}’s rules reach it on home Wi-Fi.`,
-    otherGroup: (group: string) => `It’s in ${group}, so ${person}’s rules don’t reach it on home Wi-Fi. Move it to ${person} on Devices.`,
-    openDevices: "Open Devices",
-    anotherGroup: "another group",
-    privateTitle: "Private Wi-Fi address is on",
-    privateBody: `The phone can change its address and slip out of ${person}’s rules. Turn it off on the phone, and FamilyFi follows it to its new address the next time FamilyFi Me checks in at home:`,
-    choose: `Which of these is ${person}’s phone? FamilyFi blocks a phone on home Wi-Fi only once it’s in ${person}’s group. These are on now and in no group.`,
-    chooseLabel: `${person}’s phone`,
-    notListed: "It isn’t on this list",
-    notSeen: `FamilyFi didn’t see the phone on home Wi-Fi. Connect it to home Wi-Fi and open FamilyFi Me, or choose it on Devices later. Until then, ${person}’s rules don’t reach it at home.`,
-    putIn: `Put it in ${person}`,
-    saving: "Saving…",
-    later: "Later",
-    failed: "Could not save that. Try again, or choose it on Devices later.",
+    looking: t("connect.meNetworkLooking", { person }),
+    found: (name: string) => t("connect.meNetworkFound", { name }),
+    inGroup: t("connect.meNetworkInGroup", { person }),
+    /** `group` is null when its name isn't known. */
+    otherGroup: (group: string | null) => (group === null ? t("connect.meNetworkUnknownGroup", { person }) : t("connect.meNetworkOtherGroup", { group, person })),
+    openDevices: t("connect.openDevices"),
+    privateTitle: t("connect.meNetworkPrivateTitle"),
+    privateBody: t("connect.meNetworkPrivate", { person }),
+    choose: t("connect.meNetworkChoose", { person }),
+    chooseLabel: t("connect.meNetworkChooseLabel", { person }),
+    notListed: t("connect.meNetworkNotListed"),
+    notSeen: t("connect.meNetworkNotSeen", { person }),
+    putIn: t("connect.mePutIn", { person }),
+    saving: t("connect.saving"),
+    later: t("connect.later"),
+    failed: t("connect.meNetworkFailed"),
   } as const;
 }

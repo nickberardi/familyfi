@@ -1,11 +1,12 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { groupEditDraft } from "@/lib/group-form";
 import { updateGroup } from "@/lib/group-writes";
 import type { HouseholdStore } from "@/lib/household-store";
-import { CHILD_PHONES_COPY, DEVICE_FILTER_COPY, ME_PAGE_COPY as COPY, mePhones } from "@/lib/pair-device";
+import { childPhonesCopy, deviceFilterCopy, mePageCopy, mePhones } from "@/lib/pair-device";
 import type { Group, PairedPhone } from "@/lib/types";
 
 import { Alert } from "./Alert";
@@ -57,26 +58,29 @@ export function MePhonesCard({
   onRetry: () => void;
   disabled?: boolean;
 }) {
+  const words = useWords();
+  const copy = mePageCopy(words);
+  const child = childPhonesCopy(words);
   const ui = useUI();
   const text = useText();
   const all = mePhones(phones);
   const paired = filter ? all.filter(filter) : all;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="me-phones">
-      <CardHead title={COPY.phones} sub={COPY.phonesSub} />
+      <CardHead title={copy.phones} sub={copy.phonesSub} />
       {status === "failed" ? (
         <View style={styles.empty}>
-          <Alert tone="danger" action={{ label: CHILD_PHONES_COPY.tryAgain, onPress: onRetry, testID: "me-phones-retry" }}>
-            {CHILD_PHONES_COPY.loadFailed}
+          <Alert tone="danger" action={{ label: child.tryAgain, onPress: onRetry, testID: "me-phones-retry" }}>
+            {child.loadFailed}
           </Alert>
         </View>
       ) : status === "loading" ? (
-        <Text style={[text(14, 20, "muted"), styles.empty]}>{CHILD_PHONES_COPY.loading}</Text>
+        <Text style={[text(14, 20, "muted"), styles.empty]}>{child.loading}</Text>
       ) : (
         <>
           {/* Why Pair FamilyFi Me is off, with phones listed or not. */}
-          {!canPair && !explained ? <Text style={[text(14, 20, "muted"), styles.empty]}>{Platform.OS === "web" ? CHILD_PHONES_COPY.remoteFirst : CHILD_PHONES_COPY.remoteFirstOnWeb}</Text> : null}
-          {paired.length === 0 ? <Text style={[text(14, 20, "muted"), styles.empty]}>{all.length ? DEVICE_FILTER_COPY.noMatch : COPY.empty}</Text> : null}
+          {!canPair && !explained ? <Text style={[text(14, 20, "muted"), styles.empty]}>{Platform.OS === "web" ? child.remoteFirst : child.remoteFirstOnWeb}</Text> : null}
+          {paired.length === 0 ? <Text style={[text(14, 20, "muted"), styles.empty]}>{all.length ? deviceFilterCopy(words).noMatch : copy.empty}</Text> : null}
           {paired.map((phone) => (
             <PairedPhoneRow
               key={phone.id}
@@ -97,18 +101,20 @@ export function MePhonesCard({
  * same one as its Edit sheet's (`kidsCanAsk`).
  */
 export function SharedThingsCard({ groups, mutate, disabled }: { groups: readonly Group[]; mutate: Mutate; disabled?: boolean }) {
+  const words = useWords();
+  const copy = mePageCopy(words);
   const ui = useUI();
   const text = useText();
   const things = groups.filter((group) => group.kind === "things");
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="me-shared-things">
-      <CardHead title={COPY.shared} sub={COPY.sharedSub} />
-      {things.length === 0 ? <Text style={[text(14, 20, "muted"), styles.empty]}>{COPY.noThings}</Text> : null}
+      <CardHead title={copy.shared} sub={copy.sharedSub} />
+      {things.length === 0 ? <Text style={[text(14, 20, "muted"), styles.empty]}>{copy.noThings}</Text> : null}
       {things.map((group, index) => (
         <View key={group.id} style={[styles.thing, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
           <Text style={[text(14, 20, "ink"), styles.bold, styles.grow]}>{group.name}</Text>
           <ui.Toggle
-            label={`Show ${group.name} in FamilyFi Me`}
+            label={words.t("connect.sharedThingsShow", { name: group.name })}
             on={group.kidsCanAsk ?? false}
             disabled={disabled}
             onToggle={() => void updateGroup(mutate, group, { ...groupEditDraft(group), kidsCanAsk: !(group.kidsCanAsk ?? false) })}

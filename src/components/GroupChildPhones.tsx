@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -21,6 +22,7 @@ import { useScreenTime } from "@/ui/use-screen-time";
  * under it their Screen Time: the apps those phones turn off while a rule is on.
  */
 export function GroupChildPhones({ group, rules }: { group: Group; rules: Pick<Rule, "id" | "name">[] }) {
+  const words = useWords();
   const router = useRouter();
   const { screenTime, status: screenTimeStatus, load: loadScreenTime } = useScreenTime(request, group.id);
   const { phones, error, loaded, forbidden, load, run, pairingRoute, pairsAtHome, canPair } = usePairDevice(request);
@@ -41,7 +43,7 @@ export function GroupChildPhones({ group, rules }: { group: Group; rules: Pick<R
         onRetry={() => void load()}
         onPair={() => setPairing(true)}
         onRevoke={async (phone) => {
-          if (!(await askConfirm({ ...revokeConfirm(phone), destructive: true }))) return;
+          if (!(await askConfirm({ ...revokeConfirm(phone, words), destructive: true }))) return;
           void run(() => revokePhone(request, phone));
         }}
       />

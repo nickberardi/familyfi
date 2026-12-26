@@ -3,18 +3,19 @@
  * named, which Remote access choice the published route stands for, and what a pairing
  * code looks like.
  */
-import { ENGLISH } from "@/i18n/words";
-import { relativeSweep } from "./sync-copy";
+import type { PlainKey, Words } from "@/i18n/words";
+import { ageOf } from "./sync-copy";
 import type { ConnectionRoute, ConnectionTransport, PairedPhone, RemoteAccess } from "./types";
 
-export const TRANSPORTS: readonly { value: ConnectionTransport; label: string }[] = [
-  { value: "lan", label: "My domain" },
-  { value: "tailscale", label: "Tailscale" },
-  { value: "cloudflare", label: "Cloudflare Tunnel" },
-];
+const TRANSPORT_LABEL = new Map<string, PlainKey>([
+  ["lan", "connect.wayMyDomain"],
+  ["tailscale", "connect.wayTailscale"],
+  ["cloudflare", "connect.transportCloudflare"],
+] satisfies [ConnectionTransport, PlainKey][]);
 
-export function transportLabel(transport: string): string {
-  return TRANSPORTS.find((item) => item.value === transport)?.label ?? transport;
+export function transportLabel(transport: string, { t }: Words): string {
+  const label = TRANSPORT_LABEL.get(transport);
+  return label ? t(label) : transport;
 }
 
 /** Only a My domain route may pin a certificate; everything else uses ordinary trust. */
@@ -110,19 +111,16 @@ export function accessRollout(
   route: Pick<ConnectionRoute, "id" | "edgeTokenVersion">,
   devices: readonly Pick<PairedPhone, "displayName" | "revokedAt" | "lastSeenAt" | "edgeTokens">[],
   now = Date.now(),
+  { t }: Words,
 ): { done: boolean; text: string } {
   const version = route.edgeTokenVersion ?? 0;
   const active = devices.filter((device) => !device.revokedAt && device.lastSeenAt && now - new Date(device.lastSeenAt).getTime() <= ACTIVE_DEVICE_WINDOW_MS);
   const behind = active.filter((device) => !device.edgeTokens.some((token) => token.endpointId === route.id && token.version >= version));
   const replaced = version > 1;
-  const token = replaced ? "the new token" : "the token";
-  if (!active.length) return { done: true, text: "No active phones yet." };
-  if (!behind.length) {
-    return { done: true, text: `Every active phone has ${token}.${replaced ? " You can remove the old one in Cloudflare." : ""}` };
-  }
-  const names = behind.map((device) => device.displayName).join(", ");
-  const hold = replaced ? "Keep the old token in Cloudflare until then." : "Create the Access application in Cloudflare after that; if it already exists, Cloudflare turns them away until then.";
-  return { done: false, text: `${active.length - behind.length} of ${active.length} active phones have ${token}. Waiting for ${names}. ${hold}` };
+  if (!active.length) return { done: true, text: t("connect.rolloutNone") };
+  if (!behind.length) return { done: true, text: replaced ? t("connect.rolloutDoneReplaced") : t("connect.rolloutDone") };
+  const values = { count: active.length, have: active.length - behind.length, names: behind.map((device) => device.displayName).join(", ") };
+  return { done: false, text: replaced ? t("connect.rolloutWaitingReplaced", values) : t("connect.rolloutWaiting", values) };
 }
 
 /**
@@ -183,27 +181,22 @@ export function endsAssistants(saved: { teamDomain: string } | null | undefined,
 }
 
 /** What to say before a change that disconnects the assistants connected through Cloudflare Access. */
-export const ENDS_ASSISTANTS = "Any AI assistant connected through it is disconnected, and needs a new pairing code to connect again.";
+export const ENDS_ASSISTANTS: PlainKey = "connect.endsAssistants";
 
 /** What Connect an agent says when an assistant in its own cloud can't get through the published route. */
-export function assistantBlockerNotice(blocker: "tailscale" | "access"): { title: string; body: string } {
-  const through = blocker === "tailscale" ? CHOICE_LABEL.tailscale : "Cloudflare Access";
-  return {
-    title: `AI assistants can’t get through ${through}`,
-    body:
-      blocker === "tailscale"
-        ? "They connect from the internet, not from your tailnet. An AI agent on a computer at home can still connect."
-        : "Cloudflare Access lets in only your paired phones. Choose an address for assistants under Remote access for AI assistants on Pair Agent, or connect an AI agent on a computer at home.",
-  };
+export function assistantBlockerNotice(blocker: "tailscale" | "access", { t }: Words): { title: string; body: string } {
+  return blocker === "tailscale"
+    ? { title: t("connect.assistantBlockedTailscaleTitle"), body: t("connect.assistantBlockedTailscale") }
+    : { title: t("connect.assistantBlockedAccessTitle"), body: t("connect.assistantBlockedAccess") };
 }
 
 /** Each choice as Remote access names it, Cloudflare's two setups included. */
-export const CHOICE_LABEL: Record<Exclude<RemoteChoice, "off">, string> = {
-  quick: "Quick tunnel",
-  myDomain: "My domain",
-  tailscale: "Tailscale",
-  cloudflareAutomatic: "Cloudflare Automatic",
-  cloudflareAdvanced: "Cloudflare Advanced",
+export const CHOICE_LABEL: Record<Exclude<RemoteChoice, "off">, PlainKey> = {
+  quick: "connect.wayQuick",
+  myDomain: "connect.wayMyDomain",
+  tailscale: "connect.wayTailscale",
+  cloudflareAutomatic: "connect.wayCloudflareAutomatic",
+  cloudflareAdvanced: "connect.wayCloudflareAdvanced",
 };
 
 /**
@@ -228,9 +221,8 @@ export function routeForAddress(
 }
 
 /** Why an address can't be saved under another choice than the one its route already belongs to. */
-export function addressConflict(route: Pick<ConnectionRoute, "kind" | "transport">): string {
-  const label = CHOICE_LABEL[routeChoice(route)];
-  return `This address is already saved as your ${label} route. Choose ${label} to use it, or enter a different address.`;
+export function addressConflict(route: Pick<ConnectionRoute, "kind" | "transport">, { t }: Words): string {
+  return t("connect.addressConflict", { choice: t(CHOICE_LABEL[routeChoice(route)]) });
 }
 
 /** The saved route a choice would publish again, if it has one. */
@@ -246,12 +238,10 @@ export function savedRoutes(choice: RemoteChoice, routes: readonly ConnectionRou
 }
 
 /** What removing a saved route asks first: the published one turns remote access off. */
-export function removeRouteConfirm(route: Pick<ConnectionRoute, "url">, { published, pairedCount }: { published: boolean; pairedCount: number }) {
-  const count = `${pairedCount} device${pairedCount === 1 ? "" : "s"}`;
-  const message = published
-    ? `Devices reach home through it now, so remote access turns off.${pairedCount ? ` ${count} paired through it can't reach home from outside until you publish another route.` : ""}`
-    : `Devices aren't using it now.${pairedCount ? ` ${count} first paired through it.` : ""}`;
-  return { title: `Remove ${route.url}?`, message, confirmLabel: "Remove" };
+export function removeRouteConfirm(route: Pick<ConnectionRoute, "url">, { published, pairedCount }: { published: boolean; pairedCount: number }, { t }: Words) {
+  const now = published ? t("connect.removeRoutePublished") : t("connect.removeRouteUnused");
+  const paired = published ? t("connect.removeRoutePublishedPaired", { count: pairedCount }) : t("connect.removeRouteUnusedPaired", { count: pairedCount });
+  return { title: t("connect.removeRouteTitle", { address: route.url }), message: pairedCount ? `${now} ${paired}` : now, confirmLabel: t("connect.remove") };
 }
 
 /** Routes in the order phones try them — the same tie-break the server's manifest uses. */
@@ -270,21 +260,29 @@ export function shortPin(pin: string): string {
 }
 
 /** How a paired phone trusts a route: its pinned certificate or the system's check, and Access in front. */
-export function routeTrust(route: Pick<ConnectionRoute, "trustMode" | "spkiSha256" | "edgeAuth">): string {
+export function routeTrust(route: Pick<ConnectionRoute, "trustMode" | "spkiSha256" | "edgeAuth">, { t }: Words): string {
   const trust =
-    route.trustMode === "pinned" && route.spkiSha256 ? `Pinned certificate ${shortPin(route.spkiSha256)}` : "Certificate checked by the system";
-  return route.edgeAuth === "serviceToken" ? `${trust} · behind Cloudflare Access` : trust;
+    route.trustMode === "pinned" && route.spkiSha256 ? t("connect.trustPinned", { pin: shortPin(route.spkiSha256) }) : t("connect.trustSystem");
+  return route.edgeAuth === "serviceToken" ? `${trust} · ${t("connect.trustAccess")}` : trust;
 }
 
 /** What remote access is doing, as Pair Device names it. */
-export const REMOTE_STATUS: Record<RemoteAccess["status"], { label: string; ink: string }> = {
-  off: { label: "Off", ink: "var(--ff-muted)" },
-  "signing-in": { label: "Waiting for Cloudflare…", ink: "var(--ff-muted)" },
-  starting: { label: "Starting…", ink: "var(--ff-muted)" },
-  running: { label: "On", ink: "var(--ff-on-ink)" },
-  error: { label: "Not connected", ink: "var(--ff-danger)" },
-  unavailable: { label: "Unavailable", ink: "var(--ff-danger)" },
+const REMOTE_STATUS: Record<RemoteAccess["status"], { label: PlainKey; ink: string }> = {
+  off: { label: "connect.off", ink: "var(--ff-muted)" },
+  "signing-in": { label: "connect.remoteSigningIn", ink: "var(--ff-muted)" },
+  starting: { label: "connect.remoteStarting", ink: "var(--ff-muted)" },
+  running: { label: "connect.on", ink: "var(--ff-on-ink)" },
+  error: { label: "connect.remoteError", ink: "var(--ff-danger)" },
+  unavailable: { label: "connect.remoteUnavailable", ink: "var(--ff-danger)" },
 };
+
+/** "Reached 5m ago", chosen from the time itself. */
+function reachedLabel(at: string, now: Date, { t }: Words): string {
+  const { unit, count } = ageOf(at, now);
+  if (unit === "now") return t("connect.reachedNow");
+  if (unit === "minutes") return t("connect.reachedMinutes", { count });
+  return unit === "hours" ? t("connect.reachedHours", { count }) : t("connect.reachedDays", { count });
+}
 
 /**
  * How Pair Device names a published route the household runs, from the evidence it has: never
@@ -292,28 +290,26 @@ export const REMOTE_STATUS: Record<RemoteAccess["status"], { label: string; ink:
  * FamilyFi's own check from home is next. A failed check is only "Not reached" while nothing has
  * come in since; a check from inside the home can fail while the route works from outside.
  */
-export function ownRouteStatus(reachability: RemoteAccess["reachability"], now = new Date()): { label: string; ink: string; detail: string | null } {
+export function ownRouteStatus(reachability: RemoteAccess["reachability"], now = new Date(), words: Words): { label: string; ink: string; detail: string | null } {
   const { reachedAt = null, checkedAt = null, result = null, message = null } = reachability ?? {};
   const failed = result === "failed" && checkedAt !== null;
   const reached = [reachedAt, result === "reached" ? checkedAt : null].filter((at): at is string => at !== null).sort().at(-1) ?? null;
-  const ago = (at: string) => {
-    const age = relativeSweep(at, now, ENGLISH);
-    return age === "now" ? "just now" : `${age} ago`;
-  };
+  const { t } = words;
   if (failed && (!reachedAt || reachedAt < checkedAt)) {
-    const why = message ? ` ${message}` : "";
+    const withWhy = (text: string) => (message ? `${text} ${message}` : text);
     return reachedAt
-      ? { label: `Reached ${ago(reachedAt)}`, ink: "var(--ff-on-ink)", detail: `Couldn't check from FamilyFi.${why}` }
-      : { label: "Not reached", ink: "var(--ff-danger)", detail: `No phone has come in through this address, and FamilyFi couldn't reach it.${why}` };
+      ? { label: reachedLabel(reachedAt, now, words), ink: "var(--ff-on-ink)", detail: withWhy(t("connect.reachedCheckFailed")) }
+      : { label: t("connect.notReached"), ink: "var(--ff-danger)", detail: withWhy(t("connect.notReachedDetail")) };
   }
-  if (reached) return { label: `Reached ${ago(reached)}`, ink: "var(--ff-on-ink)", detail: null };
-  return { label: "Published", ink: "var(--ff-muted)", detail: "Nothing has come in through this address yet." };
+  if (reached) return { label: reachedLabel(reached, now, words), ink: "var(--ff-on-ink)", detail: null };
+  return { label: t("connect.published"), ink: "var(--ff-muted)", detail: t("connect.publishedDetail") };
 }
 
 /** What Pair Device says remote access is doing: the tunnel's status, or the evidence for a route the household runs. */
-export function remoteStatus(tunnel: Pick<RemoteAccess, "status" | "reachability"> | null, now = new Date()): { label: string; ink: string; detail: string | null } {
-  if (tunnel?.reachability) return ownRouteStatus(tunnel.reachability, now);
-  return { ...REMOTE_STATUS[tunnel?.status ?? "off"], detail: null };
+export function remoteStatus(tunnel: Pick<RemoteAccess, "status" | "reachability"> | null, now = new Date(), words: Words): { label: string; ink: string; detail: string | null } {
+  if (tunnel?.reachability) return ownRouteStatus(tunnel.reachability, now, words);
+  const { label, ink } = REMOTE_STATUS[tunnel?.status ?? "off"];
+  return { label: words.t(label), ink, detail: null };
 }
 
 /**
@@ -329,38 +325,38 @@ export type AssistantMode = "off" | "devices" | "myDomain" | "cloudflare";
 export type AssistantAccess = { mode: AssistantMode; url: string | null; teamDomain: string | null; aud: string | null; reachedAt: string | null };
 
 /** Pair Agent's choices, as its card names them. */
-export const ASSISTANT_CHOICES: readonly { value: AssistantMode; label: string }[] = [
-  { value: "off", label: "Off" },
-  { value: "devices", label: "Same as devices" },
-  { value: "myDomain", label: "My domain" },
-  { value: "cloudflare", label: "Cloudflare Access" },
-];
+export function assistantChoices({ t }: Words): readonly { value: AssistantMode; label: string }[] {
+  return [
+    { value: "off", label: t("connect.off") },
+    { value: "devices", label: t("connect.assistantSameAsDevices") },
+    { value: "myDomain", label: t("connect.wayMyDomain") },
+    { value: "cloudflare", label: t("connect.cloudflareAccess") },
+  ];
+}
 
 /** Pair Agent's Remote access for AI assistants. */
-export const ASSISTANT_COPY = {
-  title: "Remote access for AI assistants",
-  sub: "Choose how AI assistants reach FamilyFi from the internet. Agents on a computer at home use In-home access.",
-  off: "AI assistants can’t connect from the internet. Agents on a computer at home still connect at In-home access.",
-  devices: "Assistants use the address your devices use, from Pair Device’s Remote access.",
-  devicesOff: "Your devices’ Remote access is off, so there is nothing for an assistant to reach. Turn it on in Pair Device, or choose an address for assistants here.",
-  myDomain:
-    "An https address you publish yourself (a reverse proxy, a port forward or Tailscale Funnel), pointed at FamilyFi’s remote access port,",
-  /** Shown in mono after `myDomain`. */
-  port: "http://app:7002",
-  myDomainEnd: "FamilyFi answers only the MCP address there, and the assistant signs in with a pairing code.",
-  cloudflare:
-    "A second hostname on your own Cloudflare Tunnel, pointed at the same port, with its own Access application and Managed OAuth turned on. Cloudflare signs the assistant in. It then connects once with a Rules only or Read only code.",
-  address: "Assistant address",
-  mcp: "MCP address",
-  mcpHint: "Add this as a custom connector in your assistant, then connect with Connect an agent.",
-  notReached: "Not reached yet",
-  blockedTailscale: "They connect from the internet, not from your tailnet. Choose My domain or Cloudflare Access for assistants.",
-  blockedAccess: "Cloudflare Access lets in only your paired phones. Choose Cloudflare Access here to give assistants an address of their own.",
-  quickTitle: "This address changes when FamilyFi restarts",
-  quick: "Your devices use a quick tunnel, so after a restart you add the new MCP address to your assistant again. Choose My domain or Cloudflare Access for an address that stays.",
-  sheetOff: "AI assistants can’t connect from the internet. Remote access for AI assistants is off on this page.",
-  sheetNoRemote: "To connect an AI assistant, turn on Remote access in Pair Device, or choose an address for assistants on this page. They connect from the internet, not your home network.",
-} as const;
+export function assistantCopy({ t }: Words) {
+  return {
+    title: t("connect.assistantTitle"),
+    sub: t("connect.assistantSub"),
+    off: t("connect.assistantOff"),
+    devices: t("connect.assistantDevices"),
+    devicesOff: t("connect.assistantDevicesOff"),
+    /** The port is marked, and shown in mono. */
+    myDomain: t("connect.assistantMyDomain"),
+    cloudflare: t("connect.assistantCloudflare"),
+    address: t("connect.assistantAddress"),
+    mcp: t("connect.mcpAddress"),
+    mcpHint: t("connect.mcpHint"),
+    notReached: t("connect.assistantNotReached"),
+    blockedTailscale: t("connect.assistantUseOtherTailscale"),
+    blockedAccess: t("connect.assistantUseOtherAccess"),
+    quickTitle: t("connect.assistantQuickTitle"),
+    quick: t("connect.assistantQuick"),
+    sheetOff: t("connect.assistantSheetOff"),
+    sheetNoRemote: t("connect.assistantSheetNoRemote"),
+  } as const;
+}
 
 /** The MCP address assistants add for a choice, or null when there is none to give. */
 export function assistantMcpUrl(access: Pick<AssistantAccess, "mode" | "url">, devicesUrl: string | null): string | null {
@@ -369,9 +365,8 @@ export function assistantMcpUrl(access: Pick<AssistantAccess, "mode" | "url">, d
 }
 
 /** What the card says assistants are doing: never on its own say-so, only from a call that came in. */
-export function assistantStatus(access: Pick<AssistantAccess, "mode" | "reachedAt">, now = new Date()): { label: string; ink: string } {
-  if (access.mode === "off") return { label: "Off", ink: "var(--ff-muted)" };
-  if (!access.reachedAt) return { label: ASSISTANT_COPY.notReached, ink: "var(--ff-muted)" };
-  const age = relativeSweep(access.reachedAt, now, ENGLISH);
-  return { label: `Reached ${age === "now" ? "just now" : `${age} ago`}`, ink: "var(--ff-on-ink)" };
+export function assistantStatus(access: Pick<AssistantAccess, "mode" | "reachedAt">, now = new Date(), words: Words): { label: string; ink: string } {
+  if (access.mode === "off") return { label: words.t("connect.off"), ink: "var(--ff-muted)" };
+  if (!access.reachedAt) return { label: words.t("connect.assistantNotReached"), ink: "var(--ff-muted)" };
+  return { label: reachedLabel(access.reachedAt, now, words), ink: "var(--ff-on-ink)" };
 }

@@ -25,10 +25,10 @@ export function deviceOwner(device: Pick<Device, "groupId">, groups: Group[]): G
 }
 
 /** Whether a device matches a search: its name in FamilyFi or UniFi, MAC, IP, the paired app it runs or, given its group's name, that. */
-export function matchesDeviceSearch(device: Pick<Device, "hostname" | "name" | "mac" | "ip" | "pairedApp">, query: string, groupName?: string): boolean {
+export function matchesDeviceSearch(device: Pick<Device, "hostname" | "name" | "mac" | "ip" | "pairedApp">, query: string, groupName: string | undefined, words: Words): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const app = device.pairedApp ? pairedAppMark(device.pairedApp) : "";
+  const app = device.pairedApp ? pairedAppMark(device.pairedApp, words) : "";
   return [device.name ?? "", device.hostname ?? "", device.mac, device.ip ?? "", app, groupName ?? ""].join(" ").toLowerCase().includes(q);
 }
 
@@ -44,7 +44,7 @@ export function filterDevices(devices: Device[], groups: Group[], filter: Device
       if (filter === "loose") return device.assignment === "quarantined" && !device.runsFamilyFi;
       return true;
     })
-    .filter((device) => !q || matchesDeviceSearch(device, q, deviceOwner(device, groups)?.name ?? words.t("devices.unassigned")))
+    .filter((device) => !q || matchesDeviceSearch(device, q, deviceOwner(device, groups)?.name ?? words.t("devices.unassigned"), words))
     // The computer FamilyFi runs on leads, so its mark is the first thing on the list.
     .sort((a, b) => Number(Boolean(b.runsFamilyFi)) - Number(Boolean(a.runsFamilyFi)) || (filter === "loose" ? byNewestDevice(a, b, words) : byDeviceName(a, b, words)));
 }

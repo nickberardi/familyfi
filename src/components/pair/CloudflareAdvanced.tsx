@@ -1,9 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { CLOUDFLARE_GUIDE } from "@/lib/connection-routes";
 import type { ConnectionRoute } from "@/lib/types";
 import { Icon } from "@/components/ui/Icon";
+import { Marked } from "@/ui/Marked";
 import { RouteForm } from "./RouteForm";
 import { FIELD } from "./SheetFrame";
 
@@ -29,6 +31,7 @@ export function CloudflareAdvanced({
   onSaved: (route: ConnectionRoute) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const { t } = useWords();
   const [protect, setProtect] = useState(hasToken);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
@@ -42,9 +45,7 @@ export function CloudflareAdvanced({
   return (
     <div data-testid="cloudflare-advanced" className="flex flex-col gap-3">
       <p className="text-[var(--ff-muted)]">
-        A tunnel you run in your own Cloudflare account. Point its published application route at FamilyFi&rsquo;s remote access port,{" "}
-        <span className="font-mono">http://app:7002</span> (<span className="font-mono">FAMILYFI_REMOTE_ACCESS_PORT</span>) — never at
-        the app itself. <Guide />
+        <Marked text={t("connect.advancedNote")} mark={(text) => <span className="font-mono">{text}</span>} /> <Guide />
       </p>
       <RouteForm
         transport="cloudflare"
@@ -58,17 +59,16 @@ export function CloudflareAdvanced({
           <div className="flex flex-col gap-2.5">
             <label className="flex items-center gap-2 font-semibold">
               <input type="checkbox" checked={protect} onChange={(event) => setProtect(event.target.checked)} />
-              Protect with Cloudflare Access
+              {t("connect.accessProtect")}
             </label>
             {protect ? (
               <div className="flex flex-col gap-2.5 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-3">
                 <p className="leading-5 text-[var(--ff-muted)]">
-                  Paste the service token from your Access application&rsquo;s Service Auth policy. Phones get it in the pairing code and
-                  send it only to this address.
-                  {hasToken ? " Leave both blank to keep the current token; paste a new one to replace it." : ""}
+                  {t("connect.accessPaste")}
+                  {hasToken ? ` ${t("connect.accessKeep")}` : ""}
                 </p>
                 <label className="font-semibold text-[var(--ff-muted)]">
-                  Client ID
+                  {t("connect.clientId")}
                   <input
                     className={`${FIELD} font-mono`}
                     value={clientId}
@@ -79,7 +79,7 @@ export function CloudflareAdvanced({
                   />
                 </label>
                 <label className="font-semibold text-[var(--ff-muted)]">
-                  Client Secret
+                  {t("connect.clientSecret")}
                   <input
                     className={`${FIELD} font-mono`}
                     type="password"
@@ -99,9 +99,10 @@ export function CloudflareAdvanced({
 }
 
 function Guide() {
+  const { t } = useWords();
   return (
     <a href={CLOUDFLARE_GUIDE} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--ff-accent)] underline">
-      Set up the tunnel
+      {t("connect.advancedGuide")}
       <Icon name="arrow-square-out" size={14} />
     </a>
   );

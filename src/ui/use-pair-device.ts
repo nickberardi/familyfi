@@ -1,10 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { actsLikeAgent } from "@/lib/client-type";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, type ApiRequest } from "@/lib/api-client";
-import { PAIR_COPY, publishedRoute, splitPhones } from "@/lib/pair-device";
+import { publishedRoute, splitPhones } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess } from "@/lib/types";
 
 /**
@@ -14,6 +15,7 @@ import type { ConnectionRoute, PairedPhone, RemoteAccess } from "@/lib/types";
  * session that may not manage paired devices (a Watch's or an agent's) is told so instead.
  */
 export function usePairDevice(request: ApiRequest) {
+  const { t } = useWords();
   const [tunnel, setTunnel] = useState<RemoteAccess | null>(null);
   const [routes, setRoutes] = useState<ConnectionRoute[] | null>(null);
   const [phones, setPhones] = useState<PairedPhone[]>([]);
@@ -38,9 +40,9 @@ export function usePairDevice(request: ApiRequest) {
       setLoadError("");
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === "administrator_required") setForbidden(true);
-      else setLoadError(caught instanceof Error ? caught.message : PAIR_COPY.loadFailed);
+      else setLoadError(caught instanceof Error ? caught.message : t("connect.pairLoadFailed"));
     }
-  }, [request]);
+  }, [request, t]);
 
   const waiting = tunnel?.status === "signing-in" || tunnel?.status === "starting";
   useEffect(() => {
@@ -57,11 +59,11 @@ export function usePairDevice(request: ApiRequest) {
       try {
         await action();
       } catch (caught) {
-        setActionError(caught instanceof Error ? caught.message : PAIR_COPY.actionFailed);
+        setActionError(caught instanceof Error ? caught.message : t("connect.pairActionFailed"));
       }
       await load();
     },
-    [load],
+    [load, t],
   );
 
   const { active } = splitPhones(phones);

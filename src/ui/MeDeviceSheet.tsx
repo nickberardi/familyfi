@@ -22,8 +22,8 @@ import { presenceSummary } from "@/lib/device-presence";
 import { choosePairedAppDevice } from "@/lib/device-writes";
 import type { HouseholdStore } from "@/lib/household-store";
 import {
-  ME_CHOOSE_LOAD_COPY,
   meChooseCopy,
+  meChooseLoadCopy,
   meDeviceChoices,
 } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";
@@ -81,6 +81,7 @@ export function MeDeviceSheet({
   onClose: () => void;
 }) {
   const words = useWords();
+  const loadCopy = meChooseLoadCopy(words);
   const ui = useUI();
   const [phone, setPhone] = useState<MePhone | null>(null);
   const [picked, setPicked] = useState("");
@@ -104,12 +105,12 @@ export function MeDeviceSheet({
       })
       .catch((caught: unknown) => {
         if (live)
-          setLoadFailure(apiErrorNotice(caught, ME_CHOOSE_LOAD_COPY.failed));
+          setLoadFailure(apiErrorNotice(caught, words.t("connect.meChooseLoadFailed")));
       });
     return () => {
       live = false;
     };
-  }, [request, pairedId, attempt]);
+  }, [request, pairedId, attempt, words]);
 
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   // Backing out while the app loads is Cancel; a sheet that ends on what it found closes with a primary Done.
@@ -124,7 +125,7 @@ export function MeDeviceSheet({
     <View style={styles.done}>
       <Button
         size="md"
-        label={ME_CHOOSE_LOAD_COPY.close}
+        label={loadCopy.close}
         onPress={onClose}
         testID="me-device-done"
       />
@@ -136,7 +137,7 @@ export function MeDeviceSheet({
     return (
       <View testID="me-device-sheet">
         <DialogHeader
-          title={ME_CHOOSE_LOAD_COPY.title}
+          title={loadCopy.title}
           titleId={ME_DEVICE_TITLE_ID}
         />
         <View style={styles.content}>
@@ -145,7 +146,7 @@ export function MeDeviceSheet({
               tone="danger"
               role="alert"
               action={{
-                label: ME_CHOOSE_LOAD_COPY.tryAgain,
+                label: loadCopy.tryAgain,
                 onPress: () => {
                   setLoadFailure(null);
                   setAttempt((count) => count + 1);
@@ -162,7 +163,7 @@ export function MeDeviceSheet({
               style={[text, { color: ui.color("muted") }]}
               testID="me-device-loading"
             >
-              {ME_CHOOSE_LOAD_COPY.loading}
+              {loadCopy.loading}
             </Text>
           )}
         </View>
@@ -191,7 +192,7 @@ export function MeDeviceSheet({
     return (
       <View testID="me-device-sheet">
         <DialogHeader
-          title={ME_CHOOSE_LOAD_COPY.title}
+          title={loadCopy.title}
           titleId={ME_DEVICE_TITLE_ID}
         />
         <View style={styles.content}>
@@ -199,14 +200,14 @@ export function MeDeviceSheet({
             style={[text, { color: ui.color("ink-2") }]}
             testID="me-device-nothing"
           >
-            {ME_CHOOSE_LOAD_COPY.nothing}
+            {loadCopy.nothing}
           </Text>
         </View>
         {doneOnly()}
       </View>
     );
   }
-  const copy = meChooseCopy(phone.displayName, person.name);
+  const copy = meChooseCopy(phone.displayName, person.name, words);
 
   const done = linked ?? (matched ? deviceName(matched, words) : null);
   if (done) {
@@ -229,12 +230,12 @@ export function MeDeviceSheet({
   const value = chosen?.mac ?? "";
   // The chosen one stays listed whatever the search.
   const shown = choices.filter(
-    (device) => device.mac === value || matchesDeviceSearch(device, query),
+    (device) => device.mac === value || matchesDeviceSearch(device, query, undefined, words),
   );
   const nothingFound =
     query.trim() !== "" &&
     !choices.some(
-      (device) => device.mac !== value && matchesDeviceSearch(device, query),
+      (device) => device.mac !== value && matchesDeviceSearch(device, query, undefined, words),
     );
   const sections = [
     {

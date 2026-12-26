@@ -1,7 +1,15 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { ApiError, apiErrorOf, TransportError, waitForChange as pollChange, type ApiRequest } from "./api-client";
 import { CSRF_COOKIE, CSRF_HEADER } from "./constants";
 
 export { ApiError };
+
+/** The language of the page, for what these calls say themselves; English until the page has said (`ApiWords`). */
+let words: Words = ENGLISH;
+
+export function setApiWords(next: Words): void {
+  words = next;
+}
 
 function csrfToken(): string {
   if (typeof document === "undefined") return "";
@@ -19,7 +27,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   } catch (error) {
     // No response at all: the server is down or restarting, or the network is.
-    throw new TransportError(error);
+    throw new TransportError(error, words);
   }
   let json: unknown = null;
   try {
@@ -27,7 +35,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     json = null;
   }
-  if (!response.ok) throw apiErrorOf(json, response.status);
+  if (!response.ok) throw apiErrorOf(json, response.status, words);
   return json as T;
 }
 
@@ -36,5 +44,5 @@ export const request: ApiRequest = (path, init = {}) =>
   api(path, { method: init.method, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
 
 export function waitForChange(changeId: string, attempts = 40) {
-  return pollChange(request, changeId, { attempts });
+  return pollChange(request, changeId, { attempts, words });
 }
