@@ -1,5 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { base64UrlDecode, base64UrlEncode } from "@/lib/base64url";
 import {
   EDGE_CREDENTIAL_INVALID,
@@ -99,10 +100,10 @@ describe("pairing code", () => {
 
   it("refuses what is not a pairing code, a newer version, and an incomplete one", () => {
     const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-    expect(() => parsePairingCode("not a code!")).toThrow(PAIRING_CODE_INVALID);
-    expect(() => parsePairingCode(encode(["a"]))).toThrow(PAIRING_CODE_INVALID);
+    expect(() => parsePairingCode("not a code!")).toThrow(ENGLISH.t(PAIRING_CODE_INVALID));
+    expect(() => parsePairingCode(encode(["a"]))).toThrow(ENGLISH.t(PAIRING_CODE_INVALID));
     expect(() => parsePairingCode(Buffer.from(JSON.stringify(base)).toString("base64"))).not.toThrow(); // no + or / in this payload
-    expect(() => parsePairingCode(encode({ ...base, version: 2 }))).toThrow(PAIRING_CODE_NEWER);
+    expect(() => parsePairingCode(encode({ ...base, version: 2 }))).toThrow(ENGLISH.t(PAIRING_CODE_NEWER));
     for (const broken of [
       { ...base, code: "no-dot" },
       { ...base, code: ".token" },
@@ -115,7 +116,7 @@ describe("pairing code", () => {
       { ...base, pin: "short" },
       { ...base, access: { clientId: "has space", clientSecret: "b" } },
     ]) {
-      expect(() => parsePairingCode(encode(broken)), JSON.stringify(broken)).toThrow(PAIRING_CODE_INCOMPLETE);
+      expect(() => parsePairingCode(encode(broken)), JSON.stringify(broken)).toThrow(ENGLISH.t(PAIRING_CODE_INCOMPLETE));
     }
   });
 
@@ -137,8 +138,8 @@ describe("household identity", () => {
 
   it("refuses a fingerprint that is not the key's hash, and one the code did not name", () => {
     const home = household();
-    expect(() => verifyIdentity({ ...home.identity, keyFingerprint: household().fingerprint }, home.fingerprint)).toThrow(IDENTITY_FINGERPRINT_INVALID);
-    expect(() => verifyIdentity(home.identity, household().fingerprint)).toThrow(IDENTITY_MISMATCH);
+    expect(() => verifyIdentity({ ...home.identity, keyFingerprint: household().fingerprint }, home.fingerprint)).toThrow(ENGLISH.t(IDENTITY_FINGERPRINT_INVALID));
+    expect(() => verifyIdentity(home.identity, household().fingerprint)).toThrow(ENGLISH.t(IDENTITY_MISMATCH));
   });
 });
 
@@ -150,45 +151,45 @@ describe("endpoint manifest", () => {
     expect(verified.endpoints.map((endpoint) => endpoint.id)).toEqual(["r-lan", "r-edge"]);
     expect(verified.edgeCredentials).toEqual([credential]);
     expect(() => requireEndpoint(verified, "https://familyfi.home")).not.toThrow();
-    expect(() => requireEndpoint(verified, "https://elsewhere.example")).toThrow(MANIFEST_MISSING_ENDPOINT);
+    expect(() => requireEndpoint(verified, "https://elsewhere.example")).toThrow(ENGLISH.t(MANIFEST_MISSING_ENDPOINT));
   });
 
   it("refuses a tampered payload, another key's signature, and another household's manifest", () => {
     const home = household();
     const signed = home.manifest({ instanceId: "ff_home", endpoints: [route()] });
     const tampered = { ...signed, signedPayload: Buffer.from(JSON.stringify({ instanceId: "ff_home", endpoints: [route({ url: "https://evil.example" })] })).toString("base64url") };
-    expect(() => verifyManifest(tampered, home.x, "ff_home")).toThrow(MANIFEST_SIGNATURE_INVALID);
-    expect(() => verifyManifest(signed, household().x, "ff_home")).toThrow(MANIFEST_SIGNATURE_INVALID);
-    expect(() => verifyManifest(signed, home.x, "ff_other")).toThrow(MANIFEST_WRONG_HOUSEHOLD);
+    expect(() => verifyManifest(tampered, home.x, "ff_home")).toThrow(ENGLISH.t(MANIFEST_SIGNATURE_INVALID));
+    expect(() => verifyManifest(signed, household().x, "ff_home")).toThrow(ENGLISH.t(MANIFEST_SIGNATURE_INVALID));
+    expect(() => verifyManifest(signed, home.x, "ff_other")).toThrow(ENGLISH.t(MANIFEST_WRONG_HOUSEHOLD));
   });
 
   it("refuses a route that is not an HTTPS origin, duplicate ids, and a credential that does not fit its route", () => {
     const home = household();
     const check = (body: unknown) => () => verifyManifest(home.manifest({ instanceId: "ff_home", ...(body as object) }), home.x, "ff_home");
-    expect(check({ endpoints: [route({ url: "http://familyfi.home" })] })).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(check({ endpoints: [route(), route()] })).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(check({ endpoints: [edgeRoute] })).toThrow(EDGE_CREDENTIAL_INVALID); // Access route with no credential
-    expect(check({ endpoints: [edgeRoute], edgeCredentials: [{ ...credential, version: 1 }] })).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(check({ endpoints: [route()], edgeCredentials: [{ ...credential, endpointId: "r-lan" }] })).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(check({ endpoints: [route()], edgeCredentials: [credential] })).toThrow(EDGE_CREDENTIAL_INVALID); // credential for no route
+    expect(check({ endpoints: [route({ url: "http://familyfi.home" })] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(check({ endpoints: [route(), route()] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(check({ endpoints: [edgeRoute] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID)); // Access route with no credential
+    expect(check({ endpoints: [edgeRoute], edgeCredentials: [{ ...credential, version: 1 }] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(check({ endpoints: [route()], edgeCredentials: [{ ...credential, endpointId: "r-lan" }] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(check({ endpoints: [route()], edgeCredentials: [credential] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID)); // credential for no route
   });
 
   it("takes the lookup copy's Access routes without tokens, but still checks the route", () => {
     const home = household();
     const lookup = (body: unknown) => () => verifyManifest(home.manifest({ instanceId: "ff_home", ...(body as object) }), home.x, "ff_home", { withoutCredentials: true });
     expect(lookup({ endpoints: [edgeRoute] })()).toMatchObject({ endpoints: [edgeRoute], edgeCredentials: [] });
-    expect(lookup({ endpoints: [{ ...edgeRoute, transport: "tailscale" }] })).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(lookup({ endpoints: [{ ...edgeRoute, edgeTokenVersion: null }] })).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(lookup({ endpoints: [edgeRoute], edgeCredentials: [credential] })).toThrow(EDGE_CREDENTIAL_INVALID);
+    expect(lookup({ endpoints: [{ ...edgeRoute, transport: "tailscale" }] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(lookup({ endpoints: [{ ...edgeRoute, edgeTokenVersion: null }] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(lookup({ endpoints: [edgeRoute], edgeCredentials: [credential] })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
   });
 
   it("refuses a pinned route without a well-formed pin, an unknown trust mode, and a route with no enabled flag", () => {
     const home = household();
     const check = (endpoint: unknown) => () => verifyManifest(home.manifest({ instanceId: "ff_home", endpoints: [endpoint] }), home.x, "ff_home");
-    expect(check(route({ spkiSha256: null }))).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(check(route({ spkiSha256: "short" }))).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(check({ ...route(), trustMode: "none" })).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(check({ ...route(), enabled: undefined })).toThrow(EDGE_CREDENTIAL_INVALID);
+    expect(check(route({ spkiSha256: null }))).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(check(route({ spkiSha256: "short" }))).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(check({ ...route(), trustMode: "none" })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(check({ ...route(), enabled: undefined })).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
     expect(check(route())).not.toThrow();
   });
 });
@@ -201,8 +202,8 @@ describe("routes and Access credentials", () => {
   it("replaces a token only with a higher version, and never lets a version mean two tokens", () => {
     expect(mergeEdgeCredentials([credential], [{ ...credential, version: 3, clientSecret: "new" }])).toEqual([{ ...credential, version: 3, clientSecret: "new" }]);
     expect(mergeEdgeCredentials([credential], [credential])).toEqual([credential]);
-    expect(() => mergeEdgeCredentials([credential], [{ ...credential, version: 1 }])).toThrow(EDGE_CREDENTIAL_INVALID);
-    expect(() => mergeEdgeCredentials([credential], [{ ...credential, clientSecret: "other" }])).toThrow(EDGE_CREDENTIAL_INVALID);
+    expect(() => mergeEdgeCredentials([credential], [{ ...credential, version: 1 }])).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
+    expect(() => mergeEdgeCredentials([credential], [{ ...credential, clientSecret: "other" }])).toThrow(ENGLISH.t(EDGE_CREDENTIAL_INVALID));
   });
 
   it("sends Access headers only to their route, at its current version", () => {

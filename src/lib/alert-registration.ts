@@ -1,3 +1,4 @@
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { ALERT_FORMAT, APP_ALERT_KINDS, isAlertKind, type AlertKind } from "./alert-kinds";
 import { compareSemver, parseSemver } from "./semver";
@@ -98,23 +99,25 @@ export function alertDestination(kind: string, data: Record<string, unknown> = {
 }
 
 /** The app's Alerts screen. */
-export const ALERTS_SCREEN_COPY = {
-  title: "Alerts",
-  intro: "Get an alert on this device about asks for more time, FamilyFi Me phones, new devices in Unassigned, your gateway, Checkup and FamilyFi updates.",
-  /** The one switch for this device's alerts; turning it on asks to send notifications. */
-  deviceSwitch: "Alerts on this device",
-  /** The system's notification permission was refused. */
-  blocked: "Notifications are off for FamilyFi. Turn them on in this device's Settings to get alerts.",
-  openSettings: "Open Settings",
-  /** The household's switch (the Alerts card in FamilyFi's Settings, Household tab) is off. */
-  householdOff: "Alerts are off for your household. Turn on “Send alerts to the FamilyFi app” in FamilyFi's Settings.",
-  /** Names its place, beside the system settings action ("Open Settings") the blocked notice may show. */
-  householdSettings: "Open household settings",
-  /** The server is older than 1.4.0. */
-  unsupported: "Your FamilyFi server is too old to send alerts. Update it to get them.",
-  kindsTitle: "Send alerts about",
-  failed: "Couldn't change alerts. Try again.",
-  /** This device's alerts could not be read from the server. */
-  unreadable: "Couldn't read this device's alerts.",
-  tryAgain: "Try again",
-} as const;
+export function alertsScreenCopy({ t }: Words) {
+  return {
+    title: t("connect.alerts"),
+    intro: t("connect.alertsIntro"),
+    /** The one switch for this device's alerts; turning it on asks to send notifications. */
+    deviceSwitch: t("connect.alertsSwitch"),
+    /** The system's notification permission was refused. */
+    blocked: t("connect.alertsBlocked"),
+    openSettings: t("connect.openSettings"),
+    /** The household's switch (the Alerts card in FamilyFi's Settings, Household tab) is off. */
+    householdOff: t("connect.alertsHouseholdOff"),
+    /** Names its place, beside the system settings action ("Open Settings") the blocked notice may show. */
+    householdSettings: t("connect.alertsHouseholdSettings"),
+    /** The server is older than 1.4.0. */
+    unsupported: t("connect.alertsUnsupported"),
+    kindsTitle: t("connect.alertsKinds"),
+    failed: t("connect.alertsFailed"),
+    /** This device's alerts could not be read from the server. */
+    unreadable: t("connect.alertsUnreadable"),
+    tryAgain: t("connect.tryAgain"),
+  } as const;
+}

@@ -1,3 +1,4 @@
+import { ENGLISH, type PlainKey } from "@/i18n/words";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 
@@ -36,19 +37,20 @@ export type VerifiedManifest = {
   lookup?: string | null;
 };
 
+/** `reason` is what a screen says, in its own language; the error's own message is the English. */
 export class TrustError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(readonly reason: PlainKey) {
+    super(ENGLISH.t(reason));
     this.name = "TrustError";
   }
 }
 
-export const IDENTITY_FINGERPRINT_INVALID = "The server signing-key fingerprint is invalid.";
-export const IDENTITY_MISMATCH = "The server signing key does not match the pairing code.";
-export const MANIFEST_SIGNATURE_INVALID = "The endpoint manifest signature is invalid.";
-export const MANIFEST_WRONG_HOUSEHOLD = "The endpoint manifest belongs to a different FamilyFi household.";
-export const MANIFEST_MISSING_ENDPOINT = "The endpoint manifest does not include the route this device paired over.";
-export const EDGE_CREDENTIAL_INVALID = "FamilyFi returned an invalid Access credential binding.";
+export const IDENTITY_FINGERPRINT_INVALID: PlainKey = "connect.trustFingerprint";
+export const IDENTITY_MISMATCH: PlainKey = "connect.trustMismatch";
+export const MANIFEST_SIGNATURE_INVALID: PlainKey = "connect.trustSignature";
+export const MANIFEST_WRONG_HOUSEHOLD: PlainKey = "connect.trustWrongHousehold";
+export const MANIFEST_MISSING_ENDPOINT: PlainKey = "connect.trustMissingRoute";
+export const EDGE_CREDENTIAL_INVALID: PlainKey = "connect.trustCredential";
 
 /** base64url SHA-256 of some bytes: a key fingerprint or a certificate pin. */
 export function sha256Base64Url(bytes: Uint8Array): string {

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApiError, type ApiRequest } from "@/lib/api-client";
 import { childPhoneName, defaultPairingAccount, inviteChildPhone, invitePhone, pairingAccounts, pairingChildGroups, pairingExpired, pairingSheetCopy } from "@/lib/pair-device";
-import { meCandidates, meNetworkCopy } from "@/lib/paired-app";
+import { meCandidates } from "@/lib/paired-app";
 import type { Account, ConnectionRoute, Device, Group, PairedPhone, PairingState } from "@/lib/types";
 
 export type IssuedPairing = { id: string; expiresAt: string; code: string };
@@ -53,18 +53,22 @@ export function usePairing({
   const words = useWords();
   const familyGroups = child ? pairingChildGroups(child.groups) : [];
   const [groupId, setGroupIdState] = useState(() => (child ? (familyGroups.find((group) => group.id === child.groupId) ?? familyGroups[0])?.id ?? "" : ""));
-  const [name, setName] = useState(() =>
-    child ? childPhoneName(familyGroups.find((group) => group.id === groupId)) : (replacing?.displayName ?? pairingSheetCopy().defaultName),
-  );
-  // A child's phone is named for its family member until someone changes the name.
+  // Null until the person types a name: until then a child's phone is named for its family member and any
+  // other for what it replaces or is, in the language shown when it is saved.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const suggestedName = (id: string) =>
+    child ? childPhoneName(familyGroups.find((group) => group.id === id), words) : (replacing?.displayName ?? words.t("connect.defaultDeviceName"));
+  // A name equal to the suggestion counts as not typed, so it follows the next family member chosen.
+  const setName = (next: string) => setTypedName(next === suggestedName(groupId) ? null : next);
   const setGroupId = (next: string) => {
-    if (name === childPhoneName(familyGroups.find((group) => group.id === groupId))) setName(childPhoneName(familyGroups.find((group) => group.id === next)));
+    if (typedName === suggestedName(next)) setTypedName(null);
     setGroupIdState(next);
   };
   // Opened before the household's groups loaded: choose the first family member once they arrive,
   // adjusting state while rendering rather than in an effect.
   const firstGroupId = (familyGroups.find((group) => group.id === child?.groupId) ?? familyGroups[0])?.id ?? "";
   if (child && !groupId && firstGroupId) setGroupId(firstGroupId);
+  const name = typedName ?? suggestedName(groupId);
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [accountId, setAccountId] = useState("");
   const [issued, setIssued] = useState<IssuedPairing | null>(null);
@@ -95,12 +99,12 @@ export function usePairing({
       })
       // Without them the code cannot be shown, so say why.
       .catch((caught: unknown) => {
-        if (live) setError(caught instanceof ApiError ? caught.message : pairingSheetCopy().accountsFailed);
+        if (live) setError(caught instanceof ApiError ? caught.message : words.t("connect.accountsFailed"));
       });
     return () => {
       live = false;
     };
-  }, [request, username, forChild]);
+  }, [request, username, forChild, words]);
 
   useEffect(() => {
     if (!issued || claimed) return;
@@ -176,7 +180,7 @@ export function usePairing({
       setNetwork({ status: "found", device: found.device });
       return true;
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : meNetworkCopy("").failed);
+      setError(caught instanceof ApiError ? caught.message : words.t("connect.meNetworkFailed"));
       return false;
     } finally {
       setBusy(false);
@@ -203,13 +207,13 @@ export function usePairing({
       setState(null);
       setNow(Date.now());
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : pairingSheetCopy().issueFailed);
+      setError(caught instanceof ApiError ? caught.message : words.t("connect.codeFailed"));
     } finally {
       setBusy(false);
     }
   }
 
-  const copy = pairingSheetCopy({ replacing, claimed, claimedName: state?.device?.displayName, child: forChild, home });
+  const copy = pairingSheetCopy({ replacing, claimed, claimedName: state?.device?.displayName, child: forChild, home }, words);
   return {
     route,
     name,

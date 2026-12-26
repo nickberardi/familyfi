@@ -2,7 +2,8 @@
 
 import { Image, type ImageSourcePropType, Platform, StyleSheet, Text, View } from "react-native";
 
-import { TV_PAIR_COPY as COPY } from "@/lib/pair-device";
+import { useWords } from "@/i18n/WordsProvider";
+import { tvPairCopy } from "@/lib/pair-device";
 import { formatTvCode } from "@/lib/tv-code";
 import { paletteColor } from "./palette";
 import { useLargeText } from "./use-large-text";
@@ -28,12 +29,13 @@ const CARD = {
  */
 export function TvCheckCard({ check, code, name, art }: { check: string; code: string; name: string; art: ImageSourcePropType }) {
   const ui = useUI();
+  const copy = tvPairCopy(useWords());
   const large = useLargeText();
   return (
     <View style={styles.card} testID="pair-tv-check-card">
       <View style={styles.text}>
-        <Text style={[styles.label, { fontFamily: ui.font }]}>{COPY.checkNumber}</Text>
-        <View style={styles.tiles} accessible accessibilityLabel={`${COPY.checkNumber} ${check.split("").join(" ")}`}>
+        <Text style={[styles.label, { fontFamily: ui.font }]}>{copy.checkNumber}</Text>
+        <View style={styles.tiles} accessible accessibilityLabel={`${copy.checkNumber} ${check.split("").join(" ")}`}>
           {check.split("").map((digit, index) => (
             <View key={index} style={styles.tile}>
               <Text maxFontSizeMultiplier={DIGIT_GROWTH} style={[styles.digit, { fontFamily: ui.font }]}>
@@ -43,7 +45,7 @@ export function TvCheckCard({ check, code, name, art }: { check: string; code: s
           ))}
         </View>
         <Text style={[styles.line, { fontFamily: ui.font }]} testID="pair-tv-check-code">
-          {COPY.checkCode} <Text style={styles.code}>{formatTvCode(code)}</Text> · {name}
+          {copy.checkCode} <Text style={styles.code}>{formatTvCode(code)}</Text> · {name}
         </Text>
       </View>
       {large ? null : <Image source={art} style={styles.art} resizeMode="contain" accessibilityIgnoresInvertColors />}

@@ -685,6 +685,24 @@ test("asks the recovery admin to sign in as themselves to connect an agent", { t
   await shot(page, "agent-recovery");
 });
 
+test("an agent's suggested name follows where it runs, and a typed one stays", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
+  const sheet = page.getByRole("dialog");
+  const name = sheet.getByLabel("Name");
+  const place = (label: string) => sheet.getByRole("group", { name: "Where the agent runs" }).getByRole("button", { name: label });
+  await place("AI assistant").click();
+  await expect(name).toHaveValue("AI assistant");
+  await place("Home computer").click();
+  await expect(name).toHaveValue("AI agent");
+  await name.fill("Homework helper");
+  await place("AI assistant").click();
+  await expect(name).toHaveValue("Homework helper");
+  await place("Home computer").click();
+  await expect(name).toHaveValue("Homework helper");
+});
+
 test("Pair Agent sets how AI assistants reach FamilyFi, apart from the devices' remote access", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page, "nick");
   const asked: string[] = [];
@@ -834,6 +852,38 @@ test("In-home access suggests this address, saves a home network address, and ag
     expect((await download).suggestedFilename()).toBe("FamilyFi.mcpb");
   } finally {
     await page.request.put("/api/v1/connection/home", { headers: await csrf(page), data: { url: null } });
+  }
+});
+
+test("a phone's suggested name follows the family member, and only a different typed name stays", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  const headers = await csrf(page);
+  const saved = await page.request.put("/api/v1/connection/home", { headers, data: { url: "http://192.168.1.10:7001" } });
+  expect(saved.ok()).toBe(true);
+  try {
+    await page.goto("/pair-me");
+    await page.getByTestId("pair-me-header").click();
+    const sheet = page.getByRole("dialog", { name: "Pair FamilyFi Me" });
+    const name = sheet.getByRole("textbox");
+    const person = sheet.getByLabel("For");
+    const people = await person.locator("option").allTextContents();
+    expect(people.length, "the seed household has two family members").toBeGreaterThan(1);
+
+    await person.selectOption({ label: people[0]! });
+    await expect(name).toHaveValue(`${people[0]}'s phone`);
+    // A letter typed and deleted leaves the suggestion, so it still follows.
+    await name.press("End");
+    await name.pressSequentially("x");
+    await expect(name).toHaveValue(`${people[0]}'s phonex`);
+    await name.press("Backspace");
+    await person.selectOption({ label: people[1]! });
+    await expect(name).toHaveValue(`${people[1]}'s phone`);
+
+    await name.fill("Old iPad");
+    await person.selectOption({ label: people[0]! });
+    await expect(name).toHaveValue("Old iPad");
+  } finally {
+    await page.request.put("/api/v1/connection/home", { headers, data: { url: null } });
   }
 });
 

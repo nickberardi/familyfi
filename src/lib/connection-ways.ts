@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { PlainKey, Words } from "@/i18n/words";
 import { LAN_RETRY_MS, orderRoutes, type DeviceNetwork } from "./companion-request";
 import { OFFLINE_RETRY_MS, type ReachState } from "./connection-hops";
 import { CLOUDFLARE_AUTOMATIC_GUIDE, isPrivateOrigin, shortPin } from "./connection-routes";
@@ -54,14 +54,18 @@ export function wayIn(route: Route): WayIn {
   return isHomeNetworkRoute(route) ? "home" : "myDomain";
 }
 
-export const WAY_NAME: Record<WayIn, string> = {
-  home: "Home Wi-Fi",
-  quick: "Quick tunnel",
-  cloudflareAutomatic: "Cloudflare Automatic",
-  myDomain: "My domain",
-  tailscale: "Tailscale",
-  cloudflareAdvanced: "Cloudflare Advanced",
+const WAY_NAME: Record<WayIn, PlainKey> = {
+  home: "connect.wayHome",
+  quick: "connect.wayQuick",
+  cloudflareAutomatic: "connect.wayCloudflareAutomatic",
+  myDomain: "connect.wayMyDomain",
+  tailscale: "connect.wayTailscale",
+  cloudflareAdvanced: "connect.wayCloudflareAdvanced",
 };
+
+export function wayName(way: WayIn, { t }: Words): string {
+  return t(WAY_NAME[way]);
+}
 
 /** "This device" in a sentence's middle: "this device", "this iPhone". */
 function lower(device: string): string {
@@ -83,35 +87,36 @@ const LAN_RETRY_MINUTES = LAN_RETRY_MS / 60_000;
 /** How often a device that can't reach FamilyFi tries again, in seconds: the steady retry. */
 export const RETRY_SECONDS = OFFLINE_RETRY_MS[OFFLINE_RETRY_MS.length - 1]! / 1000;
 
-export const CONNECTION_SCREEN_COPY = {
-  title: "Connection",
-  check: "Check now",
-  checking: "Checking…",
-  tryAgain: "Try again now",
-  seeConnection: "See connection",
-  familyfi: "FamilyFi",
-  gateway: "Gateway",
-  gatewayCard: "FamilyFi and your gateway",
-  lastChange: "Your last change",
-  nothingYet: "Nothing yet",
-  security: "Security details",
-  signedInAs: "Signed in as",
-  key: "Your FamilyFi’s key",
-  /** As Settings › Household names the switch (`ROUTE_LOOKUP_COPY`), kept here so the phones read no settings words. */
-  findingHome: "Finding home",
-  /** The More or About row's detail while FamilyFi isn't answering. */
-  rowOffline: "Can’t reach",
-  inUse: "In use",
-  off: "Off",
-  on: "On",
-  noAnswer: "No answer",
-  homeOnly: "Home only",
-  noNewAddress: "No new address",
-} as const;
+export function connectionScreenCopy({ t }: Words) {
+  return {
+    title: t("connect.connection"),
+    check: t("connect.checkNow"),
+    checking: t("connect.checking"),
+    tryAgain: t("connect.tryAgainNow"),
+    seeConnection: t("connect.seeConnection"),
+    familyfi: t("connect.familyfi"),
+    gateway: t("connect.gateway"),
+    gatewayCard: t("connect.gatewayCard"),
+    lastChange: t("connect.lastChange"),
+    nothingYet: t("connect.nothingYet"),
+    security: t("connect.securityDetails"),
+    signedInAs: t("connect.signedInAs"),
+    key: t("connect.familyfiKey"),
+    /** As Settings › Household names the switch (`routeLookupCopy`). */
+    findingHome: t("settings.lookupTitle"),
+    /** The More or About row's detail while FamilyFi isn't answering. */
+    rowOffline: t("connect.rowOffline"),
+    inUse: t("connect.inUse"),
+    off: t("connect.off"),
+    on: t("connect.on"),
+    noAnswer: t("connect.noAnswer"),
+    homeOnly: t("connect.homeOnly"),
+    noNewAddress: t("connect.noNewAddress"),
+  } as const;
+}
 
 export type { ReachState };
 
-/** Who reads the screen: the FamilyFi app's parent, or FamilyFi Me, where a parent changes things. */
 /**
  * Who reads the page: the device's own name ("This iPhone"), which app it is, and how often that app
  * tries FamilyFi again while it can't reach it (the FamilyFi app every `RETRY_SECONDS`; FamilyFi Me
@@ -120,59 +125,61 @@ export type { ReachState };
 export type ConnectionReader = { device: string; app: "app" | "me"; retrySeconds: number };
 
 /** "every 15 seconds", "every minute", "every 2 minutes". */
-export function retryEvery(seconds: number): string {
-  if (seconds === 60) return "every minute";
-  if (seconds > 60 && seconds % 60 === 0) return `every ${seconds / 60} minutes`;
-  return `every ${seconds} seconds`;
+export function retryEvery(seconds: number, { t }: Words): string {
+  if (seconds === 60) return t("connect.everyMinute");
+  if (seconds >= 60 && seconds % 60 === 0) return t("connect.everyMinutes", { count: seconds / 60 });
+  return t("connect.everySeconds", { count: seconds });
 }
 
 /** The top card's title and line. `way` is the way in that last answered, if the device knows it. */
-export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome: boolean, reader: ConnectionReader): { title: string; body: string } {
+export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome: boolean, reader: ConnectionReader, words: Words): { title: string; body: string } {
+  const { t } = words;
   const { device } = reader;
-  if (state === "checking") return { title: CONNECTION_SCREEN_COPY.checking, body: `Trying ${lower(device)}’s addresses for FamilyFi.` };
+  if (state === "checking") return { title: t("connect.checking"), body: t("connect.headlineChecking", { device: lower(device) }) };
   if (state === "trying") {
-    return { title: "Trying to reach FamilyFi", body: `None of the addresses below answered yet. ${device} tries again ${retryEvery(reader.retrySeconds)}.` };
+    return { title: t("connect.headlineTryingTitle"), body: t("connect.headlineTrying", { device, every: retryEvery(reader.retrySeconds, words) }) };
   }
   // Only from a way in that isn't on the home network does a read try Home Wi-Fi first now and then
   // (`tryLanFirst`); a My domain route is a `lan` route, so it stays in use at home.
-  const backHome = hasHome ? ` On your home Wi-Fi, it switches to Home Wi-Fi within ${LAN_RETRY_MINUTES} minutes.` : "";
+  const thenHome = (body: string) => (hasHome ? `${body} ${t("connect.headlineBackHome", { count: LAN_RETRY_MINUTES })}` : body);
   switch (way) {
     case "home":
-      return { title: "Connected on home Wi-Fi", body: `${device} reaches FamilyFi straight over your home network.` };
+      return { title: t("connect.headlineHomeTitle"), body: t("connect.headlineHome", { device }) };
     case "quick":
-      return { title: "Connected through Quick tunnel", body: `Away from home, ${lower(device)} reaches FamilyFi through Cloudflare.${backHome}` };
+      return { title: t("connect.headlineQuickTitle"), body: thenHome(t("connect.headlineQuick", { device: lower(device) })) };
     case "cloudflareAutomatic":
-      return { title: "Connected through Cloudflare Automatic", body: `Away from home, ${lower(device)} reaches FamilyFi through Cloudflare at your own domain.${backHome}` };
+      return { title: t("connect.headlineAutomaticTitle"), body: thenHome(t("connect.headlineAutomatic", { device: lower(device) })) };
     case "cloudflareAdvanced":
-      return { title: "Connected through Cloudflare Advanced", body: `Away from home, ${lower(device)} reaches FamilyFi through your own Cloudflare Tunnel.${backHome}` };
+      return { title: t("connect.headlineAdvancedTitle"), body: thenHome(t("connect.headlineAdvanced", { device: lower(device) })) };
     case "myDomain":
-      return { title: "Connected through My domain", body: `${device} reaches FamilyFi at the address you publish yourself.` };
+      return { title: t("connect.headlineMyDomainTitle"), body: t("connect.headlineMyDomain", { device }) };
     case "tailscale":
-      return { title: "Connected through Tailscale", body: `${device} reaches FamilyFi through Tailscale.${backHome}` };
+      return { title: t("connect.headlineTailscaleTitle"), body: thenHome(t("connect.headlineTailscale", { device })) };
     default:
-      return { title: "Connected", body: `${device} reaches FamilyFi.` };
+      return { title: t("connect.connected"), body: t("connect.headlineConnected", { device }) };
   }
 }
 
 /** The More or About row's detail: the way in use, or that FamilyFi isn't answering. */
-export function connectionRowDetail(state: ReachState, way: WayIn | null): string {
-  if (state === "trying") return CONNECTION_SCREEN_COPY.rowOffline;
+export function connectionRowDetail(state: ReachState, way: WayIn | null, words: Words): string {
+  if (state === "trying") return words.t("connect.rowOffline");
   if (state === "checking" || !way) return "";
-  return WAY_NAME[way];
+  return wayName(way, words);
 }
 
 /**
  * What the tab notice says while FamilyFi isn't answering: what is happening, and what to expect.
  * Rules live on the gateway, so they keep working; the home line only when the device holds a home route.
  */
-export function offlineNotice(hasHome: boolean, reader: ConnectionReader): { title: string; body: string; expect: { icon: "shield" | "users" | "house"; text: string }[] } {
+export function offlineNotice(hasHome: boolean, reader: ConnectionReader, words: Words): { title: string; body: string; expect: { icon: "shield" | "users" | "house"; text: string }[] } {
+  const { t } = words;
   return {
-    title: "Trying to reach FamilyFi",
-    body: `${reader.device} can’t reach your FamilyFi right now. It tries again by itself ${retryEvery(reader.retrySeconds)}.`,
+    title: t("connect.headlineTryingTitle"),
+    body: t("connect.offlineBody", { device: reader.device, every: retryEvery(reader.retrySeconds, words) }),
     expect: [
-      { icon: "shield", text: "Rules already on your gateway keep working." },
-      { icon: "users", text: "Your family’s cards come back here when it reconnects." },
-      ...(hasHome ? [{ icon: "house" as const, text: "On your home Wi-Fi, it connects straight to FamilyFi." }] : []),
+      { icon: "shield", text: t("connect.offlineRules") },
+      { icon: "users", text: t("connect.offlineCards") },
+      ...(hasHome ? [{ icon: "house" as const, text: t("connect.offlineHome") }] : []),
     ],
   };
 }
@@ -185,7 +192,7 @@ export type ConnectionAlert = { tone: "info" | "warning"; title: string | null; 
  * new address up on home Wi-Fi, without one it pairs again. A device with no way in from outside
  * reaches FamilyFi at home only. FamilyFi Me sends a child to a parent, and never to a guide.
  */
-export function connectionAlert(routes: readonly (Route & Pick<ConnectionRoute, "enabled">)[], reader: ConnectionReader): ConnectionAlert | null {
+export function connectionAlert(routes: readonly (Route & Pick<ConnectionRoute, "enabled">)[], reader: ConnectionReader, { t }: Words): ConnectionAlert | null {
   const enabled = routes.filter((route) => route.enabled);
   const outside = enabled.filter((route) => !isHomeNetworkRoute(route));
   const hasHome = outside.length < enabled.length;
@@ -195,45 +202,35 @@ export function connectionAlert(routes: readonly (Route & Pick<ConnectionRoute, 
     return {
       tone: "info",
       title: null,
-      body: me
-        ? `${reader.device} reaches FamilyFi on home Wi-Fi only. A parent can turn on Remote access in FamilyFi on the web.`
-        : `${reader.device} reaches FamilyFi on home Wi-Fi only. To reach it from anywhere, turn on Remote access on Pair Device in FamilyFi on the web.`,
+      body: t(me ? "connect.alertHomeOnlyMe" : "connect.alertHomeOnly", { device: reader.device }),
       guide: null,
     };
   }
   if (!outside.every((route) => route.kind === "quick")) return null;
-  const title = "FamilyFi may have a new address";
+  const title = t("connect.alertNewAddress");
   if (me) {
     return {
       tone: "warning",
       title,
-      body: hasHome ? "Join your home Wi-Fi to pick it up. If it still can’t connect, ask a parent to check FamilyFi." : `Ask a parent to check FamilyFi, or to pair ${lower(reader.device)} again.`,
+      body: hasHome ? t("connect.alertNewAddressHomeMe") : t("connect.alertNewAddressPairMe", { device: lower(reader.device) }),
       guide: null,
     };
   }
   return {
     tone: "warning",
     title,
-    body: hasHome
-      ? "If FamilyFi restarted, its Quick tunnel address changed. Join your home Wi-Fi to pick up the new one."
-      : `If FamilyFi restarted, its Quick tunnel address changed. Pair ${lower(reader.device)} again from Pair Device in FamilyFi on the web.`,
-    guide: { label: "Set up Cloudflare on your domain", url: CLOUDFLARE_AUTOMATIC_GUIDE },
+    body: hasHome ? t("connect.alertNewAddressHome") : t("connect.alertNewAddressPair", { device: lower(reader.device) }),
+    guide: { label: t("connect.alertCloudflareGuide"), url: CLOUDFLARE_AUTOMATIC_GUIDE },
   };
 }
 
 export type WayRow = { id: string; way: WayIn | "lookup"; name: string; tag: { label: string; tone: TagTone } | null; body: string; address: string | null };
 
 /** The ways card's title and line: what the device holds, or, while nothing answers, what it tried. */
-export function waysHeading(state: ReachState, reader: ConnectionReader): { title: string; body: string } {
+export function waysHeading(state: ReachState, reader: ConnectionReader, { t }: Words): { title: string; body: string } {
   const device = lower(reader.device);
-  if (state === "trying") return { title: `What ${device} tried`, body: "In the order it tries them." };
-  return {
-    title: `How ${device} reaches FamilyFi`,
-    body:
-      reader.app === "me"
-        ? "A parent changes these in FamilyFi on the web."
-        : "Change these in FamilyFi on the web: Remote access on Pair Device, In-home access in Settings › Household.",
-  };
+  if (state === "trying") return { title: t("connect.waysTriedTitle", { device }), body: t("connect.waysTried") };
+  return { title: t("connect.waysTitle", { device }), body: t(reader.app === "me" ? "connect.waysChangeMe" : "connect.waysChange") };
 }
 
 /**
@@ -246,7 +243,10 @@ export function wayRows(
   routes: readonly (Route & Pick<ConnectionRoute, "id" | "enabled" | "edgeAuth">)[],
   options: { state: ReachState; activeId: string | null; onWifi: boolean; lookup: boolean; lookedUp: "nothing" | null },
   reader: ConnectionReader,
+  words: Words,
 ): WayRow[] {
+  const { t } = words;
+  const copy = connectionScreenCopy(words);
   const { state, activeId, onWifi } = options;
   const device = lower(reader.device);
   const hasHome = routes.some((route) => route.enabled && isHomeNetworkRoute(route));
@@ -254,56 +254,43 @@ export function wayRows(
     const way = wayIn(route);
     const away = state === "trying" && way === "home" && !onWifi;
     const tag = !route.enabled
-      ? { label: CONNECTION_SCREEN_COPY.off, tone: "neutral" as const }
+      ? { label: copy.off, tone: "neutral" as const }
       : state === "trying"
         ? away
-          ? { label: CONNECTION_SCREEN_COPY.homeOnly, tone: "neutral" as const }
-          : { label: CONNECTION_SCREEN_COPY.noAnswer, tone: "neutral" as const }
+          ? { label: copy.homeOnly, tone: "neutral" as const }
+          : { label: copy.noAnswer, tone: "neutral" as const }
         : state === "connected" && route.id === activeId
-          ? { label: CONNECTION_SCREEN_COPY.inUse, tone: "green" as const }
+          ? { label: copy.inUse, tone: "green" as const }
           : null;
-    return { id: route.id, way, name: WAY_NAME[way], tag, body: route.enabled ? wayBody(way, route.edgeAuth, away, device) : "FamilyFi doesn’t use this address now.", address: wayAddress(route) };
+    return { id: route.id, way, name: wayName(way, words), tag, body: route.enabled ? wayBody(way, route.edgeAuth, away, device, words) : t("connect.wayUnused"), address: wayAddress(route) };
   });
+  const lookup = { id: "lookup", way: "lookup", name: copy.findingHome, address: null } as const;
   const lookupRow: WayRow = !options.lookup
     ? {
-        id: "lookup",
-        way: "lookup",
-        name: CONNECTION_SCREEN_COPY.findingHome,
-        tag: { label: CONNECTION_SCREEN_COPY.off, tone: "neutral" },
-        body: `${hasHome ? `If the address changes, ${device} picks up the new one on home Wi-Fi.` : `If the address changes, ${device} pairs again.`} ${
-          reader.app === "me" ? "A parent can turn on Finding home in FamilyFi on the web." : "Turn on Finding home in Settings › Household on the web."
-        }`,
-        address: null,
+        ...lookup,
+        tag: { label: copy.off, tone: "neutral" },
+        body: `${t(hasHome ? "connect.lookupOffHome" : "connect.lookupOffPair", { device })} ${t(reader.app === "me" ? "connect.lookupTurnOnMe" : "connect.lookupTurnOn")}`,
       }
     : state === "trying" && options.lookedUp === "nothing"
-      ? { id: "lookup", way: "lookup", name: CONNECTION_SCREEN_COPY.findingHome, tag: { label: CONNECTION_SCREEN_COPY.noNewAddress, tone: "neutral" }, body: `${reader.device} asked FamilyFi’s lookup service. It has nothing newer yet.`, address: null }
-      : {
-          id: "lookup",
-          way: "lookup",
-          name: CONNECTION_SCREEN_COPY.findingHome,
-          tag: { label: CONNECTION_SCREEN_COPY.on, tone: "neutral" },
-          body: `If no address answers, ${device} asks FamilyFi’s lookup service for the new one. It only uses an address that comes from your FamilyFi.`,
-          address: null,
-        };
+      ? { ...lookup, tag: { label: copy.noNewAddress, tone: "neutral" }, body: t("connect.lookupNothing", { device: reader.device }) }
+      : { ...lookup, tag: { label: copy.on, tone: "neutral" }, body: t("connect.lookupOn", { device }) };
   return [...rows, lookupRow];
 }
 
-function wayBody(way: WayIn, edgeAuth: ConnectionRoute["edgeAuth"], away: boolean, device: string): string {
+function wayBody(way: WayIn, edgeAuth: ConnectionRoute["edgeAuth"], away: boolean, device: string, { t }: Words): string {
   switch (way) {
     case "home":
-      return away ? "Used on your home Wi-Fi. It doesn’t answer away from home." : `Used on your home Wi-Fi. ${capital(device)} talks to FamilyFi without leaving home.`;
+      return away ? t("connect.wayHomeAway") : t("connect.wayHomeBody", { device: capital(device) });
     case "quick":
-      return "Used away from home, through Cloudflare. The address changes each time FamilyFi restarts.";
+      return t("connect.wayQuickBody");
     case "cloudflareAutomatic":
-      return "Used away from home, through Cloudflare, at your own domain. The address stays the same.";
+      return t("connect.wayAutomaticBody");
     case "myDomain":
-      return "Used away from home, at the address you publish yourself.";
+      return t("connect.wayMyDomainBody");
     case "tailscale":
-      return `Used when Tailscale is on, on ${device}.`;
+      return t("connect.wayTailscaleBody", { device });
     case "cloudflareAdvanced":
-      return edgeAuth === "serviceToken"
-        ? `Used away from home, through your own Cloudflare Tunnel. Cloudflare Access checks ${device}’s token before letting it in.`
-        : "Used away from home, through your own Cloudflare Tunnel.";
+      return edgeAuth === "serviceToken" ? t("connect.wayAdvancedAccessBody", { device }) : t("connect.wayAdvancedBody");
   }
 }
 
@@ -323,27 +310,33 @@ export function gatewayLine(
   reachedAt: string | null,
   state: ReachState,
   timezone: string,
-  words: Words = ENGLISH,
+  words: Words,
 ): StatusLine {
+  const { t } = words;
   const status = unifi?.connectionStatus ?? null;
-  const label = status === "connected" ? "Connected" : status === "error" ? "Can’t reach your gateway" : status === "unconfigured" ? "Not set up" : null;
+  const label =
+    status === "connected" ? t("connect.connected") : status === "error" ? t("connect.gatewayUnreachable") : status === "unconfigured" ? t("connect.gatewayNotSetUp") : null;
   if (state === "trying") {
-    return { label: "Unknown", detail: label ? `Last reported${reachedAt ? ` at ${formatLogWhen(reachedAt, timezone, words)}` : ""}: ${label}` : null, tone: "muted" };
+    const reported = (last: string) =>
+      reachedAt ? t("connect.gatewayLastReportedAt", { when: formatLogWhen(reachedAt, timezone, words), status: last }) : t("connect.gatewayLastReported", { status: last });
+    return { label: t("connect.gatewayUnknown"), detail: label ? reported(label) : null, tone: "muted" };
   }
-  if (!label) return { label: "Unknown", detail: null, tone: "muted" };
+  if (!label) return { label: t("connect.gatewayUnknown"), detail: null, tone: "muted" };
   return { label, detail: status === "error" ? unifi?.connectionError || null : null, tone: status === "connected" ? "on" : status === "error" ? "danger" : "muted" };
 }
 
 /** The household's latest change and how it landed: "Applied", with "Pause all internet · Sep 14, 7:58 PM". */
-export function lastChangeLine(sync: SyncStatus | null, timezone: string, words: Words = ENGLISH): StatusLine {
+export function lastChangeLine(sync: SyncStatus | null, timezone: string, words: Words): StatusLine {
   const change = sync?.changes?.[0];
-  if (!change) return { label: CONNECTION_SCREEN_COPY.nothingYet, detail: "Pause or resume something and it shows here.", tone: "muted" };
+  if (!change) return { label: words.t("connect.nothingYet"), detail: words.t("connect.nothingYetDetail"), tone: "muted" };
   const tone = change.status === "applied" ? "on" : change.status === "failed" ? "danger" : "muted";
   return { label: changeResultLabel(change.status, words), detail: change.error || `${changeActionLabel(change.scope, words)} · ${formatLogWhen(change.updatedAt, timezone, words)}`, tone };
 }
 
 /** The top card's note when FamilyFi answers but can't reach the gateway. */
-export const GATEWAY_DOWN = { title: "FamilyFi can’t reach your gateway", body: "Changes wait until it can. Settings › Gateway on the web shows why." } as const;
+export function gatewayDown({ t }: Words) {
+  return { title: t("connect.gatewayDownTitle"), body: t("connect.gatewayDown") } as const;
+}
 
 export type SecurityRow = { id: string; label: string; detail: string | null; value: string | null };
 
@@ -351,17 +344,20 @@ export type SecurityRow = { id: string; label: string; detail: string | null; va
 export function securityRows(
   options: { signedInAs: string | null; keyFingerprint: string; routes: readonly (Route & Pick<ConnectionRoute, "id" | "spkiSha256" | "enabled">)[] },
   reader: ConnectionReader,
+  words: Words,
 ): SecurityRow[] {
+  const { t } = words;
   const device = lower(reader.device);
   return [
-    ...(options.signedInAs ? [{ id: "signed-in", label: CONNECTION_SCREEN_COPY.signedInAs, detail: null, value: options.signedInAs }] : []),
-    { id: "key", label: CONNECTION_SCREEN_COPY.key, detail: `${capital(device)} checks that each address list comes from your FamilyFi.`, value: shortPin(options.keyFingerprint) },
+    ...(options.signedInAs ? [{ id: "signed-in", label: t("connect.signedInAs"), detail: null, value: options.signedInAs }] : []),
+    { id: "key", label: t("connect.familyfiKey"), detail: t("connect.keyChecks", { device: capital(device) }), value: shortPin(options.keyFingerprint) },
     ...options.routes
       .filter((route) => route.enabled)
-      .map((route) =>
-        route.trustMode === "pinned" && route.spkiSha256
-          ? { id: route.id, label: `${WAY_NAME[wayIn(route)]} certificate`, detail: `Pinned when ${device} paired.`, value: shortPin(route.spkiSha256) }
-          : { id: route.id, label: `${WAY_NAME[wayIn(route)]} certificate`, detail: "Checked by the system.", value: null },
-      ),
+      .map((route) => {
+        const label = t("connect.wayCertificate", { way: wayName(wayIn(route), words) });
+        return route.trustMode === "pinned" && route.spkiSha256
+          ? { id: route.id, label, detail: t("connect.certificatePinned", { device }), value: shortPin(route.spkiSha256) }
+          : { id: route.id, label, detail: t("connect.certificateSystem"), value: null };
+      }),
   ];
 }

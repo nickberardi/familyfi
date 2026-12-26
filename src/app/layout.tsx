@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { ApiWords } from "@/components/ApiWords";
 import { DemoAnalytics } from "@/components/DemoAnalytics";
 import { DemoBanner } from "@/components/DemoBanner";
 import { ConfirmHost } from "@/components/ui/ConfirmHost";
@@ -55,6 +56,7 @@ export default async function RootLayout({
     <html lang={locale} className={`${inter.variable} ${jetBrainsMono.variable}`}>
       <body>
         <WordsProvider locale={locale} table={tableFor(locale)}>
+          <ApiWords />
           <DemoBanner />
           <ReactNativeWebStyles>{children}</ReactNativeWebStyles>
           <ConfirmHost />

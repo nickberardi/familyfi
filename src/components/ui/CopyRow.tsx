@@ -1,11 +1,13 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Icon } from "./Icon";
 import { SECONDARY_BUTTON } from "./buttons";
 
-/** A labelled value in the machine column, with a button that copies it. */
-export function CopyRow({ label, value, testId, hideLabel = false }: { label: string; value: string; testId: string; hideLabel?: boolean }) {
+/** A labelled value in the machine column, with a button that copies it; `copyLabel` is that button's name, "Copy pairing code". */
+export function CopyRow({ label, copyLabel, value, testId, hideLabel = false }: { label: string; copyLabel: string; value: string; testId: string; hideLabel?: boolean }) {
+  const { t } = useWords();
   const [copied, setCopied] = useState(false);
   return (
     <div>
@@ -16,7 +18,7 @@ export function CopyRow({ label, value, testId, hideLabel = false }: { label: st
         </code>
         <button
           type="button"
-          aria-label={`Copy ${label.toLowerCase()}`}
+          aria-label={copyLabel}
           className={`flex-none ${SECONDARY_BUTTON}`}
           onClick={() => {
             void navigator.clipboard?.writeText(value).then(() => {
@@ -26,7 +28,7 @@ export function CopyRow({ label, value, testId, hideLabel = false }: { label: st
           }}
         >
           <Icon name="copy" size={16} />
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("connect.copied") : t("connect.copy")}
         </button>
       </div>
     </div>

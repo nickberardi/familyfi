@@ -1,11 +1,14 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorNote } from "@/ui/ErrorNote";
 import { api } from "@/lib/api";
 import { apiErrorNotice, type ErrorNotice } from "@/lib/api-client";
 import { homeAddress, homeOrigin, type HomeAccess } from "@/lib/connection-routes";
+import { bold } from "@/components/ui/Bold";
+import { Marked, VALUE } from "@/ui/Marked";
 import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON } from "./SheetFrame";
 
 /**
@@ -21,6 +24,7 @@ export const HOME_ACCESS_SETTINGS = "/settings";
 export const HOME_ACCESS_ANCHOR = "in-home-access";
 
 export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
+  const { t } = useWords();
   const [home, setHome] = useState<HomeAccess | null>(null);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
@@ -30,8 +34,8 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
   useEffect(() => {
     api<{ home: HomeAccess }>("/api/v1/connection/home")
       .then((result) => setHome(result.home))
-      .catch((caught) => setError(apiErrorNotice(caught, "Could not load in-home access.")));
-  }, []);
+      .catch((caught) => setError(apiErrorNotice(caught, t("connect.homeLoadFailed"))));
+  }, [t]);
 
   async function save(url: string | null) {
     setBusy(true);
@@ -41,7 +45,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
       setHome(result.home);
       setEditing(false);
     } catch (caught) {
-      setError(apiErrorNotice(caught, "Could not save the home network address."));
+      setError(apiErrorNotice(caught, t("connect.homeSaveFailed")));
     } finally {
       setBusy(false);
     }
@@ -60,14 +64,14 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
     <section id={summary ? undefined : HOME_ACCESS_ANCHOR} data-testid="home-access" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
         <div className="min-w-[200px] flex-1">
-          <div className="text-[14px] font-semibold">In-home access</div>
-          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">Where FamilyFi is on your home network. You open FamilyFi at this address at home, and AI agents and Home Assistant connect to it.</div>
+          <div className="text-[14px] font-semibold">{t("connect.homeTitle")}</div>
+          <div className="mt-0.5 text-[14px] text-[var(--ff-ink-2)]">{t("connect.homeSub")}</div>
         </div>
-        <span className="text-[14px] font-semibold text-[var(--ff-on-ink)]">Always on</span>
+        <span className="text-[14px] font-semibold text-[var(--ff-on-ink)]">{t("connect.homeAlwaysOn")}</span>
       </div>
       <div className="flex flex-col gap-3 px-[18px] py-3 text-[14px] leading-5">
         {home === null ? (
-          error ? null : <p className="text-[var(--ff-muted)]">Loading…</p>
+          error ? null : <p className="text-[var(--ff-muted)]">{t("connect.loading")}</p>
         ) : editing ? (
           <form
             className="flex flex-col gap-2"
@@ -77,7 +81,7 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
             }}
           >
             <label className="font-semibold text-[var(--ff-muted)]">
-              Home network address
+              {t("connect.homeAddress")}
               <input
                 className={`${FIELD} font-mono`}
                 value={value}
@@ -89,14 +93,14 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
               />
             </label>
             <p className="text-[var(--ff-muted)]">
-              {valid ? "An IP address and port, or a name such as familyfi.local. Leave it empty to use the address you open FamilyFi at." : "Use an http or https address with no path."}
+              {valid ? t("connect.homeHint") : t("connect.homeInvalid")}
             </p>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className={CANCEL_BUTTON} disabled={busy} onClick={() => setEditing(false)}>
-                Cancel
+                {t("connect.cancel")}
               </button>
               <button type="submit" className={PRIMARY_BUTTON} disabled={busy || !valid}>
-                Save
+                {t("connect.save")}
               </button>
             </div>
           </form>
@@ -106,33 +110,31 @@ export function HomeAccessCard({ summary = false }: { summary?: boolean }) {
               <div data-testid="home-url" className="font-mono break-all">
                 {address}
               </div>
-              <div className="mt-0.5 text-[var(--ff-muted)]">{home.url ? "Saved home network address" : "The address you opened FamilyFi at. Devices pair at home once it’s saved."}</div>
+              <div className="mt-0.5 text-[var(--ff-muted)]">{home.url ? t("connect.homeSaved") : t("connect.homeCurrent")}</div>
             </div>
             {summary ? (
               <Link href={HOME_ACCESS_SETTINGS} className="font-semibold text-[var(--ff-accent)]">
-                Edit
+                {t("connect.edit")}
               </Link>
             ) : (
               <button type="button" className="font-semibold text-[var(--ff-accent)]" onClick={edit}>
-                Edit
+                {t("connect.edit")}
               </button>
             )}
           </div>
         ) : (
           <div data-testid="home-warning" role="status" className="flex flex-col gap-2 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5">
             <p>
-              <span className="font-semibold">Set your home network address.</span> This page is open at{" "}
-              <span className="font-mono break-all">{home.current.url}</span>, which isn&rsquo;t on your home network. An agent may not get
-              through it, for example behind a sign-in such as Cloudflare Access.
+              <Marked text={t("connect.homeWarning", { address: VALUE })} mark={bold} value={<span className="font-mono break-all">{home.current.url}</span>} />
             </p>
             <div>
               {summary ? (
                 <Link href={HOME_ACCESS_SETTINGS} className={`${PRIMARY_BUTTON} inline-block`}>
-                  Set it in Settings
+                  {t("connect.homeSetInSettings")}
                 </Link>
               ) : (
                 <button type="button" className={PRIMARY_BUTTON} onClick={edit}>
-                  Set address
+                  {t("connect.homeSet")}
                 </button>
               )}
             </div>

@@ -27,7 +27,7 @@ function useText() {
 }
 
 /** The pairing code as text, with Copy beside it. */
-function CopyRow({ label, value, copyLabel, copiedLabel }: { label: string; value: string; copyLabel: string; copiedLabel: string }) {
+function CopyRow({ label, name, value, copyLabel, copiedLabel }: { label: string; /** The button's spoken name, "Copy pairing code". */ name: string; value: string; copyLabel: string; copiedLabel: string }) {
   const ui = useUI();
   const text = useText();
   const [copied, setCopied] = useState(false);
@@ -40,7 +40,7 @@ function CopyRow({ label, value, copyLabel, copiedLabel }: { label: string; valu
         </Text>
         <Pressable
           role="button"
-          aria-label={`Copy ${label.toLowerCase()}`}
+          aria-label={name}
           onPress={() =>
             void ui.copyText(value).then(() => {
               setCopied(true);
@@ -66,6 +66,7 @@ function CopyRow({ label, value, copyLabel, copiedLabel }: { label: string; valu
 const WEB_LINK = (href: string): object => ({ href });
 
 function AppLink({ code }: { code: string }) {
+  const { t } = useWords();
   const text = useText();
   // The server's render knows no browser, so it draws none; the browser adds it.
   const shown = useSyncExternalStore(
@@ -79,9 +80,9 @@ function AppLink({ code }: { code: string }) {
       {/* In this tab: the system hands the link to the app, and a new tab would stay behind, empty. */}
       {/* A real anchor on the web (react-native-web draws one for `href`), so the keyboard opens it too. */}
       <Pressable role="link" {...WEB_LINK(pairingLink(code))} testID="pairing-link" style={({ pressed }) => pressed && { opacity: PRESS_OPACITY }}>
-        <Text style={[text(14, 20, "accent"), styles.bold]}>{PAIRING_LINK_LABEL}</Text>
+        <Text style={[text(14, 20, "accent"), styles.bold]}>{t(PAIRING_LINK_LABEL)}</Text>
       </Pressable>
-      <Text style={text(14, 20, "muted")}>{PAIRING_LINK_NOTE}</Text>
+      <Text style={text(14, 20, "muted")}>{t(PAIRING_LINK_NOTE)}</Text>
     </View>
   );
 }
@@ -98,7 +99,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
   const network = pairing.network;
   if (!network) return null;
   const privateAddress = privateAddressCopy(words);
-  const copy = meNetworkCopy(pairing.personName || "your family member");
+  const copy = meNetworkCopy(pairing.personName || words.t("connect.meNetworkPerson"), words);
   if (network.status === "looking") {
     return (
       <Text role="status" style={text(14, 20, "muted")} testID="pairing-network-looking">
@@ -119,7 +120,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
         </Text>
         {elsewhere ? (
           <Alert tone="warning" testID="pairing-network-elsewhere">
-            {copy.otherGroup(pairing.child?.groups.find((group) => group.id === device.groupId)?.name ?? copy.anotherGroup)}
+            {copy.otherGroup(pairing.child?.groups.find((group) => group.id === device.groupId)?.name ?? null)}
           </Alert>
         ) : null}
         {elsewhere ? (
@@ -176,6 +177,7 @@ function MeNetworkStep({ pairing }: { pairing: Pairing }) {
  * then the phone that used it.
  */
 export function PairingBody({ pairing }: { pairing: Pairing }) {
+  const words = useWords();
   const ui = useUI();
   const text = useText();
   const { copy, issued } = pairing;
@@ -191,7 +193,7 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
         <View>
           <Text style={[text(14, 20, "muted"), styles.bold]}>{copy.route}</Text>
           <Text style={[text(14, 20, "ink"), styles.routeLine]} testID="pairing-route">
-            <Text style={{ fontFamily: MONO }}>{pairing.route.url}</Text> · {transportLabel(pairing.route.transport)}
+            <Text style={{ fontFamily: MONO }}>{pairing.route.url}</Text> · {transportLabel(pairing.route.transport, words)}
           </Text>
           <Text style={[text(14, 20, "muted"), styles.routeLine]}>{copy.routeNote}</Text>
         </View>
@@ -248,9 +250,9 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
             ) : null}
           </View>
           <Text style={[text(14, 20, "muted"), styles.center]} testID="pairing-countdown">
-            {pairing.expired ? copy.expiredLine : expiresLine(countdown(new Date(issued.expiresAt).getTime() - pairing.now))}
+            {pairing.expired ? copy.expiredLine : expiresLine(countdown(new Date(issued.expiresAt).getTime() - pairing.now), words)}
           </Text>
-          <CopyRow label={copy.codeLabel} value={issued.code} copyLabel={copy.copy} copiedLabel={copy.copied} />
+          <CopyRow label={copy.codeLabel} name={copy.copyCodeLabel} value={issued.code} copyLabel={copy.copy} copiedLabel={copy.copied} />
           {/* The link opens the parent's FamilyFi app, never FamilyFi Me. */}
           {pairing.expired || pairing.child || !pairingLinkAllowed(issued.code) ? null : <AppLink code={issued.code} />}
         </>
@@ -284,6 +286,7 @@ function SheetButton({ label, primary, onPress, disabled, testID }: { label: str
 
 /** The pairing sheet's buttons for the step it is on. */
 export function PairingActions({ pairing, onClose, disabled }: { pairing: Pairing; onClose: () => void; /** No new code while the view is stale. */ disabled?: boolean }) {
+  const words = useWords();
   const { copy } = pairing;
   if (!pairing.issued) {
     return (
@@ -296,7 +299,7 @@ export function PairingActions({ pairing, onClose, disabled }: { pairing: Pairin
   if (pairing.claimed) {
     const network = pairing.network;
     if (network?.status === "notFound" && pairing.picked) {
-      const meCopy = meNetworkCopy(pairing.personName || "your family member");
+      const meCopy = meNetworkCopy(pairing.personName || words.t("connect.meNetworkPerson"), words);
       return (
         <>
           <SheetButton label={meCopy.later} disabled={pairing.busy} onPress={onClose} testID="pairing-network-later" />

@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { apiErrorOf, TransportError, type ApiRequest } from "./api-client";
 import { candidateRoutes, edgeHeaders, isEdgeUnavailable, type EndpointCredential } from "./companion-trust";
 import type { ConnectionRoute } from "./types";
@@ -29,15 +30,18 @@ export type TransportResponse = { status: number; headers: Record<string, string
 
 export type Transport = (request: TransportRequest) => Promise<TransportResponse>;
 
-/** Wraps a native transport so every failure without a response is a TransportError. */
-export function asTransport(send: (request: TransportRequest) => Promise<TransportResponse>): Transport {
+/**
+ * Wraps a native transport so every failure without a response is a TransportError. `words` is asked at
+ * each failure, since an app makes its transport before it knows its language; English without it.
+ */
+export function asTransport(send: (request: TransportRequest) => Promise<TransportResponse>, words: () => Words = () => ENGLISH): Transport {
   return async (request) => {
     if (request.trustMode === "pinned" && !request.pin)
-      throw new TransportError(new Error("A pinned route has no pin."));
+      throw new TransportError(new Error("A pinned route has no pin."), words()); // not shown: the cause, for a log
     try {
       return await send(request);
     } catch (error) {
-      throw error instanceof TransportError ? error : new TransportError(error);
+      throw error instanceof TransportError ? error : new TransportError(error, words());
     }
   };
 }
@@ -172,9 +176,12 @@ export type CompanionConnection = {
   lookUp?: () => Promise<boolean>;
   /** The time now, in milliseconds; `Date.now` when absent. */
   now?: () => number;
+  /** The language of what a request says itself when there is no answer, asked as it fails; English when absent. */
+  words?: () => Words;
 };
 
 export function createCompanionRequest(transport: Transport, connection: CompanionConnection): ApiRequest {
+  const words = connection.words ?? (() => ENGLISH);
   /** The last tagged answer to each GET path, for `cacheScope` while it stays the same. */
   let kept = new Map<string, { etag: string; body: unknown }>();
   let keptScope: string | null = null;
@@ -190,7 +197,7 @@ export function createCompanionRequest(transport: Transport, connection: Compani
     const cache = scope === null ? null : kept;
     const retryable = connection.failover === true || SAFE_METHODS.has(method) || FAILOVER_WRITES.has(path);
     const token = connection.token?.() ?? null;
-    let lastFailure: unknown = new Error("FamilyFi has no route to try.");
+    let lastFailure: unknown = new Error("FamilyFi has no route to try."); // not shown: the cause, for a log
 
     // Read once: a request that outlasts a change of network still reports the network it was ordered for.
     const network = connection.network?.() ?? null;
@@ -225,7 +232,7 @@ export function createCompanionRequest(transport: Transport, connection: Compani
         } catch (error) {
           lastFailure = error;
           if (retryable) continue;
-          throw error instanceof TransportError ? error : new TransportError(error);
+          throw error instanceof TransportError ? error : new TransportError(error, words());
         }
 
         let body: unknown = null;
@@ -235,14 +242,14 @@ export function createCompanionRequest(transport: Transport, connection: Compani
           body = response.body;
         }
         if (isEdgeUnavailable({ status: response.status, location: header(response.headers, "location"), body })) {
-          lastFailure = new Error("Something in front of FamilyFi turned this route away.");
+          lastFailure = new Error("Something in front of FamilyFi turned this route away."); // not shown: the cause, for a log
           if (retryable) continue;
-          throw new TransportError(lastFailure);
+          throw new TransportError(lastFailure, words());
         }
         connection.onRoute?.(route, network);
         if (response.status === 304 && held) return { body: held.body as T };
         if (response.status < 200 || response.status >= 300) {
-          throw apiErrorOf(body, response.status);
+          throw apiErrorOf(body, response.status, words());
         }
         if (cache) {
           const etag = header(response.headers, "etag");
@@ -263,7 +270,7 @@ export function createCompanionRequest(transport: Transport, connection: Compani
       const again = await attempt();
       if (again) return again.body;
     }
-    throw lastFailure instanceof TransportError ? lastFailure : new TransportError(lastFailure);
+    throw lastFailure instanceof TransportError ? lastFailure : new TransportError(lastFailure, words());
   };
 }
 

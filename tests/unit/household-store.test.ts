@@ -55,13 +55,13 @@ function fakeServer(routes: Record<string, Handler>) {
     const handler = routes[`${method} ${path}`];
     if (!handler) throw new ApiError("No route", 404, "not_found");
     const { status = 200, json } = await handler(init.body);
-    if (status >= 400) throw apiErrorOf(json, status);
+    if (status >= 400) throw apiErrorOf(json, status, ENGLISH);
     return json as T;
   };
   return { request, calls };
 }
 
-const offline = () => Promise.reject(new TransportError(new TypeError("Network request failed"))) as never;
+const offline = () => Promise.reject(new TransportError(new TypeError("Network request failed"), ENGLISH)) as never;
 
 function reads(group: () => Group): Record<string, Handler> {
   return {
@@ -835,7 +835,7 @@ describe("household store with an offline guard (a phone)", () => {
     await store.reload();
     reachable = false;
     await store.reload();
-    expect(store.getState()).toMatchObject({ stale: true, unreachable: true, error: GUARD.stale });
+    expect(store.getState()).toMatchObject({ stale: true, unreachable: true, error: GUARD.stale, errorKind: "stale" });
     expect(store.getState().groups).toHaveLength(1);
     expect(store.canControl()).toBe(false);
 
@@ -849,6 +849,20 @@ describe("household store with an offline guard (a phone)", () => {
     expect(store.getState()).toMatchObject({ stale: false, unreachable: false, error: "" });
     expect(store.canControl()).toBe(true);
     expect(server.calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("takes back the stale message on the next good read", async () => {
+    let reachable = true;
+    const routes = reads(() => childGroup());
+    const { store } = setup({ ...routes, "GET /api/v1/groups": () => (reachable ? routes["GET /api/v1/groups"]!(undefined) : offline()) }, { offlineGuard: GUARD });
+    await store.reload();
+    reachable = false;
+    await store.reload();
+    expect(store.getState().error).toBe(GUARD.stale);
+
+    reachable = true;
+    await store.reload();
+    expect(store.getState()).toMatchObject({ stale: false, error: "", errorKind: null });
   });
 
   it("keeps a write's error and its link when a refresh then fails", async () => {
@@ -896,7 +910,12 @@ describe("household store with an offline guard (a phone)", () => {
     reachable = false;
     await runGroupHeaderAction(store.mutate, childGroup(), "resume");
     await flush();
-    expect(store.getState()).toMatchObject({ stale: true, error: GUARD.maybeNotSent });
+    expect(store.getState()).toMatchObject({ stale: true, error: GUARD.maybeNotSent, errorKind: "maybeNotSent" });
+
+    // The next good read answers it.
+    reachable = true;
+    await store.reload();
+    expect(store.getState()).toMatchObject({ stale: false, error: "", errorKind: null });
   });
 
   it("turns controls off once signed out", async () => {

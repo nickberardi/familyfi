@@ -55,7 +55,7 @@ export function GroupChildPhones({ group, rules, members, timezone, alertsOff }:
         onRetry={() => void load()}
         onPair={() => setPairing(true)}
         onRevoke={async (phone) => {
-          if (!(await askConfirm({ ...revokeConfirm(phone), destructive: true }))) return;
+          if (!(await askConfirm({ ...revokeConfirm(phone, words), destructive: true }))) return;
           void run(() => revokePhone(request, phone));
         }}
       />

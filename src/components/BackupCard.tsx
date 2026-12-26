@@ -3,6 +3,7 @@
 import { useState, type MouseEvent } from "react";
 
 import { useWords } from "@/i18n/WordsProvider";
+import type { Words } from "@/i18n/words";
 import { apiErrorNotice, apiErrorOf, type ErrorNotice } from "@/lib/api-client";
 import { backupCopy } from "@/lib/backup-copy";
 import type { ImportSummary } from "@/lib/types";
@@ -16,10 +17,10 @@ const EXPORT_URL = "/api/v1/settings/export";
  * Downloads the export through `fetch`, so a refusal (the demo's lock, an expired session) shows its
  * message here instead of saving the error as the file; `fallback` is said for any other failure. The link's `href` still works without script.
  */
-async function downloadExport(fallback: string): Promise<ErrorNotice | null> {
+async function downloadExport(fallback: string, words: Words): Promise<ErrorNotice | null> {
   try {
     const response = await fetch(EXPORT_URL, { credentials: "same-origin" });
-    if (!response.ok) return apiErrorNotice(apiErrorOf(await response.json().catch(() => null), response.status), fallback);
+    if (!response.ok) return apiErrorNotice(apiErrorOf(await response.json().catch(() => null), response.status, words), fallback);
     const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "familyfi-export.tar.gz";
     const url = URL.createObjectURL(await response.blob());
     const link = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -37,7 +38,8 @@ async function downloadExport(fallback: string): Promise<ErrorNotice | null> {
 
 /** Settings' Backup card: download the household as an export, or replace it with one. */
 export function BackupCard({ onImported }: { onImported: (summary: ImportSummary) => void | Promise<void> }) {
-  const COPY = backupCopy(useWords());
+  const words = useWords();
+  const COPY = backupCopy(words);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<ErrorNotice | null>(null);
   async function exportHousehold(event: MouseEvent<HTMLAnchorElement>) {
@@ -47,7 +49,7 @@ export function BackupCard({ onImported }: { onImported: (summary: ImportSummary
     if (exporting) return;
     setExporting(true);
     setError(null);
-    setError(await downloadExport(COPY.exportFailed));
+    setError(await downloadExport(COPY.exportFailed, words));
     setExporting(false);
   }
   return (

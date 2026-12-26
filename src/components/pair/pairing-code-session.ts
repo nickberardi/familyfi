@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { PairingState } from "@/lib/types";
@@ -12,6 +13,7 @@ export type IssuedPairing = { id: string; expiresAt: string; code: string; url?:
  * Making a new code, or leaving, cancels one nobody claimed, so a code left on screen dies with it.
  */
 export function usePairingCode({ body, onClaimed }: { body: () => Record<string, unknown>; onClaimed: () => void }) {
+  const { t } = useWords();
   const [issued, setIssued] = useState<IssuedPairing | null>(null);
   const [state, setState] = useState<PairingState | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -62,7 +64,7 @@ export function usePairingCode({ body, onClaimed }: { body: () => Record<string,
       setState(null);
       setNow(Date.now());
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not create a pairing code.");
+      setError(caught instanceof ApiError ? caught.message : t("connect.codeFailed"));
     } finally {
       setBusy(false);
     }

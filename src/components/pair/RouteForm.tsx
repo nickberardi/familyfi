@@ -54,6 +54,7 @@ export function RouteForm({
   confirmSave?: () => Promise<boolean>;
 }) {
   const words = useWords();
+  const { t } = words;
   const [url, setUrl] = useState(route?.url ?? "");
   const [trust, setTrust] = useState<Trust>(route?.trustMode ?? "system");
   const [pin, setPin] = useState(route?.spkiSha256 ?? "");
@@ -77,7 +78,7 @@ export function RouteForm({
       setPasting(false);
     } catch (caught) {
       setRead(null);
-      setReadError(apiErrorNotice(caught, "Could not read the certificate."));
+      setReadError(apiErrorNotice(caught, t("connect.certificateReadFailed")));
     } finally {
       setReading(false);
     }
@@ -111,7 +112,7 @@ export function RouteForm({
           const existing = caught instanceof ApiError && caught.code === "endpoint_exists" ? routeForAddress(routes, url, transport) : null;
           if (!existing) throw caught;
           if ("conflict" in existing) {
-            setError({ text: addressConflict(existing.conflict) });
+            setError({ text: addressConflict(existing.conflict, words) });
             return;
           }
           saved = await update(existing.reuse.id, body);
@@ -119,7 +120,7 @@ export function RouteForm({
       }
       await onSaved(saved);
     } catch (caught) {
-      setError(apiErrorNotice(caught, "Could not save the route."));
+      setError(apiErrorNotice(caught, t("connect.routeSaveFailed")));
     } finally {
       setSaving(false);
     }
@@ -128,7 +129,7 @@ export function RouteForm({
   return (
     <div className="flex flex-col gap-3">
       <label className="font-semibold text-[var(--ff-muted)]">
-        Address
+        {t("connect.address")}
         <input
           className={`${FIELD} font-mono`}
           value={url}
@@ -140,20 +141,20 @@ export function RouteForm({
           spellCheck={false}
           placeholder={PLACEHOLDER[transport]}
         />
-        <span className="mt-1 block font-normal">HTTPS origin only — no path. Devices must type it exactly as saved.</span>
+        <span className="mt-1 block font-normal">{t("connect.addressHint")}</span>
       </label>
 
       {canPin(transport) ? (
         <div className="flex flex-col gap-2">
-          <div className="font-semibold text-[var(--ff-muted)]">Certificate</div>
+          <div className="font-semibold text-[var(--ff-muted)]">{t("connect.certificate")}</div>
           <Segmented
-            name="Certificate trust"
+            name={t("connect.certificateTrust")}
             value={trust}
             grow
             onChange={setTrust}
             segments={[
-              { value: "system", label: "Trusted by devices" },
-              { value: "pinned", label: "Pin this certificate" },
+              { value: "system", label: t("connect.certificateTrusted") },
+              { value: "pinned", label: t("connect.certificatePin") },
             ]}
           />
         </div>
@@ -162,64 +163,62 @@ export function RouteForm({
       {pinned ? (
         <div className="flex flex-col gap-2.5 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-3">
           <p className="leading-5 text-[var(--ff-muted)]">
-            For a self-signed certificate. The phone accepts only this exact key, so a certificate renewed with a new key
-            stops phones until you update the pin here.
+            {t("connect.certificatePinNote")}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={SECONDARY_BUTTON} disabled={reading || !url.trim()} onClick={() => void readPin({ url: url.trim() })}>
-              {reading ? "Reading…" : "Read certificate from this address"}
+              {reading ? t("connect.certificateReading") : t("connect.certificateRead")}
             </button>
             <button type="button" className="text-[14px] font-semibold text-[var(--ff-accent)]" onClick={() => setPasting((value) => !value)}>
-              {pasting ? "Hide paste box" : "Paste certificate instead"}
+              {pasting ? t("connect.certificateHidePaste") : t("connect.certificatePaste")}
             </button>
           </div>
           {pasting ? (
             <div className="flex flex-col gap-2">
               <textarea
-                aria-label="Certificate (PEM)"
+                aria-label={t("connect.certificatePem")}
                 className={`${FIELD} mt-0 h-28 font-mono text-[14px]`}
                 value={pem}
                 onChange={(event) => setPem(event.target.value)}
-                placeholder="-----BEGIN CERTIFICATE-----"
+                placeholder="-----BEGIN CERTIFICATE-----" // not shown: how a PEM file starts
                 spellCheck={false}
               />
               <button type="button" className={SECONDARY_BUTTON} disabled={reading || !pem.trim()} onClick={() => void readPin({ certificate: pem })}>
-                Use this certificate
+                {t("connect.certificateUse")}
               </button>
             </div>
           ) : null}
           {readError ? <ErrorNote notice={readError} style={{ fontWeight: "600" }} /> : null}
           {read ? (
             <p data-testid="certificate-read" className="leading-5">
-              {read.subject} · issued by {read.issuer} · expires {dayText(read.validTo, words)}
+              {read.subject} · {t("connect.certificateIssuedBy", { issuer: read.issuer })} · {t("connect.expiresOn", { date: dayText(read.validTo, words) })}
             </p>
           ) : null}
           {read?.systemTrusted ? (
             <p className="font-semibold text-[var(--ff-paused)]">
-              This certificate is already trusted by devices. Choose Trusted by devices instead, so renewals don&rsquo;t break
-              the pin.
+              {t("connect.certificateAlreadyTrusted")}
             </p>
           ) : null}
           <label className="font-semibold text-[var(--ff-muted)]">
-            SPKI SHA-256 pin
+            {t("connect.certificatePinLabel")}
             <input
               className={`${FIELD} font-mono`}
               value={pin}
               onChange={(event) => setPin(event.target.value)}
               autoComplete="off"
               spellCheck={false}
-              placeholder="43 characters, base64url"
+              placeholder={t("connect.certificatePinPlaceholder")}
             />
           </label>
           {pinDiffers ? (
             <p className="font-semibold text-[var(--ff-paused)]">
-              This pin differs from the certificate FamilyFi just read. Phones will refuse the route unless the pin matches.
+              {t("connect.certificatePinMismatch")}
             </p>
           ) : null}
         </div>
       ) : (
         <p className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 leading-5 text-[var(--ff-muted)]">
-          The phone checks this address&rsquo;s certificate the ordinary way, so it needs a certificate phones already trust.
+          {t("connect.certificateOrdinary")}
         </p>
       )}
       {extra}
@@ -227,11 +226,11 @@ export function RouteForm({
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel ? (
           <button type="button" className={CANCEL_BUTTON} onClick={onCancel}>
-            Cancel
+            {t("connect.cancel")}
           </button>
         ) : null}
         <button type="button" className={PRIMARY_BUTTON} disabled={saving || !canSave || !url.trim() || (pinned && !pin.trim())} onClick={() => void save()}>
-          {saving ? "Saving…" : "Use this address"}
+          {saving ? t("connect.saving") : t("connect.useThisAddress")}
         </button>
       </div>
     </div>

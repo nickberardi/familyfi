@@ -41,14 +41,21 @@ export function changeResultColor(status: string): string {
   return "var(--ff-muted)";
 }
 
+/** How long ago a time was, as its largest whole unit, so a sentence can be chosen without reading another one. */
+export function ageOf(iso: string, now: Date): { unit: "now" | "minutes" | "hours" | "days"; count: number } {
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
+  if (minutes < 1) return { unit: "now", count: 0 };
+  if (minutes < 60) return { unit: "minutes", count: minutes };
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? { unit: "hours", count: hours } : { unit: "days", count: Math.floor(hours / 24) };
+}
+
 export function relativeSweep(iso: string | null, now = new Date(), { t }: Words): string {
   if (!iso) return t("settings.syncAgeNever");
-  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
-  if (minutes < 1) return t("settings.syncAgeNow");
-  if (minutes < 60) return t("settings.syncAgeMinutes", { count: minutes });
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return t("settings.syncAgeHours", { count: hours });
-  return t("settings.syncAgeDays", { count: Math.floor(hours / 24) });
+  const { unit, count } = ageOf(iso, now);
+  if (unit === "now") return t("settings.syncAgeNow");
+  if (unit === "minutes") return t("settings.syncAgeMinutes", { count });
+  return unit === "hours" ? t("settings.syncAgeHours", { count }) : t("settings.syncAgeDays", { count });
 }
 
 export function changePolicyLabel(deviceMac: string | null): string {

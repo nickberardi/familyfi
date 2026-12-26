@@ -3,6 +3,7 @@ import { canonicalTag } from "./languages";
 import deLengths from "./de/lengths.json";
 import deWaits from "./de/waits.json";
 import enChild from "./en/child.json";
+import enConnect from "./en/connect.json";
 import enCountries from "./en/countries.json";
 import enDevices from "./en/devices.json";
 import enGroups from "./en/groups.json";
@@ -18,7 +19,7 @@ import { createWords, type Table, type Words } from "./words";
  * language's.
  */
 export const FILES: Record<string, Table> = {
-  en: { child: enChild, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, time: enTime, waits: enWaits },
+  en: { child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, time: enTime, waits: enWaits },
   de: { lengths: deLengths, waits: deWaits },
 };
 
