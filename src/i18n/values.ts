@@ -2326,6 +2326,7 @@ export type EntryValues = {
   "me.staleMinutesAgo": { count: number };
   "me.staleHoursAgo": { count: number };
   "me.staleYesterday": Nothing;
+  "me.tileAsk": Nothing;
   "me.askSending": Nothing;
   "me.askNothing": Nothing;
   "me.askUnreachable": Nothing;

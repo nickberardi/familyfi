@@ -41144,11 +41144,11 @@
       "input": {},
       "expected": {
         "names": [
-          "FamilyFi: Blockieren",
-          "FamilyFi: Blockieren 2",
-          "FamilyFi: Blockieren 3"
+          "Blockieren",
+          "Blockieren 2",
+          "Blockieren 3"
         ],
-        "setUp": "Zum Einrichten tippen",
+        "setUp": "Einrichten",
         "applying": "Wird angewendet …",
         "failed": "FamilyFi nicht erreichbar",
         "stillLocked": "Zum Freigeben Handy entsperren"

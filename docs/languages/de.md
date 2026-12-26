@@ -178,7 +178,7 @@ been checked on a console set to German. Apple's and Google's menus use the name
 | --- | --- | --- | --- |
 | Settings, setup | die Einstellungen, die Einrichtung | "Unter „Einstellungen“ › „Haushalt“" (in Settings › Household) | |
 | Select, choose | wählen, auswählen | "Gruppe wählen" (choose a group) | Not klicken. |
-| Tap (only on a phone) | tippen | "Zum Einrichten tippen" (tap to set up) | |
+| Tap (only on a phone) | tippen | "Tippe auf eine, um ihre Gruppen zu wählen." (Tap one to choose its groups.) | |
 | Save | speichern | "Speichern" (save) | Not sichern, which is backing up here. |
 | Cancel, done, edit, back, continue | Abbrechen, Fertig, Bearbeiten, Zurück, Weiter | | |
 | Dismiss (a message, a finding) | Schließen, Ausblenden | | |
