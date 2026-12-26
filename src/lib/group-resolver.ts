@@ -6,6 +6,7 @@
  * actually has rather than for the rest of the house. Pointing those devices at that resolver is a
  * DHCP or client-side job, outside FamilyFi.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 
 /** `GET /groups/{id}/resolver`: where this group's checks are measured. */
@@ -15,34 +16,36 @@ export type GroupResolver = {
   reason: string | null;
 };
 
-export const GROUP_RESOLVER_COPY = {
-  title: "DNS resolver",
-  fieldLabel: (groupName: string) => `DNS-over-HTTPS endpoint for ${groupName}`,
-  placeholder: "https://dns.example.com/dns-query/profile",
-  /** Not just "Save" — the group's Edit form already has one on the same screen. */
-  save: "Save endpoint",
-  cancel: "Cancel",
-  overrideNote: (groupName: string) => `DNS-over-HTTPS override for ${groupName}. Category results here are measured through this endpoint.`,
-  replace: "Replace",
-  remove: "Remove override",
-  /** Removing an override asks first, as the household's does. */
-  removeConfirm: (groupName: string) => ({
-    title: `Remove ${groupName}’s DoH override?`,
-    message: `Checks for ${groupName} go back to the household’s DNS resolver.`,
-    confirm: "Remove override",
-  }),
-  override: "Override for this group",
-  hostNote: "Checks run from the FamilyFi host. A device on another VLAN may get a different answer.",
-  saveFailed: "Could not save the endpoint.",
-  removeFailed: "Could not remove the override.",
-} as const;
+export function groupResolverCopy({ t }: Words = ENGLISH) {
+  return {
+    title: t("groups.resolverTitle"),
+    fieldLabel: (groupName: string) => t("groups.resolverField", { name: groupName }),
+    placeholder: "https://dns.example.com/dns-query/profile",
+    /** Not just "Save" — the group's Edit form already has one on the same screen. */
+    save: t("groups.resolverSave"),
+    cancel: t("groups.cancel"),
+    overrideNote: (groupName: string) => t("groups.resolverOverrideNote", { name: groupName }),
+    replace: t("groups.resolverReplace"),
+    remove: t("groups.resolverRemove"),
+    /** Removing an override asks first, as the household's does. */
+    removeConfirm: (groupName: string) => ({
+      title: t("groups.resolverRemoveTitle", { name: groupName }),
+      message: t("groups.resolverRemoveBody", { name: groupName }),
+      confirm: t("groups.resolverRemove"),
+    }),
+    override: t("groups.resolverOverride"),
+    hostNote: t("groups.resolverHostNote"),
+    saveFailed: t("groups.resolverSaveFailed"),
+    removeFailed: t("groups.resolverRemoveFailed"),
+  } as const;
+}
 
 /** Where a group without an override is measured, in a sentence. */
-export function groupResolverSummary(resolver: GroupResolver | null): string {
+export function groupResolverSummary(resolver: GroupResolver | null, { t }: Words = ENGLISH): string {
   if (resolver?.reason) return resolver.reason;
-  if (resolver?.source === "dhcp") return "Uses the DNS servers assigned to this group's devices by UniFi DHCP.";
-  if (resolver?.source === "doh") return "Uses the household's DNS-over-HTTPS override.";
-  return "Resolver information is unavailable.";
+  if (resolver?.source === "dhcp") return t("groups.resolverDhcp");
+  if (resolver?.source === "doh") return t("groups.resolverDoh");
+  return t("groups.resolverUnknown");
 }
 
 /** One line per network: its servers, or why there are none. */

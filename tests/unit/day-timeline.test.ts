@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   TIMELINE_BAND_LOOK,
-  TIMELINE_HOURS,
   bandTimes,
   timelineBandLook,
+  timelineHourLabels,
   timelineHours,
   timelineLegend,
   timelinePercent,
@@ -70,7 +70,7 @@ describe("day timeline", () => {
     // Each label's width at the standard text size on iPhone, and a phone card's bar.
     const standard = [41, 33, 42, 33, 41];
     const at = (scale: number) => standard.map((width) => width * scale);
-    expect(timelineHours(330, standard)).toEqual(TIMELINE_HOURS);
+    expect(timelineHours(330, standard)).toEqual(timelineHourLabels());
     // The first accessibility size: the five run together, the ends and noon fit.
     expect(timelineHours(330, at(2.35))).toEqual(["12 AM", "Noon", "12 AM"]);
     // The largest: only the ends.
@@ -78,9 +78,9 @@ describe("day timeline", () => {
   });
 
   it("shows all five hour labels until the bar and labels are measured", () => {
-    expect(timelineHours(0, [])).toEqual(TIMELINE_HOURS);
-    expect(timelineHours(330, [])).toEqual(TIMELINE_HOURS);
-    expect(timelineHours(0, [41, 33, 42, 33, 41])).toEqual(TIMELINE_HOURS);
-    expect(timelineHours(330, [96, 0, 99, 78, 96])).toEqual(TIMELINE_HOURS);
+    expect(timelineHours(0, [])).toEqual(timelineHourLabels());
+    expect(timelineHours(330, [])).toEqual(timelineHourLabels());
+    expect(timelineHours(0, [41, 33, 42, 33, 41])).toEqual(timelineHourLabels());
+    expect(timelineHours(330, [96, 0, 99, 78, 96])).toEqual(timelineHourLabels());
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -55,6 +56,7 @@ export function GroupCardMarks({
   /** Blocks another app for the group: an Add tile after the app marks, on the group's own page only. */
   onAddApp?: () => void;
 }) {
+  const { t } = useWords();
   const ui = useUI();
   const apps = open ? appRulesForGroup(rules, group.id) : [];
   // Until the row has been measured it shows the usual few; then only what fits on one line.
@@ -64,7 +66,7 @@ export function GroupCardMarks({
     <View testID={`filter-marks-${group.id}`}>
       {open ? (
         <View style={styles.heading}>
-          <SectionLabel>Categories</SectionLabel>
+          <SectionLabel>{t("groups.cardCategories")}</SectionLabel>
         </View>
       ) : null}
       <View style={styles.row} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -81,7 +83,7 @@ export function GroupCardMarks({
       </View>
       {apps.length || (open && onAddApp) ? (
         <View style={[styles.apps, { borderTopColor: ui.color("hairline") }]}>
-          <SectionLabel>App rules</SectionLabel>
+          <SectionLabel>{t("groups.cardAppRules")}</SectionLabel>
           <View style={styles.appMarks}>
             {apps.map((rule) => {
               const name = parentFacingRuleLabel(rule, catalogNames);

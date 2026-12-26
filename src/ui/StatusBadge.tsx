@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text } from "react-native";
 
 import { groupBadge, type GroupStatusParts } from "@/lib/group-actions";
@@ -12,7 +13,7 @@ import { tokenOf, useUI } from "./UIContext";
  */
 export function StatusBadge({ badge, testID }: { badge: GroupStatusParts["badge"]; testID?: string }) {
   const ui = useUI();
-  const style = groupBadge(badge);
+  const style = groupBadge(badge, useWords());
   return (
     <Text testID={testID} style={[styles.badge, { fontFamily: ui.font, color: ui.color(tokenOf(style.ink)), backgroundColor: ui.color(tokenOf(style.fill)) }]}>
       {style.label}

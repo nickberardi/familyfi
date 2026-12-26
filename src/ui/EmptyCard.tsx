@@ -1,12 +1,14 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text } from "react-native";
 
 import { useUI } from "./UIContext";
 import { useWide } from "./use-wide";
 
 /** A page with nothing on it yet, in the card's place: "Nothing here yet." */
-export function EmptyCard({ text = "Nothing here yet." }: { text?: string }) {
+export function EmptyCard({ text }: { text?: string }) {
+  const { t } = useWords();
   const ui = useUI();
   const wide = useWide();
   return (
@@ -18,7 +20,7 @@ export function EmptyCard({ text = "Nothing here yet." }: { text?: string }) {
         wide && { borderWidth: 1, borderColor: ui.color("hairline-card") },
       ]}
     >
-      {text}
+      {text ?? t("groups.cardEmpty")}
     </Text>
   );
 }

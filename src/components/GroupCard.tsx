@@ -11,7 +11,7 @@ import type { UpstreamCategoryRow } from "@/lib/upstream";
 import type { Group } from "@/lib/types";
 import { groupCardControls } from "@/ui/group-card-controls";
 import { GroupCardMarks } from "@/ui/GroupCardMarks";
-import { GROUP_SCHEDULE_COPY, GroupSchedule } from "@/ui/GroupSchedule";
+import { GroupSchedule, groupScheduleCopy } from "@/ui/GroupSchedule";
 import { useAppData } from "./AppDataProvider";
 import { FilterSheet, type FilterSheetState } from "./filters/FilterSheet";
 import { GroupCardFrame } from "@/ui/GroupCardFrame";
@@ -55,7 +55,7 @@ export function GroupCard({
   const windows = internetWindowsForGroup(rules, group.id, now);
 
   const marks = cardMarks(categorySlotStates(group, rules, upstreamCategories, timezone), { open, more });
-  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet), !busy, words);
+  const header = groupCardControls(group, rules, timezone, now, (tap) => runGroupCardAction(store.mutate, group, tap, onSheet, words), !busy, words);
 
   return (
     <GroupCardFrame
@@ -81,7 +81,7 @@ export function GroupCard({
             variant="card"
             footer={
               <Link href={href} className="self-end text-[14px] font-semibold text-[var(--ff-accent)]" data-testid={`schedule-details-${group.id}`}>
-                {GROUP_SCHEDULE_COPY.details}
+                {groupScheduleCopy(words).details}
               </Link>
             }
           />

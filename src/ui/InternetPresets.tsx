@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { addInternetPreset } from "@/lib/group-writes";
@@ -24,6 +25,7 @@ export function InternetPresets({
   /** True while the household is stale or a write is in flight, so nothing is sent. */
   disabled?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   const presets = internetRulePresets(group);
   if (!presets.length) return null;
@@ -38,7 +40,7 @@ export function InternetPresets({
           role="button"
           aria-disabled={disabled}
           disabled={disabled}
-          onPress={() => void addInternetPreset(mutate, group, preset)}
+          onPress={() => void addInternetPreset(mutate, group, preset, words)}
           testID={`internet-preset-${preset.name}-${group.id}`}
           style={({ pressed }) => [chip, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
         >

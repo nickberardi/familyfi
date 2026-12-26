@@ -1,3 +1,4 @@
+import { listText } from "@/i18n/format";
 import { ENGLISH, type Words } from "@/i18n/words";
 import { formatClock } from "./display";
 import {
@@ -30,9 +31,10 @@ export function blockSwitch(
   rules: Rule[],
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): { on: boolean; state: string } {
   const on = groupStatusParts(group, rules, timezone, now).badge === "blocked";
-  return { on, state: groupBadge(on ? "blocked" : "online").label };
+  return { on, state: groupBadge(on ? "blocked" : "online", words).label };
 }
 
 /**
@@ -80,40 +82,39 @@ export function unblockAnswer(
   now: Date,
   words: Words = ENGLISH,
 ): UnblockAnswer {
+  const { t } = words;
+  const { name } = group;
   const lifts = rulesToUnblock(group, rules, timezone, now);
   const liftIds = new Set(lifts.map((rule) => rule.ruleId));
   const standing = rulesBlockingGroup(group, rules, timezone, now)
     .filter((rule) => !liftIds.has(rule.ruleId))
     .flatMap(({ ruleId }) => rules.filter((rule) => rule.id === ruleId));
   const names = [...new Set(standing.map((rule) => rule.name))];
-  const one = names.length === 1;
-  const its = names.length
-    ? ` Its ${listNames(names.map((name) => `“${name}”`))} ${one ? "rule is" : "rules are"} always on`
-    : "";
-  const kept = names.length
-    ? `${its}, so ${one ? "it stays" : "they stay"} on.`
-    : "";
+  // How many always-on rules there are, and their names: "Its “No streaming” rule is always on".
+  const always = { count: names.length, rules: quotedList(names, words) };
+  const kept = names.length ? [t("groups.sayStaysOn", always)] : [];
   const { active, until: pauseEnd } = group.suspension;
   const paused =
     active && (pauseEnd === null || Date.parse(pauseEnd) > now.getTime());
   if (!paused && lifts.length === 0) {
-    const change = names.length ? " You can change that in FamilyFi." : "";
-    const say = `${group.name} isn't blocked, so there's nothing to unblock.${kept}${change}`;
-    if (!standing.length) return { send: false, say };
+    const notBlocked = t("groups.sayNotBlocked", { name });
+    if (!standing.length) return { send: false, say: notBlocked };
+    const say = [notBlocked, ...kept, t("groups.sayChangeInApp")].join(" ");
     // Siri can ask instead: lift one always-on rule for the group a while, as the card's "Unblock <rule>" does.
     const choices = standing.map((rule) => ({
       ruleId: rule.id,
       name: rule.name,
     }));
-    const question =
-      choices.length === 1
-        ? `${group.name} isn't blocked.${its}. Should I unblock it for a while?`
-        : `${group.name} isn't blocked.${its}. Which one should I unblock for a while?`;
-    const declined = `OK, ${listNames(names.map((name) => `“${name}”`))} ${one ? "stays" : "stay"} on for ${group.name}.`;
+    const question = [
+      t("groups.offerNotBlocked", { name }),
+      t("groups.offerAlwaysOn", always),
+      choices.length === 1 ? t("groups.offerUnblockIt") : t("groups.offerWhich"),
+    ].join(" ");
+    const declined = t("groups.offerDeclined", { ...always, name });
     return {
       send: false,
       say,
-      offer: { question, choices, howLong: "For how long?", declined },
+      offer: { question, choices, howLong: t("groups.offerHowLong"), declined },
     };
   }
   // Each lifted rule comes back when its window ends; the group is online until the last of them.
@@ -122,8 +123,10 @@ export function unblockAnswer(
     open || lifts.length === 0
       ? null
       : new Date(Math.max(...lifts.map((rule) => Date.parse(rule.until!))));
-  const until = last ? ` until ${formatClock(last, timezone, words)}` : "";
-  return { send: true, say: `${group.name} is unblocked${until}.${kept}` };
+  const unblocked = last
+    ? t("groups.sayUnblockedUntil", { name, time: formatClock(last, timezone, words) })
+    : t("groups.sayUnblocked", { name });
+  return { send: true, say: [unblocked, ...kept].join(" ") };
 }
 
 /**
@@ -155,7 +158,7 @@ export function ruleUnblockAnswer(
   timezone: string,
   words: Words = ENGLISH,
 ): string {
-  return `“${choice.name}” is unblocked for ${group.name} until ${formatClock(until, timezone, words)}.`;
+  return words.t("groups.sayRuleUnblocked", { rule: choice.name, name: group.name, time: formatClock(until, timezone, words) });
 }
 
 /**
@@ -174,19 +177,20 @@ export function resumeAnswer(
   rules: Rule[],
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): ResumeAnswer {
+  const { t } = words;
   const { group } = target;
   const rule =
     target.ruleId === undefined
       ? undefined
       : rules.find((item) => item.id === target.ruleId);
-  const quoted = (item: Pick<Rule, "name">) => `“${item.name}”`;
   if (target.ruleId !== undefined && !rule)
-    return { writes: [], say: "That rule is no longer in FamilyFi." };
+    return { writes: [], say: t("groups.resumeNoRule") };
   if (rule?.builtIn)
-    return { writes: [], say: `${quoted(rule)} can't be resumed from Siri. Open FamilyFi instead.` };
+    return { writes: [], say: t("groups.resumeBuiltIn", { rule: rule.name }) };
   if (rule && !rule.enabled)
-    return { writes: [], say: `${quoted(rule)} is turned off. You can turn it on in FamilyFi.` };
+    return { writes: [], say: t("groups.resumeRuleOff", { rule: rule.name }) };
   if (
     group &&
     rule &&
@@ -194,7 +198,7 @@ export function resumeAnswer(
   ) {
     return {
       writes: [],
-      say: `${quoted(rule)} doesn't apply to ${group.name}.`,
+      say: t("groups.resumeNotForGroup", { rule: rule.name, name: group.name }),
     };
   }
 
@@ -242,7 +246,7 @@ export function resumeAnswer(
     if (!writes.length)
       return {
         writes,
-        say: `Nothing is unblocked for ${group.name}, so there's nothing to resume.`,
+        say: t("groups.resumeNothing", { name: group.name }),
       };
   } else if (group && rule) {
     // Only this group, as the card's "Block <rule> again": a pause for everyone stays for the rule's Resume.
@@ -251,8 +255,8 @@ export function resumeAnswer(
       return {
         writes,
         say: rulePaused(rule, now)
-          ? `${quoted(rule)} is paused for everyone, not just ${group.name}. To put it back for everyone, say “Resume blocking ${rule.name}”.`
-          : `${quoted(rule)} isn't unblocked for ${group.name}, so there's nothing to resume.`,
+          ? t("groups.resumePausedForAll", { rule: rule.name, name: group.name })
+          : t("groups.resumeRuleNothing", { rule: rule.name, name: group.name }),
       };
   } else if (rule) {
     everyone(rule);
@@ -260,11 +264,11 @@ export function resumeAnswer(
     if (!writes.length)
       return {
         writes,
-        say: `${quoted(rule)} isn't paused or unblocked, so there's nothing to resume.`,
+        say: t("groups.resumeRuleNotLifted", { rule: rule.name }),
       };
-    return { writes, say: `${quoted(rule)} applies again.` };
+    return { writes, say: t("groups.resumeRuleApplies", { rule: rule.name }) };
   } else {
-    return { writes, say: "Which group or rule should I resume?" };
+    return { writes, say: t("groups.resumeWhich") };
   }
 
   // What blocks the group once its lifts are gone: the restored rules that are in force now.
@@ -294,7 +298,7 @@ export function resumeAnswer(
   if (names.length) {
     return {
       writes,
-      say: `${listNames(names.map((name) => `“${name}”`))} ${names.length === 1 ? "is" : "are"} blocking ${group.name} again.`,
+      say: t("groups.resumeBlocking", { count: names.length, rules: quotedList(names, words), name: group.name }),
     };
   }
   // A rule paused for everyone stays paused: Resume put back only the group's own lift on it.
@@ -308,80 +312,74 @@ export function resumeAnswer(
   if (still.length) {
     return {
       writes,
-      say: `Resumed for ${group.name}, but ${listNames(still.map((name) => `“${name}”`))} ${still.length === 1 ? "is" : "are"} still paused for everyone.`,
+      say: t("groups.resumeStillPaused", { count: still.length, rules: quotedList(still, words), name: group.name }),
     };
   }
   return {
     writes,
     say: rule
-      ? `${quoted(rule)} applies to ${group.name} again.`
-      : `${possessive(group.name)} rules apply again.`,
+      ? t("groups.resumeRuleAppliesTo", { rule: rule.name, name: group.name })
+      : /s$/i.test(group.name)
+        ? t("groups.resumeRulesApplyEndingInS", { name: group.name })
+        : t("groups.resumeRulesApply", { name: group.name }),
   };
 }
 
 /** Resume's writes (API paths, POSTed with empty bodies, in order) and what it answers. */
 export type ResumeAnswer = { writes: string[]; say: string };
 
-/** "Cassie's", and "Kids'" for a name ending in s, as it is said. */
-function possessive(name: string): string {
-  return /s$/i.test(name) ? `${name}'` : `${name}'s`;
-}
-
-/** "Video", "Video and Gaming", "Video, Gaming and Social". */
-function listNames(items: string[]): string {
-  const unique = [...new Set(items)];
-  return unique.length <= 1
-    ? (unique[0] ?? "")
-    : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+/** "“Video”", "“Video” and “Gaming”", "“Video”, “Gaming” and “Social”". */
+function quotedList(names: string[], words: Words): string {
+  return listText(names.map((name) => words.t("groups.quoted", { name })), words);
 }
 
 /** A Quick Settings tile's own words: its names in Android's tile editor, and the line under a tile. */
-export function quickSettingsTileCopy() {
+export function quickSettingsTileCopy({ t }: Words = ENGLISH) {
   return {
     /** Each tile's name before the app gives it its group's name, in order. */
     names: Array.from({ length: QUICK_SETTINGS_TILES }, (_, index) =>
-      index === 0 ? "FamilyFi Block" : `FamilyFi Block ${index + 1}`,
+      index === 0 ? t("groups.tileName") : t("groups.tileNameNumber", { number: index + 1 }),
     ),
     /** No sign-in or no group yet: a tap opens the app. */
-    setUp: "Tap to set up",
-    applying: "Applying…",
-    failed: "Couldn't reach FamilyFi",
+    setUp: t("groups.tileSetUp"),
+    applying: t("groups.tileApplying"),
+    failed: t("groups.tileFailed"),
     /** An unblock asked for on the lock screen, when the phone was still locked after the PIN prompt. */
-    stillLocked: "Unlock to unblock",
+    stillLocked: t("groups.tileStillLocked"),
   };
 }
 
 /** The app's Quick Settings screen, where each tile gets its group. */
-export const QUICK_SETTINGS_COPY = {
-  title: "Quick Settings",
-  section: "Block from Quick Settings",
-  intro:
-    "Add a Block switch for a group to Quick Settings, and block or unblock it without opening FamilyFi. Blocking works from the lock screen. Unblocking asks you to unlock first.",
-  tiles: "Tiles",
-  tile: (number: number) => `Tile ${number}`,
-  noGroup: "No group",
-  choose: "Choose a group",
-  change: "Change",
-  clear: "Clear",
-  add: "Add to Quick Settings",
-  /** What a screen reader says for each row's button, which shows only its verb. */
-  chooseFor: (number: number) => `Choose a group for Tile ${number}`,
-  changeFor: (number: number) => `Change group for Tile ${number}`,
-  clearFor: (number: number) => `Clear Tile ${number}`,
-  addFor: (number: number) => `Add Tile ${number} to Quick Settings`,
-  added: "Added to Quick Settings.",
-  alreadyAdded: "This tile is already in Quick Settings.",
-  /** Android could not offer to add the tile: the person adds it from Quick Settings' own edit view, where it carries its slot's name. */
-  addYourself: (number: number) =>
-    `Open Quick Settings, open its edit view, then drag ${quickSettingsTileCopy().names[number - 1]} into your tiles.`,
-  /** The household has no groups to choose from. */
-  noGroups: "No groups yet.",
-  /** The server is older than the first contract with a sign-in for tiles. */
-  needsUpdate:
-    "To use Quick Settings tiles, update your FamilyFi server from Settings on your computer.",
-  /** The tiles are not signed in yet: the app does that once it has read the household. */
-  settingUp: "Setting up Quick Settings tiles…",
-} as const;
+export function quickSettingsCopy(words: Words = ENGLISH) {
+  const { t } = words;
+  return {
+    title: t("groups.tilesTitle"),
+    section: t("groups.tilesSection"),
+    intro: t("groups.tilesIntro"),
+    tiles: t("groups.tilesTiles"),
+    tile: (number: number) => t("groups.tilesTile", { number }),
+    noGroup: t("groups.tilesNoGroup"),
+    choose: t("groups.tilesChoose"),
+    change: t("groups.tilesChange"),
+    clear: t("groups.tilesClear"),
+    add: t("groups.tilesAdd"),
+    /** What a screen reader says for each row's button, which shows only its verb. */
+    chooseFor: (number: number) => t("groups.tilesChooseFor", { number }),
+    changeFor: (number: number) => t("groups.tilesChangeFor", { number }),
+    clearFor: (number: number) => t("groups.tilesClearFor", { number }),
+    addFor: (number: number) => t("groups.tilesAddFor", { number }),
+    added: t("groups.tilesAdded"),
+    alreadyAdded: t("groups.tilesAlreadyAdded"),
+    /** Android could not offer to add the tile: the person adds it from Quick Settings' own edit view, where it carries its slot's name. */
+    addYourself: (number: number) => t("groups.tilesAddYourself", { tile: `${quickSettingsTileCopy(words).names[number - 1]}` }),
+    /** The household has no groups to choose from. */
+    noGroups: t("groups.tilesNoGroups"),
+    /** The server is older than the first contract with a sign-in for tiles. */
+    needsUpdate: t("groups.tilesNeedsUpdate"),
+    /** The tiles are not signed in yet: the app does that once it has read the household. */
+    settingUp: t("groups.tilesSettingUp"),
+  } as const;
+}
 
 /**
  * The iPhone's Block control's own words, in the controls gallery and its settings. A control has one
@@ -389,10 +387,12 @@ export const QUICK_SETTINGS_COPY = {
  * is Block, never "Block internet": like the card's button, it blocks a group with a Block button
  * default by that rule.
  */
-export const BLOCK_CONTROL_COPY = {
-  /** Its name in the gallery, and its title before a group is chosen. */
-  name: "Block",
-  description: "Block or unblock a group from Control Center.",
-  /** What the system asks when the control is added. */
-  configure: "Choose the group this switch blocks and unblocks.",
-} as const;
+export function blockControlCopy({ t }: Words = ENGLISH) {
+  return {
+    /** Its name in the gallery, and its title before a group is chosen. */
+    name: t("groups.controlName"),
+    description: t("groups.controlDescription"),
+    /** What the system asks when the control is added. */
+    configure: t("groups.controlConfigure"),
+  } as const;
+}

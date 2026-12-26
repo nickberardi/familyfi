@@ -6,8 +6,8 @@ import { Pressable, StyleSheet, Text, View, type DimensionValue, type NativeSynt
 
 import { localNowPercent } from "@/lib/display";
 import {
-  TIMELINE_HOURS,
   bandTimes,
+  timelineHourLabels,
   timelineHours,
   timelineLegend,
   timelinePercent,
@@ -44,11 +44,12 @@ export function DayTimeline({
   const [ring, setRing] = useState<number | null>(null);
   // The hour row's width and each label's own width, so only the labels that fit are shown.
   const [hoursWidth, setHoursWidth] = useState(0);
-  const [hourWidths, setHourWidths] = useState<number[]>(() => TIMELINE_HOURS.map(() => 0));
+  const labels = timelineHourLabels(words);
+  const [hourWidths, setHourWidths] = useState<number[]>(() => labels.map(() => 0));
   const largeText = useLargeText();
   const measured = hoursWidth > 0 && hourWidths.every((width) => width > 0);
   // Until the labels are measured, large text starts from the ends and noon, so all five never overlap.
-  const hours = !measured && largeText ? [TIMELINE_HOURS[0], TIMELINE_HOURS[2], TIMELINE_HOURS[4]] : timelineHours(hoursWidth, hourWidths);
+  const hours = !measured && largeText ? [labels[0], labels[2], labels[4]] : timelineHours(hoursWidth, hourWidths, undefined, words);
   const picked = chosen !== null ? bands[chosen] : undefined;
   const order = bands.map((band, index) => ({ band, index })).sort((a, b) => timelineRank(a.band) - timelineRank(b.band));
   const items = legend ? timelineLegend(bands, words) : [];
@@ -100,7 +101,7 @@ export function DayTimeline({
         ))}
         {/* Every label at its own width, unseen, to tell which fit at the current text size. */}
         <View style={[styles.measure, { pointerEvents: "none" }]}>
-          {TIMELINE_HOURS.map((hour, index) => (
+          {labels.map((hour, index) => (
             <Text
               key={index}
               numberOfLines={1}

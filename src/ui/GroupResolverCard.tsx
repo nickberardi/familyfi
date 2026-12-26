@@ -1,12 +1,13 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { errorNotice, type ApiRequest, type ErrorNotice } from "@/lib/api-client";
 import {
-  GROUP_RESOLVER_COPY as COPY,
   canSaveGroupResolver,
+  groupResolverCopy,
   groupResolverNetworkLine,
   groupResolverSummary,
   removeGroupResolver,
@@ -42,6 +43,8 @@ export function GroupResolverCard({
   enabled?: boolean;
   onChanged: () => void;
 }) {
+  const words = useWords();
+  const copy = groupResolverCopy(words);
   const ui = useUI();
   const [pasting, setPasting] = useState(false);
   const [url, setUrl] = useState("");
@@ -65,9 +68,9 @@ export function GroupResolverCard({
   }
 
   async function remove() {
-    const ask = COPY.removeConfirm(groupName);
+    const ask = copy.removeConfirm(groupName);
     if (!(await ui.confirm({ title: ask.title, message: ask.message, confirmLabel: ask.confirm, destructive: true }))) return;
-    void run(() => removeGroupResolver(request, groupId), COPY.removeFailed);
+    void run(() => removeGroupResolver(request, groupId), copy.removeFailed);
   }
 
   function save() {
@@ -78,7 +81,7 @@ export function GroupResolverCard({
           setPasting(false);
           setUrl("");
         }),
-      COPY.saveFailed,
+      copy.saveFailed,
     );
   }
 
@@ -99,12 +102,12 @@ export function GroupResolverCard({
   return (
     <View role="region" aria-labelledby="group-resolver-title" style={[styles.card, { borderColor: ui.color("hairline-card"), backgroundColor: ui.color("card") }]} testID="group-resolver">
       <Text role="heading" aria-level={2} id="group-resolver-title" style={[styles.title, { fontFamily: ui.font, color: ui.color("ink"), borderBottomColor: ui.color("hairline-card") }]}>
-        {COPY.title}
+        {copy.title}
       </Text>
       <View style={styles.content}>
         {pasting ? (
           <View style={styles.paste}>
-            <ui.TextField label={COPY.fieldLabel(groupName)} value={url} onChange={setUrl} placeholder={COPY.placeholder} onSubmit={save} url testID="group-resolver-url" />
+            <ui.TextField label={copy.fieldLabel(groupName)} value={url} onChange={setUrl} placeholder={copy.placeholder} onSubmit={save} url testID="group-resolver-url" />
             <View style={styles.row}>
               <Pressable
                 role="button"
@@ -114,9 +117,9 @@ export function GroupResolverCard({
                 testID="group-resolver-save"
                 style={({ pressed }) => [styles.medium, styles.filled, { backgroundColor: ui.color(canSave ? "accent" : "field-strong") }, pressed && canSave && { opacity: PRESS_OPACITY }]}
               >
-                <Text style={[styles.mediumLabel, { fontFamily: ui.font, color: ui.color(canSave ? "ink-on-fill" : "locked") }]}>{COPY.save}</Text>
+                <Text style={[styles.mediumLabel, { fontFamily: ui.font, color: ui.color(canSave ? "ink-on-fill" : "locked") }]}>{copy.save}</Text>
               </Pressable>
-              {outline(COPY.cancel, "ink-3", () => (setPasting(false), setUrl(""), setError(null)), "group-resolver-cancel", "md")}
+              {outline(copy.cancel, "ink-3", () => (setPasting(false), setUrl(""), setError(null)), "group-resolver-cancel", "md")}
             </View>
           </View>
         ) : dohOverrideUrl ? (
@@ -124,24 +127,24 @@ export function GroupResolverCard({
             <Text selectable style={[styles.url, { color: ui.color("ink") }]}>
               {dohOverrideUrl}
             </Text>
-            <Text style={[small(14, 20), styles.note]}>{COPY.overrideNote(groupName)}</Text>
+            <Text style={[small(14, 20), styles.note]}>{copy.overrideNote(groupName)}</Text>
             <View style={[styles.row, styles.actions]}>
-              {outline(COPY.replace, "accent", () => setPasting(true), "group-resolver-replace")}
-              {outline(COPY.remove, "danger", () => void remove(), "group-resolver-remove")}
+              {outline(copy.replace, "accent", () => setPasting(true), "group-resolver-replace")}
+              {outline(copy.remove, "danger", () => void remove(), "group-resolver-remove")}
             </View>
           </>
         ) : (
           <>
-            <Text style={small(14, 20)}>{groupResolverSummary(resolver)}</Text>
+            <Text style={small(14, 20)}>{groupResolverSummary(resolver, words)}</Text>
             {resolver?.networks.map((network) => (
               <Text key={network.id} style={[small(14, 20), styles.note]}>
                 {groupResolverNetworkLine(network)}
               </Text>
             ))}
-            <View style={[styles.row, styles.actions]}>{outline(COPY.override, "accent", () => setPasting(true), "group-resolver-override")}</View>
+            <View style={[styles.row, styles.actions]}>{outline(copy.override, "accent", () => setPasting(true), "group-resolver-override")}</View>
           </>
         )}
-        {!pasting ? <Text style={[small(14, 20), styles.hostNote]}>{COPY.hostNote}</Text> : null}
+        {!pasting ? <Text style={[small(14, 20), styles.hostNote]}>{copy.hostNote}</Text> : null}
         {error ? <ErrorNote notice={error} style={[styles.error, { fontFamily: ui.font, color: ui.color("danger") }]} /> : null}
       </View>
     </View>

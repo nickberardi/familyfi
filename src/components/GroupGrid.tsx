@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 import { request } from "@/lib/api";
 import { readCatalogNames, loadUpstreamCategories, type CatalogNames } from "@/lib/category-marks";
@@ -70,21 +71,22 @@ export function useFilterCatalog({ upstream = true }: { upstream?: boolean } = {
 
 /** Family or Things; the Family page offers Pair FamilyFi Me beside New person, except in the demo, which pairs nothing. */
 export function GroupGrid({ kind, demo = false }: { kind: "family" | "things"; demo?: boolean }) {
+  const words = useWords();
   const { groups, rules, household } = useAppData();
   const [sheet, setSheet] = useState<{ group: Group; target: GroupSheetTarget } | null>(null);
   const [adding, setAdding] = useState(false);
   const { catalogNames, upstreamCategories } = useFilterCatalog();
   const rows = groups.filter((group) => group.kind === kind);
   const timezone = householdTimezone(household);
-  const title = groupPageTitle(kind);
-  const sub = groupPageSummary(kind, groups, limitedGroupIds(groups, rules, timezone, new Date()));
+  const title = groupPageTitle(kind, words);
+  const sub = groupPageSummary(kind, groups, limitedGroupIds(groups, rules, timezone, new Date()), words);
 
   return (
     <>
       <PageHeader
         title={title}
         sub={sub}
-        actionLabel={newGroupCopy(kind).title}
+        actionLabel={newGroupCopy(kind, words).title}
         onAction={() => setAdding(true)}
         secondary={kind === "family" && !demo ? <PairMeButton /> : null}
       />

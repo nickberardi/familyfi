@@ -42,9 +42,9 @@ export type GroupRuleStatus = { id: string; name: string; blocking: boolean; unt
 
 export function groupCardStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupCardStatus {
   const { badge, detail, change } = groupStatusParts(group, rules, timezone, now, words);
-  const { action } = groupHeaderActions(group, rules, timezone, now);
+  const { action } = groupHeaderActions(group, rules, timezone, now, words);
   const unblock = unblocks(action) ? { run: action.run, ...(action.ruleId ? { ruleId: action.ruleId, name: action.name ?? "" } : {}) } : null;
-  const blocked = blockSwitch(group, rules, timezone, now).on;
+  const blocked = blockSwitch(group, rules, timezone, now, words).on;
   return {
     badge,
     ...(detail ? { line: detail } : {}),
