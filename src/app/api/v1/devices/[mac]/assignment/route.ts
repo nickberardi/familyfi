@@ -3,7 +3,7 @@ import { say } from "@/i18n/message";
 import { assignDevice, deviceMac } from "@/server/devices";
 import { isAdministrator } from "@/server/connection";
 import { readBody, withMutation } from "@/server/guard";
-import { jsonError } from "@/server/http";
+import { jsonError, jsonText } from "@/server/http";
 
 const Body = z.object({
   groupId: z.string().nullable(),
@@ -20,6 +20,6 @@ export async function PUT(request: Request, ctx: Ctx) {
     if (!parsed.ok) return parsed.response;
     // Only an administrator overrides a person's lock; agents and Home Assistant assign as before.
     if (parsed.data.override && !isAdministrator(session)) return jsonError(request, 403, "administrator_required", say("errors.deviceLockedToPerson"));
-    return Response.json(await assignDevice(mac, parsed.data.groupId, { override: parsed.data.override }));
+    return jsonText(request, await assignDevice(mac, parsed.data.groupId, { override: parsed.data.override }));
   });
 }

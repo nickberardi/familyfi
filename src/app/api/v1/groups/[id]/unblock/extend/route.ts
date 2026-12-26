@@ -1,4 +1,5 @@
 import { withMutation } from "@/server/guard";
+import { jsonText } from "@/server/http";
 import { readUnblockBody, unblockGroup } from "@/server/group-unblock";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -9,6 +10,6 @@ export async function POST(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const read = await readUnblockBody(request, "extend");
     if (!read.ok) return read.response;
-    return Response.json(await unblockGroup(session, "extend", id, read.body));
+    return jsonText(request, await unblockGroup(session, "extend", id, read.body));
   });
 }

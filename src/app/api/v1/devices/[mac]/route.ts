@@ -1,4 +1,4 @@
-import { jsonWithETag } from "@/server/http";
+import { jsonText, jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { DEVICE_NAME_MAX, deviceMac, forgetDevice, getDevice, renameDevice } from "@/server/devices";
 import { readBody, withMutation, withSession } from "@/server/guard";
@@ -19,7 +19,7 @@ export async function DELETE(request: Request, ctx: Ctx) {
   return withMutation(request, async () => {
     const { mac } = await ctx.params;
     const { change } = await forgetDevice(deviceMac(mac));
-    return Response.json({ ok: true, change });
+    return jsonText(request, { ok: true, change });
   });
 }
 

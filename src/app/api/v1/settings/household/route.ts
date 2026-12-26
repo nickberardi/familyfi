@@ -1,5 +1,5 @@
 import { say } from "@/i18n/message";
-import { jsonWithETag } from "@/server/http";
+import { jsonText, jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import {
@@ -59,7 +59,7 @@ export async function PUT(request: Request) {
         say("errors.householdFields"),
       );
       if (!parsed.ok) return parsed.response;
-      return Response.json(await updateHouseholdSettings(parsed.data));
+      return jsonText(request, await updateHouseholdSettings(parsed.data));
     },
     { demoLock: true },
   );

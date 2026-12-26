@@ -5,7 +5,7 @@ import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { deleteGroup, getGroup, updateGroup } from "@/server/groups";
 import { groupForChild, requireChildReads } from "@/server/child-day";
 import { readBody, withMutation, withSession } from "@/server/guard";
-import { ApiError, jsonWithETag } from "@/server/http";
+import { ApiError, jsonText, jsonWithETag } from "@/server/http";
 import { wordsForRequest } from "@/server/language";
 
 const Update = z.object({
@@ -40,7 +40,7 @@ export async function PUT(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const parsed = await readBody(request, Update, say("errors.groupUpdateInvalid"));
     if (!parsed.ok) return parsed.response;
-    return Response.json(await updateGroup(id, parsed.data));
+    return jsonText(request, await updateGroup(id, parsed.data));
   });
 }
 
@@ -48,6 +48,6 @@ export async function DELETE(request: Request, ctx: Ctx) {
   return withMutation(request, async () => {
     const { id } = await ctx.params;
     const { change } = await deleteGroup(id);
-    return Response.json({ ok: true, change });
+    return jsonText(request, { ok: true, change });
   });
 }

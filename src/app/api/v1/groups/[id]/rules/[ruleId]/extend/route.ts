@@ -1,4 +1,5 @@
 import { withMutation } from "@/server/guard";
+import { jsonText } from "@/server/http";
 import { liftGroupRule } from "@/server/group-internet";
 import { readLiftBody } from "@/server/rule-lifts";
 
@@ -10,6 +11,6 @@ export async function POST(request: Request, ctx: Ctx) {
     const { id, ruleId } = await ctx.params;
     const read = await readLiftBody(request, "extend");
     if (!read.ok) return read.response;
-    return Response.json(await liftGroupRule(session, "extend", { groupId: id, ruleId }, read.body));
+    return jsonText(request, await liftGroupRule(session, "extend", { groupId: id, ruleId }, read.body));
   });
 }

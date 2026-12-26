@@ -2,7 +2,7 @@ import { say } from "@/i18n/message";
 import { demoLocked } from "@/server/demo";
 import { withAdmin } from "@/server/guard";
 import { browserOnly, IMPORT_MAX_BYTES, importHousehold } from "@/server/household-export";
-import { jsonError } from "@/server/http";
+import { jsonError, jsonText } from "@/server/http";
 
 /** The upload, refused as soon as it passes the cap rather than after it is all in memory. */
 async function readUpload(request: Request): Promise<Buffer | null> {
@@ -27,6 +27,6 @@ export async function POST(request: Request) {
     if (mode !== "preview" && mode !== "apply") return jsonError(request, 400, "invalid_request", say("errors.importMode"));
     const upload = await readUpload(request);
     if (!upload) return jsonError(request, 413, "export_too_large", say("errors.importTooLarge"));
-    return Response.json(await importHousehold(mode, upload, { accountId: session.accountId }));
+    return jsonText(request, await importHousehold(mode, upload, { accountId: session.accountId }));
   });
 }

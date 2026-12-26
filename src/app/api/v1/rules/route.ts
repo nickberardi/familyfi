@@ -2,7 +2,7 @@ import { say } from "@/i18n/message";
 import { childGroupIds, rulesForChild } from "@/server/child-day";
 import { isGroupDevice } from "@/lib/client-type";
 import { readBody, withMutation, withSession } from "@/server/guard";
-import { ApiError, jsonWithETag } from "@/server/http";
+import { ApiError, jsonText, jsonWithETag } from "@/server/http";
 import { createRule, listRules, RuleCreateBody } from "@/server/rules";
 
 export async function GET(request: Request) {
@@ -21,6 +21,6 @@ export async function POST(request: Request) {
   return withMutation(request, async () => {
     const parsed = await readBody(request, RuleCreateBody, say("errors.ruleInvalid"));
     if (!parsed.ok) return parsed.response;
-    return Response.json(await createRule(parsed.data), { status: 201 });
+    return jsonText(request, await createRule(parsed.data), { status: 201 });
   });
 }
