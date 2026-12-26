@@ -1,10 +1,12 @@
 "use client";
 
 import { useWords } from "@/i18n/WordsProvider";
+import { ENGLISH } from "@/i18n/words";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { DEVICE_FILTER_COPY as COPY, type DeviceFilter, deviceFilterChoices, matchesDeviceFilter } from "@/lib/pair-device";
+import { accessLabel } from "@/lib/agent-prompt";
+import { type DeviceFilter, deviceFilterChoices, deviceFilterCopy, matchesDeviceFilter } from "@/lib/pair-device";
 import type { PairedPhone } from "@/lib/types";
 
 import { FilterChips } from "./FilterChips";
@@ -31,15 +33,20 @@ export function useDeviceFilter(phones: readonly PairedPhone[]) {
   };
 }
 
+/** An access chip's id, part of its test ID: its English label, whatever the language shown. */
+const chipId = (access: string) => accessLabel(access, ENGLISH);
+
 /** Pair Device's and Pair FamilyFi Me's chips, the Rules page's kind: a row of people, a row of access. A row with one choice is left out. */
 export function DeviceFilters({ choices, filter, onChange }: { choices: ReturnType<typeof deviceFilterChoices>; filter: DeviceFilter; onChange: (filter: DeviceFilter) => void }) {
+  const words = useWords();
   if (!choices.people.length && !choices.access.length) return null;
+  const copy = deviceFilterCopy(words);
   return (
     <View style={styles.rows} testID="device-filters">
       {choices.people.length ? (
         <FilterChips
-          label={COPY.peopleLabel}
-          chips={[{ id: null, label: COPY.everyone }, ...choices.people.map((person) => ({ id: person.id, label: person.name }))]}
+          label={copy.peopleLabel}
+          chips={[{ id: null, label: copy.everyone }, ...choices.people.map((person) => ({ id: person.id, label: person.name }))]}
           selected={filter.person}
           onSelect={(person) => onChange({ ...filter, person })}
           testID="device-person"
@@ -47,10 +54,10 @@ export function DeviceFilters({ choices, filter, onChange }: { choices: ReturnTy
       ) : null}
       {choices.access.length ? (
         <FilterChips
-          label={COPY.accessLabel}
-          chips={[{ id: null, label: COPY.anyAccess }, ...choices.access.map((label) => ({ id: label, label }))]}
-          selected={filter.access}
-          onSelect={(access) => onChange({ ...filter, access })}
+          label={copy.accessLabel}
+          chips={[{ id: null, label: copy.anyAccess }, ...choices.access.map((access) => ({ id: chipId(access), label: accessLabel(access, words) }))]}
+          selected={filter.access === null ? null : chipId(filter.access)}
+          onSelect={(id) => onChange({ ...filter, access: choices.access.find((access) => chipId(access) === id) ?? null })}
           testID="device-access"
         />
       ) : null}

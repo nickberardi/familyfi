@@ -1,16 +1,19 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState, type ReactNode } from "react";
-import { AGENT_PLACES, agentPrompt, agentScopesFor, assistantMessage, type AgentPlace } from "@/lib/agent-prompt";
+import { agentPlaces, agentPrompt, agentScopesFor, assistantMessage, type AgentPlace } from "@/lib/agent-prompt";
 import type { AgentScope } from "@/lib/client-type";
 import { api } from "@/lib/api";
-import { ASSISTANT_COPY, assistantBlocker, assistantMcpUrl, assistantBlockerNotice, type AssistantAccess, AI_ASSISTANTS_GUIDE, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
+import { assistantBlocker, assistantCopy, assistantMcpUrl, assistantBlockerNotice, type AssistantAccess, AI_ASSISTANTS_GUIDE, CLOUDFLARE_ASSISTANT_GUIDE, homeAddress, type HomeAccess } from "@/lib/connection-routes";
 import { publishedRoute } from "@/lib/pair-device";
 import type { ConnectionRoute } from "@/lib/types";
 import { countdown } from "@/lib/connection-routes";
 import { CopyRow } from "@/components/ui/CopyRow";
 import { Icon } from "@/components/ui/Icon";
 import { Alert } from "@/ui/Alert";
+import { bold } from "@/components/ui/Bold";
+import { Marked, VALUE } from "@/ui/Marked";
 import { Segmented } from "@/components/ui/Segmented";
 import { useAppData } from "@/components/AppDataProvider";
 import { usePairingCode } from "@/components/pair/pairing-code-session";
@@ -22,14 +25,18 @@ import { CANCEL_BUTTON, FIELD, PRIMARY_BUTTON, SheetFrame } from "@/components/p
  * single-use pairing code; closing the sheet or making a new one cancels a code nobody claimed.
  */
 export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => void; onConnected: () => void }) {
+  const words = useWords();
+  const { t } = words;
+  const copy = assistantCopy(words);
+  const places = agentPlaces(words);
   // An agent acts as whoever connects it, and nothing acts as the built-in admin.
   const recovery = useAppData().session?.kind === "recovery";
   const [place, setPlace] = useState<AgentPlace>("assistant");
-  // Null until the person types a name: until then it is the place's own.
+  // Null until the person types a name: until then it is the place's own, in the language shown when it is saved.
   const [typedName, setName] = useState<string | null>(null);
-  const name = typedName ?? (place === "assistant" ? "AI assistant" : "AI agent");
+  const name = typedName ?? (place === "assistant" ? t("connect.defaultAssistantName") : t("connect.defaultAgentName"));
   const [scope, setScope] = useState<AgentScope>("agent:rulesOnly");
-  const scopes = agentScopesFor(place);
+  const scopes = agentScopesFor(place, words);
   const choosePlace = (next: AgentPlace) => {
     setPlace(next);
     // Full access works on the home network only; each place starts on its widest scope.
@@ -74,21 +81,17 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   const mode = access?.mode ?? "devices";
   const mcp = assistantMcpUrl({ mode, url: access?.url ?? null }, remote);
   const unsafe = home !== null && homeAddress(home) === null;
-  // In-home access is edited in Settings › Household.
-  const homeLink = <span className="font-semibold">Settings › Household › In-home access</span>;
   // The home address matters only to an agent on the home network.
   const warning =
     place === "home" && unsafe ? (
       <p data-testid="agent-home-warning" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
-        <span className="font-semibold">Set your home network address.</span> This page isn&rsquo;t on your home network, so the agent may not get
-        through it, for example behind a sign-in such as Cloudflare Access. Close this, set the address in {homeLink}, then connect the agent again.
+        <Marked text={t("connect.agentHomeWarning")} mark={bold} />
       </p>
     ) : null;
 
   const recoveryNote = recovery ? (
     <p data-testid="agent-recovery-note" role="status" className="rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px]">
-      <span className="font-semibold">Sign in as yourself to connect an agent.</span> An agent acts as the adult who connects it, and nothing
-      acts as the built-in admin. Sign out, then sign in with your own administrator account.
+      <Marked text={t("connect.agentRecovery")} mark={bold} />
     </p>
   ) : null;
 
@@ -97,15 +100,15 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   const assistantNotice = !assistantRead || !routeRead || (mcp && !(mode === "devices" && remote && blocker)) ? null : mode === "devices" && remote && blocker ? (
     <Alert
       tone="warning"
-      title={assistantBlockerNotice(blocker).title}
+      title={assistantBlockerNotice(blocker, words).title}
       testID="agent-mcp"
-      action={blocker === "access" ? { label: "How to let assistants in", href: CLOUDFLARE_ASSISTANT_GUIDE, testID: "agent-assistant-guide" } : undefined}
+      action={blocker === "access" ? { label: t("connect.agentLetAssistantsIn"), href: CLOUDFLARE_ASSISTANT_GUIDE, testID: "agent-assistant-guide" } : undefined}
     >
-      {assistantBlockerNotice(blocker).body}
+      {assistantBlockerNotice(blocker, words).body}
     </Alert>
   ) : (
-    <Alert tone="warning" title="AI assistants can’t connect yet" testID="agent-mcp">
-      {`${mode === "off" ? ASSISTANT_COPY.sheetOff : ASSISTANT_COPY.sheetNoRemote} For an agent at home, choose Home computer.`}
+    <Alert tone="warning" title={t("connect.agentAssistantsCantTitle")} testID="agent-mcp">
+      {`${mode === "off" ? copy.sheetOff : copy.sheetNoRemote} ${t("connect.agentChooseHome")}`}
     </Alert>
   );
   // Until both reads settle, an assistant's code waits too, so none is made that it can't use.
@@ -120,34 +123,34 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   if (!issued) {
     return (
       <SheetFrame
-        title="Connect an agent"
+        title={t("connect.connectAgent")}
         size="form"
         onClose={onClose}
         footer={
           <>
             <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
-              Cancel
+              {t("connect.cancel")}
             </button>
             <button type="button" className={PRIMARY_BUTTON} disabled={busy || recovery || blocked || !name.trim()} onClick={() => void generate()}>
-              Continue
+              {t("connect.continue")}
             </button>
           </>
         }
       >
         <div>
-          <Segmented name="Where the agent runs" value={place} segments={AGENT_PLACES} onChange={choosePlace} grow />
+          <Segmented name={t("connect.agentWhere")} value={place} segments={places} onChange={choosePlace} grow />
           <p data-testid="agent-place" className="mt-1.5 text-[14px] text-[var(--ff-muted)]">
-            {AGENT_PLACES.find((option) => option.value === place)?.detail}
+            {places.find((option) => option.value === place)?.detail}
           </p>
         </div>
         <label className="text-[14px] font-semibold text-[var(--ff-muted)]">
-          Name
+          {t("connect.name")}
           <input className={FIELD} value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
         </label>
         <div className="text-[14px] font-semibold text-[var(--ff-muted)]">
-          What it may do
+          {t("connect.agentMayDo")}
           <div className="mt-1">
-            <Segmented name="What the agent may do" value={scope} segments={scopes} onChange={setScope} grow />
+            <Segmented name={t("connect.agentMayDoLabel")} value={scope} segments={scopes} onChange={setScope} grow />
           </div>
           <p className="mt-1.5 font-normal">{scopes.find((option) => option.value === scope)?.detail}</p>
         </div>
@@ -158,7 +161,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   }
 
   const homeUrl = issued.url ?? window.location.origin;
-  const expiry = expired ? "This code expired. Make a new one." : `The code works once and expires in ${countdown(remaining)}.`;
+  const expiry = expired ? t("connect.codeExpired") : t("connect.codeWorksOnce", { time: countdown(remaining) });
   const muted = "text-[14px] text-[var(--ff-muted)]";
 
   // Where an AI assistant connects from the internet, or why it can't yet.
@@ -169,31 +172,31 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           <p data-testid="agent-mcp" className={muted}>
             {mode === "cloudflare" ? (
               <>
-                Add FamilyFi as a custom connector with this address, then sign in with Cloudflare. <AssistantGuide>Step-by-step guide</AssistantGuide>
+                {t("connect.agentAddConnectorCloudflare")} <AssistantGuide>{t("connect.agentGuide")}</AssistantGuide>
               </>
             ) : (
               <>
-                Add FamilyFi as a custom connector with this address. <AssistantGuide href={AI_ASSISTANTS_GUIDE}>Supported assistants</AssistantGuide>
+                {t("connect.agentAddConnector")} <AssistantGuide href={AI_ASSISTANTS_GUIDE}>{t("connect.supportedAssistants")}</AssistantGuide>
               </>
             )}
           </p>
-          <CopyRow label="MCP address" value={mcp} testId="agent-mcp-address" hideLabel />
+          <CopyRow label={t("connect.mcpAddress")} copyLabel={t("connect.copyMcpAddress")} value={mcp} testId="agent-mcp-address" hideLabel />
         </Step>
         {mode === "cloudflare" ? (
           <Step n={2}>
-            <p className={muted}>In a new chat with FamilyFi turned on, send this.</p>
-            <CopyRow label="Message" value={assistantMessage(issued.code)} testId="agent-message" hideLabel />
+            <p className={muted}>{t("connect.agentSendMessage")}</p>
+            <CopyRow label={t("connect.agentMessage")} copyLabel={t("connect.copyMessage")} value={assistantMessage(issued.code)} testId="agent-message" hideLabel />
           </Step>
         ) : (
           <Step n={2}>
-            <p className={muted}>When FamilyFi&rsquo;s sign-in page opens, paste this code.</p>
-            <CopyRow label="Pairing code" value={issued.code} testId="agent-message" hideLabel />
+            <p className={muted}>{t("connect.agentPasteCode")}</p>
+            <CopyRow label={t("connect.pairingCode")} copyLabel={t("connect.copyPairingCode")} value={issued.code} testId="agent-message" hideLabel />
           </Step>
         )}
       </Steps>
     ) : (
       <p data-testid="agent-mcp" className={muted}>
-        {ASSISTANT_COPY.sheetNoRemote}
+        {copy.sheetNoRemote}
       </p>
     )
   );
@@ -201,21 +204,21 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
   return (
     <SheetFrame
       size="form"
-      title={claimed ? "Agent connected" : place === "assistant" ? "Connect your AI assistant" : "Connect your home computer"}
-      sub={claimed ? `${state?.device?.displayName ?? "The agent"} is connected. It acts as you, within its scope.` : "This sheet updates when it connects."}
+      title={claimed ? t("connect.agentConnectedTitle") : place === "assistant" ? t("connect.agentConnectAssistant") : t("connect.agentConnectHome")}
+      sub={claimed ? (state?.device ? t("connect.agentConnected", { name: state.device.displayName }) : t("connect.agentConnectedUnnamed")) : t("connect.sheetUpdates")}
       onClose={onClose}
       footer={
         claimed ? (
           <button type="button" className={PRIMARY_BUTTON} onClick={onClose}>
-            Done
+            {t("connect.done")}
           </button>
         ) : (
           <>
             <button type="button" className={CANCEL_BUTTON} onClick={onClose}>
-              Cancel
+              {t("connect.cancel")}
             </button>
             <button type="button" className={PRIMARY_BUTTON} disabled={busy} onClick={() => void generate()}>
-              New code
+              {t("connect.newCode")}
             </button>
           </>
         )
@@ -223,7 +226,7 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
     >
       {claimed ? (
         <p data-testid="agent-connected" className="rounded-[9px] bg-[var(--ff-on-tint)] px-3 py-2.5 text-[14px] font-semibold text-[var(--ff-on-ink)]">
-          Connected {state?.device?.displayName ?? ""} ✓
+          {t("connect.connectedName", { name: state?.device?.displayName ?? "" })}
         </p>
       ) : place === "assistant" ? (
         <>
@@ -237,21 +240,28 @@ export function ConnectAgentSheet({ onClose, onConnected }: { onClose: () => voi
           <Steps>
           <Step n={1}>
             <p data-testid="agent-claude-desktop" className={muted}>
-              Using Claude Desktop?{" "}
-              <a href="/mcp/familyfi.mcpb" download="FamilyFi.mcpb" className="font-semibold text-[var(--ff-accent)] underline">
-                Download the FamilyFi extension
-              </a>{" "}
-              and open the file to install it.
+              <Marked
+                text={t("connect.agentClaudeDesktop")}
+                mark={(text) => (
+                  <a
+                    href="/mcp/familyfi.mcpb"
+                    download="FamilyFi.mcpb" // not shown: a file name
+                    className="font-semibold text-[var(--ff-accent)] underline"
+                  >
+                    {text}
+                  </a>
+                )}
+              />
             </p>
           </Step>
           <Step n={2}>
-            <p className={muted}>Paste this into a new chat.</p>
-            <CopyRow label="Prompt" value={agentPrompt(homeUrl, issued.code)} testId="agent-prompt" hideLabel />
+            <p className={muted}>{t("connect.agentPastePrompt")}</p>
+            <CopyRow label={t("connect.agentPrompt")} copyLabel={t("connect.copyPrompt")} value={agentPrompt(homeUrl, issued.code)} testId="agent-prompt" hideLabel />
           </Step>
           </Steps>
           <p className={muted}>
             <span data-testid="agent-address">
-              It connects at <span className="font-mono break-all">{homeUrl}</span>. Change it in {homeLink}.
+              <Marked text={t("connect.agentConnectsAt", { address: VALUE })} mark={bold} value={<span className="font-mono break-all">{homeUrl}</span>} />
             </span>{" "}
             <span data-testid="agent-countdown">{expiry}</span>
           </p>

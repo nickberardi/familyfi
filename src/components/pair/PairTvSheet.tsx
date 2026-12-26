@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useState } from "react";
 import { NoRouteAlert } from "@/components/pair/NoRouteAlert";
 import {
@@ -11,11 +12,11 @@ import {
 import { api, ApiError, request } from "@/lib/api";
 import {
   inviteTv,
-  NO_ROUTE_COPY,
+  noRouteCopy,
   pairingTvGroups,
-  TV_PAIR_COPY as COPY,
+  tvPairCopy,
 } from "@/lib/pair-device";
-import { normalizeTvCode, TV_CODE_INVALID, TvCodeError } from "@/lib/tv-code";
+import { normalizeTvCode, TV_CODE_INVALID } from "@/lib/tv-code";
 import { transportLabel } from "@/lib/connection-routes";
 import type { ConnectionRoute, Group, PairingState } from "@/lib/types";
 import { Alert } from "@/ui/Alert";
@@ -45,13 +46,15 @@ export function PairTvSheet({
   onClose: () => void;
   onPaired: () => void;
 }) {
+  const words = useWords();
+  const copy = tvPairCopy(words);
   const things = pairingTvGroups(groups);
   const [code, setCode] = useState("");
   const [groupId, setGroupId] = useState(things[0]?.id ?? "");
   // The TV is named for the group it asks for until someone types a name of their own.
   const [typedName, setName] = useState<string | null>(null);
   const chosen = things.find((group) => group.id === groupId);
-  const name = typedName ?? chosen?.name ?? COPY.defaultName;
+  const name = typedName ?? chosen?.name ?? copy.defaultName;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
@@ -80,10 +83,8 @@ export function PairTvSheet({
     let tvCode: string;
     try {
       tvCode = normalizeTvCode(code);
-    } catch (caught) {
-      setError(
-        caught instanceof TvCodeError ? caught.message : TV_CODE_INVALID,
-      );
+    } catch {
+      setError(words.t(TV_CODE_INVALID));
       return;
     }
     if (!route) return;
@@ -114,7 +115,7 @@ export function PairTvSheet({
       onClick={onClose}
       disabled={busy}
     >
-      {COPY.cancel}
+      {copy.cancel}
     </button>
   );
 
@@ -127,7 +128,7 @@ export function PairTvSheet({
         onClick={onClose}
         data-testid="pair-tv-done"
       >
-        {COPY.done}
+        {copy.done}
       </button>
     ) : expired ? (
       <>
@@ -142,7 +143,7 @@ export function PairTvSheet({
           }}
           data-testid="pair-tv-new-code"
         >
-          {COPY.enterNewCode}
+          {copy.enterNewCode}
         </button>
       </>
     ) : (
@@ -150,7 +151,7 @@ export function PairTvSheet({
     );
     return (
       <SheetFrame
-        title={COPY.title}
+        title={copy.title}
         size="form"
         onClose={onClose}
         footer={footer}
@@ -162,10 +163,10 @@ export function PairTvSheet({
           role="status"
         >
           {claimed
-            ? COPY.paired(state?.device?.displayName ?? name.trim())
+            ? copy.paired(state?.device?.displayName ?? name.trim())
             : expired
-              ? COPY.expired
-              : COPY.waiting}
+              ? copy.expired
+              : copy.waiting}
         </p>
       </SheetFrame>
     );
@@ -173,8 +174,8 @@ export function PairTvSheet({
 
   return (
     <SheetFrame
-      title={COPY.title}
-      sub={COPY.sub}
+      title={copy.title}
+      sub={copy.sub}
       size="form"
       onClose={busy ? () => {} : onClose}
       testID="pair-tv-sheet"
@@ -195,17 +196,17 @@ export function PairTvSheet({
             }
             data-testid="pair-tv-submit"
           >
-            {busy ? COPY.pairing : COPY.pair}
+            {busy ? copy.pairing : copy.pair}
           </button>
         </>
       }
     >
       {!canPair || !route ? (
         <NoRouteAlert testID="pair-tv-no-route">
-          {NO_ROUTE_COPY.me}
+          {noRouteCopy(words).me}
         </NoRouteAlert>
       ) : null}
-      {!things.length ? <Alert tone="warning">{COPY.noThings}</Alert> : null}
+      {!things.length ? <Alert tone="warning">{copy.noThings}</Alert> : null}
       <form
         id="pair-tv-form"
         className="flex flex-col gap-3 text-[14px] leading-5"
@@ -216,18 +217,18 @@ export function PairTvSheet({
       >
         {route ? (
           <div data-testid="pair-tv-route">
-            <p className="font-semibold text-[var(--ff-muted)]">{COPY.route}</p>
+            <p className="font-semibold text-[var(--ff-muted)]">{copy.route}</p>
             <p className="mt-1">
               <span className="font-mono">{route.url}</span> ·{" "}
-              {transportLabel(route.transport)}
+              {transportLabel(route.transport, words)}
             </p>
             <p className="mt-1 text-[var(--ff-muted)]">
-              {COPY.routeNote(home)}
+              {copy.routeNote(home)}
             </p>
           </div>
         ) : null}
         <label className="font-semibold text-[var(--ff-muted)]">
-          {COPY.code}
+          {copy.code}
           <input
             className={`${FIELD} font-mono tracking-[0.2em] uppercase`}
             value={code}
@@ -235,7 +236,7 @@ export function PairTvSheet({
               setCode(event.target.value);
               setError("");
             }}
-            placeholder="K7M-2XP"
+            placeholder="K7M-2XP" // not shown: an example code, the same in every language
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
@@ -246,7 +247,7 @@ export function PairTvSheet({
         </label>
         <div>
           <label className="font-semibold text-[var(--ff-muted)]">
-            {COPY.group}
+            {copy.group}
             <select
               className={FIELD}
               value={groupId}
@@ -263,11 +264,11 @@ export function PairTvSheet({
             </select>
           </label>
           <p id="pair-tv-group-hint" className="mt-1 text-[var(--ff-muted)]">
-            {chosen ? COPY.groupHintFor(chosen.name) : COPY.groupHint}
+            {chosen ? copy.groupHintFor(chosen.name) : copy.groupHint}
           </p>
         </div>
         <label className="font-semibold text-[var(--ff-muted)]">
-          {COPY.name}
+          {copy.name}
           <input
             className={FIELD}
             value={name}

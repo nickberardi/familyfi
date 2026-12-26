@@ -1,3 +1,5 @@
+import { ENGLISH, type PlainKey } from "@/i18n/words";
+
 /**
  * The short code a TV shows to pair FamilyFi Me (client type `me-tv`), as a parent scans or types it.
  * The pairing itself, with its keys, is `tv-pairing.ts`; this file has no crypto, so the apps that only
@@ -10,7 +12,8 @@ export const TV_CODE_LENGTH = 6;
 
 export class TvCodeError extends Error {}
 
-export const TV_CODE_INVALID = "Enter the 6 letters and numbers the TV shows.";
+/** What a sheet says about a code that isn't one. The error itself says it in English, as the server answers it. */
+export const TV_CODE_INVALID: PlainKey = "connect.tvCodeInvalid";
 
 /**
  * A code as a person typed or scanned it, normalized to what the lookup service holds: six of
@@ -26,7 +29,7 @@ export function normalizeTvCode(text: string): string {
     value.length !== TV_CODE_LENGTH ||
     ![...value].every((char) => TV_CODE_ALPHABET.includes(char))
   )
-    throw new TvCodeError(TV_CODE_INVALID);
+    throw new TvCodeError(ENGLISH.t(TV_CODE_INVALID));
   return value;
 }
 

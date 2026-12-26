@@ -1,3 +1,4 @@
+import type { Words } from "@/i18n/words";
 import { apiCompatibility, type ApiCompatibility, type HealthVersions } from "./api-compat";
 import { ApiError, TransportError, waitForChange as pollChange, type ApiRequest, type ChangeOutcome, type ErrorLink } from "./api-client";
 import {
@@ -47,6 +48,8 @@ export type HouseholdState = {
   /** The last refresh could not reach the server at all (no route answered), rather than being refused. */
   unreachable: boolean;
   error: string;
+  /** What the error is about when the store itself wrote it: the connection (as `OfflineGuard` names it) or the first load. Cleared with the error. */
+  errorKind: keyof OfflineGuard | "load" | null;
   /** Where the error points next, such as the demo's "Set up your own": a link under the toast's message, never its action slot. Cleared with the error. */
   errorLink: ErrorLink | null;
   notice: string;
@@ -71,11 +74,9 @@ export type OfflineGuard = {
 };
 
 /** A paired phone's wording: it can lose its connection, and never queues a change for later. */
-export const COMPANION_OFFLINE_GUARD: OfflineGuard = {
-  stale: "Can't reach FamilyFi — showing the last update. Controls are off until it's back.",
-  notSent: "Can't reach FamilyFi — this change wasn't sent.",
-  maybeNotSent: "Can't reach FamilyFi — this change may not have been sent.",
-};
+export function companionOfflineGuard({ t }: Words): OfflineGuard {
+  return { stale: t("connect.offlineStale"), notSent: t("connect.offlineNotSent"), maybeNotSent: t("connect.offlineMaybeNotSent") };
+}
 
 export type MutateOptions = {
   optimistic?: (state: HouseholdLists) => HouseholdLists;
@@ -141,7 +142,6 @@ export function createHouseholdStore(deps: {
       throw error;
     })) as ApiRequest;
   const follow = deps.waitForChange ?? ((send: ApiRequest, id: string) => pollChange(send, id));
-  const connectionMessages = new Set(offlineGuard ? [offlineGuard.stale, offlineGuard.notSent, offlineGuard.maybeNotSent] : []);
   let state: HouseholdState = {
     status: "loading",
     compatibility: null,
@@ -157,6 +157,7 @@ export function createHouseholdStore(deps: {
     stale: false,
     unreachable: false,
     error: "",
+    errorKind: null,
     errorLink: null,
     notice: "",
     noticeAction: null,
@@ -175,12 +176,10 @@ export function createHouseholdStore(deps: {
   let reloadAfterWrites = false;
   let loadsInFlight = 0;
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Why the first load failed, shown until a load works. */
-  let loadFailure = "";
 
   const set = (input: Partial<HouseholdState>) => {
-    // A new error, or none, takes its own link or none: a link never outlives the error it came with.
-    const patch = "error" in input && !("errorLink" in input) ? { ...input, errorLink: null } : input;
+    // A new error, or none, takes its own kind and link or none: neither outlives the error it came with.
+    const patch = "error" in input ? { errorKind: null, errorLink: null, ...input } : input;
     // Nothing new: keep the state object, so no subscriber renders again.
     if ((Object.keys(patch) as (keyof HouseholdState)[]).every((key) => Object.is(state[key], patch[key]))) return;
     const before = state;
@@ -220,19 +219,17 @@ export function createHouseholdStore(deps: {
     if (offlineGuard) {
       // Keep what is shown, but say it may be out of date. A write's own failure message,
       // already shown, says more than this one, so it stays.
-      set({ loaded: true, stale: true, unreachable: error instanceof TransportError, error: state.error || offlineGuard.stale, errorLink: state.error ? state.errorLink : null });
+      set({ loaded: true, stale: true, unreachable: error instanceof TransportError, ...(state.error ? {} : { error: offlineGuard.stale, errorKind: "stale" as const }) });
     } else {
       // The first load says why it failed; a later refresh keeps the page as it is.
-      if (!state.loaded) loadFailure = error instanceof Error ? error.message : "Request failed.";
-      set({ loaded: true, stale: true, unreachable: error instanceof TransportError, ...(state.loaded ? {} : { error: loadFailure }) });
+      const failure = { error: error instanceof Error ? error.message : "Request failed.", errorKind: "load" as const };
+      set({ loaded: true, stale: true, unreachable: error instanceof TransportError, ...(state.loaded ? {} : failure) });
     }
   }
 
   // Reaching the server again answers any message about not reaching it, and why the first load failed.
   const reached = () => {
-    const answered = connectionMessages.has(state.error) || (loadFailure !== "" && state.error === loadFailure);
-    loadFailure = "";
-    return { stale: false, unreachable: false, ...(answered ? { error: "" } : {}) };
+    return { stale: false, unreachable: false, ...(state.errorKind ? { error: "" } : {}) };
   };
 
   /**
@@ -410,7 +407,7 @@ export function createHouseholdStore(deps: {
     // Never send, or queue, a write from a view that may be out of date.
     if (offlineGuard && !canControl()) {
       followGen += 1;
-      set({ error: offlineGuard.notSent, notice: "", noticeAction: null });
+      set({ error: offlineGuard.notSent, errorKind: "notSent", notice: "", noticeAction: null });
       return undefined;
     }
     if (groupId && state.busyGroupIds.includes(groupId)) return undefined;
@@ -472,15 +469,16 @@ export function createHouseholdStore(deps: {
     } catch (error) {
       const lostConnection = offlineGuard && error instanceof TransportError;
       const message = lostConnection ? offlineGuard.maybeNotSent : error instanceof Error ? error.message : "Request failed.";
+      const errorKind = lostConnection ? ("maybeNotSent" as const) : null;
       const errorLink = !lostConnection && error instanceof ApiError ? (error.link ?? null) : null;
       if (canCommitMutate(gate, token)) {
-        set({ groups: previous.groups, devices: previous.devices, error: message, errorLink });
+        set({ groups: previous.groups, devices: previous.devices, error: message, errorKind, errorLink });
         // Whether a write that lost its connection landed is unknown: read the truth, never retry it.
         if (lostConnection) void reload();
       } else {
         // A newer write's optimistic change is on top of this one: say it failed, and let the
         // reload once both end undo it.
-        set({ error: message, errorLink });
+        set({ error: message, errorKind, errorLink });
         reloadAfterWrites = true;
       }
       return undefined;

@@ -55,13 +55,13 @@ function fakeServer(routes: Record<string, Handler>) {
     const handler = routes[`${method} ${path}`];
     if (!handler) throw new ApiError("No route", 404, "not_found");
     const { status = 200, json } = await handler(init.body);
-    if (status >= 400) throw apiErrorOf(json, status);
+    if (status >= 400) throw apiErrorOf(json, status, ENGLISH);
     return json as T;
   };
   return { request, calls };
 }
 
-const offline = () => Promise.reject(new TransportError(new TypeError("Network request failed"))) as never;
+const offline = () => Promise.reject(new TransportError(new TypeError("Network request failed"), ENGLISH)) as never;
 
 function reads(group: () => Group): Record<string, Handler> {
   return {

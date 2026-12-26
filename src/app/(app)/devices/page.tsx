@@ -292,8 +292,8 @@ function DevicesBody() {
                         type="button"
                         disabled={busy}
                         onClick={() => setMoving(device.mac)}
-                        aria-label={pairedAppCopy(device.pairedApp.clientType).ask(device.pairedApp.person)}
-                        title={pairedAppCopy(device.pairedApp.clientType).ask(device.pairedApp.person)}
+                        aria-label={pairedAppCopy(device.pairedApp.clientType, words).ask(device.pairedApp.person)}
+                        title={pairedAppCopy(device.pairedApp.clientType, words).ask(device.pairedApp.person)}
                         className="-m-1.5 flex h-8 w-8 items-center justify-center rounded-md disabled:opacity-40"
                         style={{ color: "var(--ff-accent)" }}
                         data-testid={`paired-app-ask-${device.mac}`}

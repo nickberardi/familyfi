@@ -1,3 +1,4 @@
+import { ENGLISH, type PlainKey } from "@/i18n/words";
 import { base64UrlDecode, utf8Decode } from "./base64url";
 import type { ConnectionRoute } from "./types";
 
@@ -52,16 +53,17 @@ export type PairingCode = {
   clientType?: string | null;
 };
 
+/** `reason` is what a screen says, in its own language; the error's own message is the English. */
 export class PairingCodeError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(readonly reason: PlainKey) {
+    super(ENGLISH.t(reason));
     this.name = "PairingCodeError";
   }
 }
 
-export const PAIRING_CODE_INVALID = "This isn't a FamilyFi pairing code.";
-export const PAIRING_CODE_NEWER = "This pairing code is from a newer FamilyFi. Update the app, or make a new code.";
-export const PAIRING_CODE_INCOMPLETE = "This pairing code is incomplete. Make a new code and copy all of it.";
+export const PAIRING_CODE_INVALID: PlainKey = "connect.codeInvalid";
+export const PAIRING_CODE_NEWER: PlainKey = "connect.codeNewer";
+export const PAIRING_CODE_INCOMPLETE: PlainKey = "connect.codeIncomplete";
 
 /**
  * Whether a value is an HTTPS origin and nothing more: no credentials, path, query or fragment. Both
@@ -96,7 +98,7 @@ export function isEdgeHeaderValue(value: string): boolean {
 /**
  * Reads a scanned or pasted pairing code. Camera and paste both come through here, so a code that
  * names no HTTPS origin, no household fingerprint, or both a pin and an Access token is refused
- * before anything touches the network. Throws a `PairingCodeError` whose message is shown as is.
+ * before anything touches the network. Throws a `PairingCodeError` whose `reason` is shown.
  */
 export function parsePairingCode(value: string): PairingCode {
   const bytes = base64UrlDecode(value.replace(/\s/g, ""));

@@ -685,6 +685,24 @@ test("asks the recovery admin to sign in as themselves to connect an agent", { t
   await shot(page, "agent-recovery");
 });
 
+test("an agent's suggested name follows where it runs, and a typed one stays", { tag: "@desktop" }, async ({ page }) => {
+  await signIn(page, "nick");
+  await page.goto("/pair-agent");
+  await connectAgent(page);
+  const sheet = page.getByRole("dialog");
+  const name = sheet.getByLabel("Name");
+  const place = (label: string) => sheet.getByRole("group", { name: "Where the agent runs" }).getByRole("button", { name: label });
+  await place("AI assistant").click();
+  await expect(name).toHaveValue("AI assistant");
+  await place("Home computer").click();
+  await expect(name).toHaveValue("AI agent");
+  await name.fill("Homework helper");
+  await place("AI assistant").click();
+  await expect(name).toHaveValue("Homework helper");
+  await place("Home computer").click();
+  await expect(name).toHaveValue("Homework helper");
+});
+
 test("Pair Agent sets how AI assistants reach FamilyFi, apart from the devices' remote access", { tag: "@desktop" }, async ({ page }) => {
   await signIn(page, "nick");
   const asked: string[] = [];

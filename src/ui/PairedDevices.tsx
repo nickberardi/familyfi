@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { remoteStatus, routeTrust, transportLabel } from "@/lib/connection-routes";
-import { AGENT_PAGE_COPY, agentList, canRepair, DEVICE_FILTER_COPY, isApp, isAppControls, mePhones, PAIR_COPY as COPY, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
+import { agentList, agentPageCopy, canRepair, deviceFilterCopy, isApp, isAppControls, mePhones, pairCopy, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess } from "@/lib/types";
 
+import { Marked, VALUE } from "./Marked";
 import { Tag } from "./Tag";
 import { useLargeText } from "./use-large-text";
 import { PRESS_OPACITY, tokenOf, useUI } from "./UIContext";
@@ -57,6 +58,7 @@ export function PairedPhoneRow({
   onRemove?: () => void;
 }) {
   const words = useWords();
+  const copy = pairCopy(words);
   const ui = useUI();
   const text = useText();
   const lines = phoneLines(phone, new Date(), parentName, words);
@@ -65,9 +67,9 @@ export function PairedPhoneRow({
   const actions =
     onRevoke || onRepair || onRemove ? (
       <View style={large ? styles.actionsUnder : styles.actions}>
-        {onRevoke ? <TextButton label={COPY.revoke} token="danger" onPress={onRevoke} disabled={disabled} testID={`phone-revoke-${phone.id}`} /> : null}
-        {onRepair ? <TextButton label={COPY.repair} token="accent" onPress={onRepair} disabled={disabled} testID={`phone-repair-${phone.id}`} /> : null}
-        {onRemove ? <TextButton label={COPY.remove} token="danger" onPress={onRemove} disabled={disabled} testID={`phone-remove-${phone.id}`} /> : null}
+        {onRevoke ? <TextButton label={copy.revoke} token="danger" onPress={onRevoke} disabled={disabled} testID={`phone-revoke-${phone.id}`} /> : null}
+        {onRepair ? <TextButton label={copy.repair} token="accent" onPress={onRepair} disabled={disabled} testID={`phone-repair-${phone.id}`} /> : null}
+        {onRemove ? <TextButton label={copy.remove} token="danger" onPress={onRemove} disabled={disabled} testID={`phone-remove-${phone.id}`} /> : null}
       </View>
     ) : null;
   return (
@@ -88,7 +90,7 @@ export function PairedPhoneRow({
         <Text style={[text(14, 20, "muted"), styles.line]}>
           {lines.via ? (
             <>
-              via <Text style={{ fontFamily: MONO }}>{lines.via.url}</Text> · {lines.via.transport}
+              <Marked text={words.t("connect.via", { address: VALUE })} value={<Text style={{ fontFamily: MONO }}>{lines.via.url}</Text>} /> · {lines.via.transport}
             </>
           ) : (
             lines.origin
@@ -96,7 +98,7 @@ export function PairedPhoneRow({
         </Text>
         <Text style={[text(14, 20, "muted"), styles.line]}>{lines.dates}</Text>
         {lines.expired ? (
-          <Text style={[text(14, 20, "danger"), styles.bold, styles.line]}>{isApp(phone) ? COPY.expired : isAppControls(phone) ? COPY.expiredControls : COPY.expiredPairAgain}</Text>
+          <Text style={[text(14, 20, "danger"), styles.bold, styles.line]}>{isApp(phone) ? copy.expired : isAppControls(phone) ? copy.expiredControls : copy.expiredPairAgain}</Text>
         ) : null}
         {large ? actions : null}
       </View>
@@ -142,6 +144,9 @@ export function PairedDevicesCard({
   /** `shown` is the revoked devices the list shows, the ones a page that lists only some removes. */
   onRemoveAllRevoked: (count: number, shown: PairedPhone[]) => void;
 }) {
+  const words = useWords();
+  const copy = pairCopy(words);
+  const agentCopy = agentPageCopy(words);
   const ui = useUI();
   const text = useText();
   const [showAll, setShowAll] = useState(false);
@@ -150,27 +155,27 @@ export function PairedDevicesCard({
   const listed = agents ? agentList(phones) : pairDeviceList(phones, { agents: list === "all" });
   const { active, revoked } = splitPhones(filter ? listed.filter(filter) : listed);
   // The app changes neither In-home access nor remote access, so it points to the web.
-  const noRoute = Platform.OS === "web" ? [COPY.remoteFirstPhones, COPY.remoteFirst] : [COPY.remoteFirstPhonesOnWeb, COPY.remoteFirstOnWeb];
+  const noRoute = Platform.OS === "web" ? [copy.remoteFirstPhones, copy.remoteFirst] : [copy.remoteFirstPhonesOnWeb, copy.remoteFirstOnWeb];
   const empty =
     filter && listed.some((phone) => !phone.revokedAt)
-      ? DEVICE_FILTER_COPY.noMatch
+      ? deviceFilterCopy(words).noMatch
       : agents
-        ? AGENT_PAGE_COPY.empty
+        ? agentCopy.empty
         : !canPair && !explained
           ? noRoute[list === "devices" ? 0 : 1]
           : mePhones(phones).length
-            ? COPY.noPhonesMeElsewhere
+            ? copy.noPhonesMeElsewhere
             : list === "devices"
-              ? COPY.noPhonesNoAgents
-              : COPY.noPhones;
+              ? copy.noPhonesNoAgents
+              : copy.noPhones;
   const nameOf = (id: string | null) => phones.find((phone) => phone.id === id)?.displayName ?? null;
   const repair = (phone: PairedPhone) => (canRepair(phone, { canPair, selfId }) ? () => onRepair(phone) : undefined);
   const rule = { borderTopWidth: 1, borderTopColor: ui.color("hairline") };
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID={agents ? "paired-agents" : "paired-devices"}>
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
-        <Text style={[text(14, 20, "ink"), styles.bold]}>{agents ? AGENT_PAGE_COPY.agents : COPY.paired}</Text>
-        <Text style={text(14, 20, "ink-2")}>{agents ? AGENT_PAGE_COPY.agentsSub : list === "devices" ? COPY.pairedSubNoAgents : COPY.pairedSub}</Text>
+        <Text style={[text(14, 20, "ink"), styles.bold]}>{agents ? agentCopy.agents : copy.paired}</Text>
+        <Text style={text(14, 20, "ink-2")}>{agents ? agentCopy.agentsSub : list === "devices" ? copy.pairedSubNoAgents : copy.pairedSub}</Text>
       </View>
       {active.length === 0 ? (
         <Text style={[text(14, 20, "muted"), styles.empty]}>{empty}</Text>
@@ -188,13 +193,13 @@ export function PairedDevicesCard({
       )}
       {active.length > PHONES_SHOWN ? (
         <Pressable role="button" onPress={() => setShowAll((value) => !value)} style={[styles.listButton, rule]} testID="phones-show-all">
-          <Text style={[text(14, 20, "accent"), styles.bold]}>{showAll ? COPY.showRecent : agents ? AGENT_PAGE_COPY.showAll(active.length) : showAllLabel(active.length)}</Text>
+          <Text style={[text(14, 20, "accent"), styles.bold]}>{showAll ? copy.showRecent : agents ? agentCopy.showAll(active.length) : showAllLabel(active.length, words)}</Text>
         </Pressable>
       ) : null}
       {revoked.length ? (
         <View style={rule}>
           <Pressable role="button" aria-expanded={showRevoked} onPress={() => setShowRevoked((value) => !value)} style={styles.listButton} testID="phones-show-revoked">
-            <Text style={[text(14, 20, "accent"), styles.bold]}>{revokedToggleLabel(showRevoked, revoked.length)}</Text>
+            <Text style={[text(14, 20, "accent"), styles.bold]}>{revokedToggleLabel(showRevoked, revoked.length, words)}</Text>
           </Pressable>
           {showRevoked ? (
             <>
@@ -212,7 +217,7 @@ export function PairedDevicesCard({
                   pages remove the ones shown (`removeEachRevoked`), so theirs stays. */}
               {filter && list === "all" ? null : (
                 <View style={[styles.listButton, rule]}>
-                  <TextButton label={COPY.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length, revoked)} disabled={disabled} testID="phones-remove-revoked" />
+                  <TextButton label={copy.removeAllRevoked} token="danger" onPress={() => onRemoveAllRevoked(revoked.length, revoked)} disabled={disabled} testID="phones-remove-revoked" />
                 </View>
               )}
             </>
@@ -228,15 +233,17 @@ export function PairedDevicesCard({
  * phones use and how they trust it, and where to change it.
  */
 export function RemoteAccessSummary({ tunnel, published }: { tunnel: RemoteAccess | null; published: ConnectionRoute | null }) {
+  const words = useWords();
+  const copy = pairCopy(words);
   const ui = useUI();
   const text = useText();
-  const status = remoteStatus(tunnel);
+  const status = remoteStatus(tunnel, undefined, words);
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="remote-access-summary">
       <View style={[styles.head, styles.remoteHead, { borderBottomColor: ui.color("hairline-card") }]}>
         <View style={styles.grow}>
-          <Text style={[text(14, 20, "ink"), styles.bold]}>{COPY.remote}</Text>
-          <Text style={[text(14, 20, "muted"), styles.line]}>{COPY.remoteSub}</Text>
+          <Text style={[text(14, 20, "ink"), styles.bold]}>{copy.remote}</Text>
+          <Text style={[text(14, 20, "muted"), styles.line]}>{copy.remoteSub}</Text>
         </View>
         <Text style={[text(14, 20, tokenOf(status.ink)), styles.bold]} testID="remote-status">
           {status.label}
@@ -249,7 +256,7 @@ export function RemoteAccessSummary({ tunnel, published }: { tunnel: RemoteAcces
               {published.url}
             </Text>
             <Text style={[text(14, 20, "muted"), styles.line]}>
-              {transportLabel(published.transport)} · {routeTrust(published)}
+              {transportLabel(published.transport, words)} · {routeTrust(published, words)}
             </Text>
             {status.detail ? (
               <Text style={[text(14, 20, "muted"), styles.line]} testID="remote-detail">
@@ -258,9 +265,9 @@ export function RemoteAccessSummary({ tunnel, published }: { tunnel: RemoteAcces
             ) : null}
           </View>
         ) : (
-          <Text style={text(14, 20, "muted")}>{tunnel?.homeEndpointId ? COPY.pairAtHome : COPY.remoteOff}</Text>
+          <Text style={text(14, 20, "muted")}>{tunnel?.homeEndpointId ? copy.pairAtHome : copy.remoteOff}</Text>
         )}
-        <Text style={text(14, 20, "muted")}>{COPY.remoteOnWeb}</Text>
+        <Text style={text(14, 20, "muted")}>{copy.remoteOnWeb}</Text>
       </View>
     </View>
   );
