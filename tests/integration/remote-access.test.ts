@@ -82,7 +82,7 @@ describe("remote access", () => {
   beforeEach(async () => {
     await resetDatabase();
     rmSync(log, { force: true });
-    for (const file of ["dns", "quick-hold", "tunnels", "created", "legacy-cert", "list-broken", "delete-fails", "login-fails", "login-slow"]) rmSync(path.join(dir, file), { force: true, recursive: true });
+    for (const file of ["dns", "quick-hold", "tunnels", "created", "legacy-cert", "list-broken", "delete-fails", "create-fails", "route-fails", "login-fails", "login-slow"]) rmSync(path.join(dir, file), { force: true, recursive: true });
     records = [];
     dnsFailure = null;
     dnsCalls = [];
@@ -530,6 +530,26 @@ describe("remote access", () => {
     await resumeRemoteAccess();
     expect(await waitFor((t) => t.status === "running", "the resumed quick tunnel")).toMatchObject({ mode: "quick", endpointId: quick.endpointId });
   });
+
+  it("says so when the domain published at boot has no tunnel key", async () => {
+    const domain = await prisma().connectionEndpoint.create({ data: { url: "https://familyfi.example.com", kind: "domain", transport: "cloudflare", trustMode: "system", enabled: true } });
+    await prisma().household.update({ where: { id: "default" }, data: { remoteEndpointId: domain.id } });
+    await resumeRemoteAccess();
+    expect(await state()).toMatchObject({ status: "error", error: "Cloudflare Automatic isn't set up. Sign in to Cloudflare again." });
+    expect(cloudflaredRuns()).toBe("");
+  });
+
+  it("says so when this server has no cloudflared", async () => {
+    // The demo never finds one, whatever this machine has installed.
+    vi.stubEnv("FAMILYFI_MODE", "demo");
+    try {
+      await setRemoteAccess({ mode: "quick" });
+      expect(await remoteAccessState(ENGLISH)).toMatchObject({ status: "unavailable", error: "cloudflared is not installed on this server.", cloudflared: null });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("restarts a tunnel that stops while it is still wanted", async () => {
     await put({ mode: "quick" });
     const first = await waitFor((t) => t.status === "running", "the quick tunnel");
@@ -583,6 +603,18 @@ describe("remote access", () => {
     await waitFor((t) => t.url !== null, "the quick tunnel's address");
     await never((t) => t.status === "running");
     expect(await prisma().connectionEndpoint.count({ where: { kind: "quick" } })).toBe(0);
+  });
+
+  it("says why the route of a tunnel that came up could not be saved", async () => {
+    const pid = await heldQuickTunnel();
+    const spy = vi.spyOn(prisma(), "$transaction").mockRejectedValue(new Error("the database is read-only"));
+    try {
+      process.kill(pid, "SIGUSR1");
+      const failed = await waitFor((t) => t.status === "error", "the failed save");
+      expect(failed).toMatchObject({ error: "The tunnel is up, but its route could not be saved: the database is read-only", endpointId: null });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("never reports running beside a route read before the tunnel went live", async () => {
@@ -734,6 +766,20 @@ describe("remote access", () => {
     expect(accountTunnels()).toEqual([FIRST_TUNNEL]);
     expect(records).toHaveLength(1);
     expect(readFileSync(log, "utf8").split("\n").filter((line) => line.startsWith("cred-contents:")).at(-1)).toContain(FIRST_TUNNEL);
+  });
+
+  it.each([
+    ["create the tunnel", "create-fails", "Cloudflare could not create the tunnel.", []],
+    // The tunnel made for the hostname is taken back out.
+    ["point the hostname at it", "route-fails", "Cloudflare could not point familyfi.example.com at the tunnel.", [FIRST_TUNNEL]],
+  ])("says when Cloudflare could not %s, with its reason if it gave one", async (_what, file, sentence, made) => {
+    for (const [printed, error] of [["2026-09-23T00:00:00Z ERR Quota exceeded\n", `${sentence} Quota exceeded`], ["", sentence]]) {
+      writeFileSync(path.join(dir, file), printed);
+      await put({ mode: "named", hostname: "familyfi.example.com" });
+      expect(await waitFor((t) => t.status === "error", "the failed setup")).toMatchObject({ error, endpointId: null, hostname: null });
+      expect(accountTunnels()).toEqual([]);
+    }
+    if (made.length) expect(readFileSync(log, "utf8")).toContain(`delete ${made[0]}`);
   });
 
   it("replaces its own leftover record when a forgotten hostname is connected again", async () => {
