@@ -101,8 +101,8 @@ export function useDeviceList({
   const unassigned = filter === "loose";
   const [dismissed, setDismissed] = useState<string[]>([]);
   const suggestions = useMemo(
-    () => (unassigned && !query.trim() && !privateOnly ? deviceSuggestions(devices, groups).filter((item) => !dismissed.includes(item.group.id)) : []),
-    [devices, groups, unassigned, query, privateOnly, dismissed],
+    () => (unassigned && !query.trim() && !privateOnly ? deviceSuggestions(devices, groups, words).filter((item) => !dismissed.includes(item.group.id)) : []),
+    [devices, groups, unassigned, query, privateOnly, dismissed, words],
   );
   const [picked, setPicked] = useState<string[]>([]);
   // Only devices still on the list stay ticked: one assigned elsewhere, or filtered away, drops out.

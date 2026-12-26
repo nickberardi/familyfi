@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { listText } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import { tableFor } from "@/i18n/tables";
+import { createWords, ENGLISH, type Words } from "@/i18n/words";
 import { blockControlCopy, quickSettingsCopy, resumeAnswer, unblockAnswer } from "@/lib/block-switch";
 import { timelineHourLabels } from "@/lib/day-timeline";
 import { cardNoteLine, cardStateLabel } from "@/lib/display";
@@ -206,6 +207,31 @@ describe("groups in words", () => {
     expect(marked.length).toBeGreaterThan(90);
     expect(marked.map(unmarked)).toEqual(all(ENGLISH));
     expect(marked.map(outsideMarks).filter((rest) => /[a-z]/i.test(rest))).toEqual([]);
+  });
+});
+
+describe("a list of names in a sentence", () => {
+  it("lets a language say one name and several differently", () => {
+    const table = tableFor("en");
+    const forms = { factRulesBlocked: "est bloqué|sont bloqués", factRulesBlockedUntil: "est bloqué|sont bloqués", pageBlocked: "est bloqué|sont bloqués", pageInWindow: "est coupé|sont coupés", pageLimited: "est limité|sont limités" };
+    const entries = Object.entries(forms).flatMap(([key, both]) => both.split("|").map((said, index) => [`${key}_${index ? "other" : "one"}`, `${key.startsWith("fact") ? "{{rules}}" : "{{names}}"} ${said}`]));
+    const french = createWords("fr", { ...table, groups: { ...table.groups, ...Object.fromEntries(entries) } });
+    const block = (id: string, name: string, mode: "always" | "scheduled") =>
+      rule({ id, name, kind: "app", mode, windows: mode === "always" ? [] : [{ name, days: [0, 1, 2, 3, 4, 5, 6], start: "09:00", end: "17:00" }] } as Partial<Rule>);
+    const line = (...rules: Rule[]) => groupStatusParts(group({ blockButtonRuleId: "v" } as Partial<Group>), rules, NY, NOW, french).detail;
+    expect(line(block("v", "Video", "always"))).toBe("Video est bloqué");
+    expect(line(block("v", "Video", "always"), block("w", "Games", "scheduled"))).toBe("Video and Games sont bloqués");
+    expect(line(block("w", "Games", "scheduled"))).toBe("Games est bloqué");
+    expect(line(block("v", "Video", "scheduled"), block("w", "Games", "scheduled"))).toMatch(/ sont bloqués$/);
+
+    const people = (access: Group["access"], ...names: string[]) => names.map((name) => ({ id: name, kind: "family" as const, name, access }));
+    const page = (rows: ReturnType<typeof people>, limited: string[] = []) => groupPageSummary("family", rows, new Set(limited), french);
+    expect(page(people("paused", "Ann"))).toBe("Ann est bloqué");
+    expect(page(people("paused", "Ann", "Ben"))).toBe("Ann and Ben sont bloqués");
+    expect(page(people("blocked", "Ann"))).toBe("Ann est coupé");
+    expect(page(people("blocked", "Ann", "Ben"))).toBe("Ann and Ben sont coupés");
+    expect(page(people("available", "Ann"), ["Ann"])).toBe("Ann est limité");
+    expect(page(people("available", "Ann", "Ben"), ["Ann", "Ben"])).toBe("Ann and Ben sont limités");
   });
 });
 

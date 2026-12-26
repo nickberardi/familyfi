@@ -253,23 +253,23 @@ export type DeviceSuggestion = { group: Pick<Group, "id" | "name" | "kind">; dev
  * groups' order), each group's newest first. Only the name says whose a device is: a maker or a kind
  * never does. A device whose name names two groups, and the computer FamilyFi runs on, are left out.
  */
-export function deviceSuggestions(devices: Device[], groups: Pick<Group, "id" | "name" | "kind">[]): DeviceSuggestion[] {
+export function deviceSuggestions(devices: Device[], groups: Pick<Group, "id" | "name" | "kind">[], words: Words): DeviceSuggestion[] {
   const ordered = [...groups.filter((group) => group.kind === "family"), ...groups.filter((group) => group.kind === "things")];
-  const groupWords = ordered.map((group) => ({ group, words: nameWords(group.name) }));
+  const groupWords = ordered.map((group) => ({ group, inName: nameWords(group.name) }));
   const byGroup = new Map<string, Device[]>();
   for (const device of devices) {
     if (device.assignment !== "quarantined" || device.runsFamilyFi) continue;
     const name = knownDeviceName(device);
     if (!name) continue;
-    const words = nameWords(name);
-    const [match, ...others] = groupWords.filter((item) => nameHasGroup(words, item.words));
+    const deviceWords = nameWords(name);
+    const [match, ...others] = groupWords.filter((item) => nameHasGroup(deviceWords, item.inName));
     if (!match || others.length) continue;
     const id = match.group.id;
     byGroup.set(id, [...(byGroup.get(id) ?? []), device]);
   }
   return ordered
     .filter((group) => byGroup.has(group.id))
-    .map((group) => ({ group, devices: [...byGroup.get(group.id)!].sort(byNewestDevice) }));
+    .map((group) => ({ group, devices: [...byGroup.get(group.id)!].sort((a, b) => byNewestDevice(a, b, words)) }));
 }
 
 /** "Joined 4 minutes ago", from when FamilyFi first saw the device; null when an older server didn't say. */

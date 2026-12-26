@@ -25,11 +25,11 @@ export function groupPageSummary(
   const partly = rows.filter((group) => group.access !== "paused" && group.access !== "blocked" && limited.has(group.id)).map((group) => group.name);
   if (!paused.length && !offline.length && !partly.length) return t("groups.pageAllOnline");
   // "Ann and Ben and Cy": each name joined to the ones before it.
-  const all = (names: string[]) => names.reduce((before, name) => listText([before, name], words));
+  const all = (names: string[]) => ({ count: names.length, names: names.reduce((before, name) => listText([before, name], words)) });
   return [
-    paused.length ? t("groups.pageBlocked", { names: all(paused) }) : "",
-    offline.length ? t("groups.pageInWindow", { names: all(offline) }) : "",
-    partly.length ? t("groups.pageLimited", { names: all(partly) }) : "",
+    paused.length ? t("groups.pageBlocked", all(paused)) : "",
+    offline.length ? t("groups.pageInWindow", all(offline)) : "",
+    partly.length ? t("groups.pageLimited", all(partly)) : "",
   ]
     .filter(Boolean)
     .join(" · ");
