@@ -159,7 +159,7 @@ export const EXCLUDED: Record<string, string> = {
   groupScheduleToday: "the schedule bar and today's list are phone and web only; tests/unit/group-schedule.test.ts",
   groupScheduleRules: "returns the rules themselves; the groupScheduleRuleRows vectors cover their titles and order",
   noEndTime: "a yes or no, not display text; one device's sheets, which the watches lack, are tested in tests/unit/group-pause-sheet.test.ts",
-  offering: "keeps with an option what its words offer; the withCustomChoices vectors cover it",
+  offering: "keeps with an option what its words offer; tests/unit/group-pause-sheet.test.ts covers it, on real sheets",
   offersCustomPause: "a yes or no, not display text; the withCustomChoices vectors cover it, and tests/unit/words-groups.test.ts",
   withRequest: "one device's Unblock sheet, which the watches lack; tests/unit/device-block-writes.test.ts",
   timedLiftOptions: "the rulePauseSheetOptions and unblockSheetOptions vectors cover it; tests/unit/group-pause-sheet.test.ts covers one device's",
