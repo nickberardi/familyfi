@@ -34,7 +34,7 @@ const CODE = [
   // CSS: a function or variable, a media query, or lengths.
   /:not\(|var\(--|\b(rgba?|hsla?|color-mix|linear-gradient|radial-gradient|calc|translate[XY]?|cubic-bezier)\(/,
   /^\((min|max|prefers)-[a-z-]+:/,
-  /^(?=.*(px|rem|em|%|ms|deg|fr)(\s|$))((-?\d*\.?\d+(px|rem|em|vh|vw|pt|%|ms|s|deg|fr)?|\{…\}(px|%)?|solid|dashed|auto|none|inset)(\s+|$))+$/,
+  /^(?=.*(px|rem|em|%|ms|deg|fr)(\s|$))((-?(\d+(\.\d+)?|\.\d+)(px|rem|em|vh|vw|pt|%|ms|s|deg|fr)?|\{…\}(px|%)?|solid|dashed|auto|none|inset)(\s+|$))+$/,
 ];
 
 /** Whether every word is a utility class and they can't be a sentence: `flex gap-2`, not `sign-in expired`. */
