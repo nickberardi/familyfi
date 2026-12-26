@@ -128,7 +128,7 @@ describe("Checkup: a rule covers the computer FamilyFi runs on", () => {
         subject: `${FAMILYFI};net-1`,
       },
     ]);
-    const copy = checkupCopy({ check: "familyfi_computer", details: found[0]!.details });
+    const copy = checkupCopy({ check: "familyfi_computer", details: found[0]!.details }, ENGLISH);
     expect(copy.title).toBe("A rule covers the computer FamilyFi runs on");
     expect(copy.seen).toBe("Block countries covers everything on Home, including Raspberry Pi.");
     expect(copy.show).toEqual({ label: "Edit Block countries", href: "/rules/countries" });

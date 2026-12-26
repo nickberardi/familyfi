@@ -5,8 +5,8 @@ import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
-  CHECKUP_COPY as COPY,
   checkupCopy,
+  checkupPageCopy,
   checkupSections,
   knownCheck,
   knownCheckupMessage,
@@ -54,10 +54,11 @@ export function ProtectionCard({
 }) {
   const ui = useUI();
   const words = useWords();
+  const page = checkupPageCopy(words);
   const on = rules.filter((rule) => rule.enabled).length;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="checkup-protection">
-      <CardHead title={COPY.protection.title} trailing={<Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{COPY.protection.on(on, rules.length)}</Text>} />
+      <CardHead title={page.protection.title} trailing={<Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{page.protection.on(on, rules.length)}</Text>} />
       {rules.map((rule) => (
         <Row
           key={rule.id}
@@ -69,17 +70,17 @@ export function ProtectionCard({
           testID={`checkup-protection-${rule.id}`}
         >
           <View style={styles.grow}>
-            <Text style={[styles.title, { fontFamily: ui.font, color: ui.color("ink") }]}>{protectionTitle(rule)}</Text>
+            <Text style={[styles.title, { fontFamily: ui.font, color: ui.color("ink") }]}>{protectionTitle(rule, words)}</Text>
             <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>
-              {protectionLine(rule, groups, networks)}
+              {protectionLine(rule, groups, networks, words)}
             </Text>
             {rule.builtIn !== "quarantine" ? (
               <ui.Link href={ruleHref(rule)} testID={`checkup-edit-${rule.id}`}>
-                <Text style={[styles.action, styles.edit, { fontFamily: ui.font, color: ui.color("accent") }]}>{COPY.protection.edit}</Text>
+                <Text style={[styles.action, styles.edit, { fontFamily: ui.font, color: ui.color("accent") }]}>{page.protection.edit}</Text>
               </ui.Link>
             ) : null}
           </View>
-          <ui.Toggle label={protectionTitle(rule)} on={rule.enabled} onToggle={() => onToggle(rule)} disabled={disabled} {...ruleToggleLabels(rule, words)} testID={`checkup-toggle-${rule.id}`} />
+          <ui.Toggle label={protectionTitle(rule, words)} on={rule.enabled} onToggle={() => onToggle(rule)} disabled={disabled} {...ruleToggleLabels(rule, words)} testID={`checkup-toggle-${rule.id}`} />
         </Row>
       ))}
       {on < rules.length ? (
@@ -92,7 +93,7 @@ export function ProtectionCard({
             testID="checkup-turn-on-all"
             style={({ pressed }) => [styles.primary, { backgroundColor: ui.color("accent") }, disabled && { opacity: 0.6 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
           >
-            <Text style={[styles.primaryLabel, { fontFamily: ui.font, color: ui.color("ink-on-fill") }]}>{COPY.protection.turnOnAll}</Text>
+            <Text style={[styles.primaryLabel, { fontFamily: ui.font, color: ui.color("ink-on-fill") }]}>{page.protection.turnOnAll}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -129,6 +130,8 @@ export function NetworkCheckupCard({
   onPutBack?: () => void;
 }) {
   const ui = useUI();
+  const words = useWords();
+  const page = checkupPageCopy(words);
   const [showPassed, setShowPassed] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
   const sections = checkupSections(checkup ?? { findings: [] });
@@ -138,48 +141,48 @@ export function NetworkCheckupCard({
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="checkup-network">
       <CardHead
-        title={COPY.network.title}
-        sub={checkupSummary(checkup, now)}
+        title={page.network.title}
+        sub={checkupSummary(checkup, now, words)}
         trailing={
-          <Button kind="secondary" size="md" label={checking ? COPY.network.checking : COPY.network.checkNow} onPress={onCheckNow} disabled={disabled || checking} testID="checkup-run" />
+          <Button kind="secondary" size="md" label={checking ? page.network.checking : page.network.checkNow} onPress={onCheckNow} disabled={disabled || checking} testID="checkup-run" />
         }
       />
       {checkup?.error ? (
         <View style={styles.error}>
           <Alert tone="danger" role="alert" testID="checkup-error">
-            {`${COPY.network.error} ${checkup.error}`}
+            {`${page.network.error} ${checkup.error}`}
           </Alert>
         </View>
       ) : null}
-      {sections.problems.length ? <SubHead>{COPY.network.problems(sections.problems.length)}</SubHead> : null}
+      {sections.problems.length ? <SubHead>{page.network.problems(sections.problems.length)}</SubHead> : null}
       {sections.problems.map((finding, index) => (
         <FindingRow key={finding.id} finding={finding} initiallyOpen={index === 0} disabled={disabled} onDismiss={onDismiss} onRemovePolicies={onRemovePolicies} />
       ))}
-      {sections.notes.length ? <SubHead>{COPY.network.notes(sections.notes.length)}</SubHead> : null}
+      {sections.notes.length ? <SubHead>{page.network.notes(sections.notes.length)}</SubHead> : null}
       {sections.notes.map((finding) => (
         <FindingRow key={finding.id} finding={finding} disabled={disabled} onDismiss={onDismiss} onPutBack={onPutBack} />
       ))}
       {sections.dismissed.length ? (
         <>
-          <Fold icon="x" label={COPY.network.dismissedCount(sections.dismissed.length)} open={showDismissed} onPress={() => setShowDismissed(!showDismissed)} testID="checkup-dismissed" />
+          <Fold icon="x" label={page.network.dismissedCount(sections.dismissed.length)} open={showDismissed} onPress={() => setShowDismissed(!showDismissed)} testID="checkup-dismissed" />
           {showDismissed ? sections.dismissed.map((finding) => <FindingRow key={finding.id} finding={finding} disabled={disabled} onDismiss={onDismiss} onRemovePolicies={onRemovePolicies} onPutBack={onPutBack} />) : null}
         </>
       ) : null}
       {passed.length ? (
         <>
-          <Fold icon="check-circle" label={COPY.network.passed(passed.length)} open={showPassed} onPress={() => setShowPassed(!showPassed)} testID="checkup-passed" />
+          <Fold icon="check-circle" label={page.network.passed(passed.length)} open={showPassed} onPress={() => setShowPassed(!showPassed)} testID="checkup-passed" />
           {showPassed ? (
             <View style={styles.passedList}>
               {passed.map((check) => (
                 <Text key={check} style={[body, { color: ui.color("ink-2") }]}>
-                  ✓ {COPY.checkNames[check]}
+                  ✓ {page.checkNames[check]}
                 </Text>
               ))}
             </View>
           ) : null}
         </>
       ) : null}
-      <Text style={[body, styles.readOnly, { color: ui.color("ink-3"), borderTopColor: ui.color("hairline") }]}>{COPY.network.readOnly}</Text>
+      <Text style={[body, styles.readOnly, { color: ui.color("ink-3"), borderTopColor: ui.color("hairline") }]}>{page.network.readOnly}</Text>
     </View>
   );
 }
@@ -200,6 +203,8 @@ function FindingRow({
   onPutBack?: () => void;
 }) {
   const ui = useUI();
+  const words = useWords();
+  const page = checkupPageCopy(words);
   const [open, setOpen] = useState(initiallyOpen);
   if (finding.check === "leftover_policies") return <LeftoverRow finding={finding} disabled={disabled} onDismiss={onDismiss} onRemovePolicies={onRemovePolicies} />;
   if (finding.check === "gateway_drift" && finding.details.drift) return <DriftRow finding={finding} disabled={disabled} onDismiss={onDismiss} onPutBack={onPutBack} />;
@@ -209,7 +214,7 @@ function FindingRow({
   const dismiss = (
     <Pressable role="button" aria-disabled={disabled} disabled={disabled} onPress={() => onDismiss(finding, !finding.dismissed)} testID={`checkup-dismiss-${finding.id}`}>
       <Text style={[styles.action, { fontFamily: ui.font, color: ui.color("ink-3") }]}>
-        {finding.dismissed ? COPY.network.restore : note ? COPY.network.intended : COPY.network.dismiss}
+        {finding.dismissed ? page.network.restore : note ? page.network.intended : page.network.dismiss}
       </Text>
     </Pressable>
   );
@@ -219,13 +224,13 @@ function FindingRow({
       <Row icon="warning" tone={note || finding.dismissed ? "muted" : "paused"} testID={`checkup-finding-${finding.id}`}>
         <View style={styles.grow}>
           <Text style={[styles.title, { fontFamily: ui.font, color: ui.color("ink") }]}>{finding.message.text}</Text>
-          <Text style={[body, { color: ui.color("ink-3") }]}>{COPY.network.unknown}</Text>
+          <Text style={[body, { color: ui.color("ink-3") }]}>{page.network.unknown}</Text>
           <View style={styles.actions}>{dismiss}</View>
         </View>
       </Row>
     );
   }
-  const copy = checkupCopy(finding);
+  const copy = checkupCopy(finding, words);
   return (
     <Row icon={copy.icon} tone={note || finding.dismissed ? "muted" : "paused"} testID={`checkup-finding-${finding.id}`}>
       <View style={styles.grow}>
@@ -234,7 +239,7 @@ function FindingRow({
         {open ? (
           <>
             <Text style={[body, styles.gap, { color: ui.color("ink-3") }]}>{copy.why}</Text>
-            <Text style={[styles.label, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{note ? COPY.network.ifYouWant : COPY.network.howToFix}</Text>
+            <Text style={[styles.label, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{note ? page.network.ifYouWant : page.network.howToFix}</Text>
             {copy.fix.map((step, index) => (
               <Text key={step} style={[body, { color: ui.color("ink-2") }]}>
                 {copy.fix.length > 1 ? `${index + 1}. ` : ""}
@@ -246,7 +251,7 @@ function FindingRow({
         <View style={styles.actions}>
           {!open ? (
             <Pressable role="button" onPress={() => setOpen(true)} testID={`checkup-open-${finding.id}`}>
-              <Text style={action}>{note ? COPY.network.more : COPY.network.howToFix}</Text>
+              <Text style={action}>{note ? page.network.more : page.network.howToFix}</Text>
             </Pressable>
           ) : null}
           {copy.guide ? (
@@ -279,12 +284,14 @@ function LeftoverRow({
   onRemovePolicies?: (policyIds: string[]) => void;
 }) {
   const ui = useUI();
-  const copy = checkupCopy(finding);
+  const words = useWords();
+  const page = checkupPageCopy(words);
+  const copy = checkupCopy(finding, words);
   const policies = finding.details.policies ?? [];
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
   const ticked = policies.filter((policy) => !unticked.has(policy.id)).map((policy) => policy.id);
   const body = [styles.body, { fontFamily: ui.font }];
-  const text = COPY.network.leftover;
+  const text = page.network.leftover;
   const toggle = (id: string) => {
     const next = new Set(unticked);
     if (next.has(id)) next.delete(id);
@@ -319,8 +326,8 @@ function LeftoverRow({
                 ) : null}
                 <View style={styles.grow}>
                   <Text style={[body, styles.strong, { color: ui.color("ink") }]}>{policy.name}</Text>
-                  <Text style={[body, { color: ui.color("ink-3") }]}>{leftoverPolicyLine(policy)}</Text>
-                  {leftoverCopyNote(policy) ? <Text style={[body, styles.copyNote, { color: ui.color(policy.enabled ? "paused" : "ink-3") }]}>{leftoverCopyNote(policy)}</Text> : null}
+                  <Text style={[body, { color: ui.color("ink-3") }]}>{leftoverPolicyLine(policy, words)}</Text>
+                  {leftoverCopyNote(policy, words) ? <Text style={[body, styles.copyNote, { color: ui.color(policy.enabled ? "paused" : "ink-3") }]}>{leftoverCopyNote(policy, words)}</Text> : null}
                 </View>
                 <Text style={[body, styles.strong, { color: ui.color(policy.enabled ? "paused" : "ink-3") }]}>{policy.enabled ? text.on : text.off}</Text>
               </Pressable>
@@ -332,7 +339,7 @@ function LeftoverRow({
           <Button
             kind="secondary"
             size="md"
-            label={finding.dismissed ? COPY.network.restore : text.keep(policies.length)}
+            label={finding.dismissed ? page.network.restore : text.keep(policies.length)}
             onPress={() => onDismiss(finding, !finding.dismissed)}
             disabled={disabled}
             testID={`checkup-dismiss-${finding.id}`}
@@ -371,9 +378,11 @@ function DriftRow({
   onPutBack?: () => void;
 }) {
   const ui = useUI();
-  const copy = checkupCopy(finding);
+  const words = useWords();
+  const page = checkupPageCopy(words);
+  const copy = checkupCopy(finding, words);
   const drift = finding.details.drift!;
-  const text = COPY.network.drift;
+  const text = page.network.drift;
   const body = [styles.body, { fontFamily: ui.font }];
   const failing = !drift.putBack;
   const cell = (value: string, changed = false) => <Text style={[body, styles.cell, { color: ui.color(changed ? "paused" : "ink-2") }, changed && styles.strong]}>{value}</Text>;
@@ -389,7 +398,7 @@ function DriftRow({
             {cell(text.inFamilyFi)}
             {cell(failing ? text.onGateway : text.wasOnGateway)}
           </View>
-          {driftRows(drift).map((row) => (
+          {driftRows(drift, words).map((row) => (
             <View key={row.label} style={[styles.driftRow, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
               <Text style={[body, styles.driftLabel, styles.strong, { color: ui.color("ink") }]}>{row.label}</Text>
               {cell(row.familyfi)}
@@ -416,7 +425,7 @@ function DriftRow({
             </ui.Link>
           ) : null}
           <Pressable role="button" aria-disabled={disabled} disabled={disabled} onPress={() => onDismiss(finding, !finding.dismissed)} testID={`checkup-dismiss-${finding.id}`}>
-            <Text style={[styles.action, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{finding.dismissed ? COPY.network.restore : COPY.network.dismiss}</Text>
+            <Text style={[styles.action, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{finding.dismissed ? page.network.restore : page.network.dismiss}</Text>
           </Pressable>
         </View>
       </View>

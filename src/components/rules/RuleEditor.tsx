@@ -140,7 +140,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
           networks={managedNetworks}
           request={request}
           error={editor.error}
-          outsideDns={outsideDnsNote(draft, devices, checkup)}
+          outsideDns={outsideDnsNote(draft, devices, checkup, words)}
           edit={editor.edit}
           onError={editor.setError}
         />

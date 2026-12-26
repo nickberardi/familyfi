@@ -73,7 +73,7 @@ export function issueResultColor(kind: string): string {
 
 /** "A and B and C": each name joined to the ones before it. */
 export function namesEach(names: string[], { t }: Words): string {
-  return names.reduce((before, name) => t("settings.namesEach", { names: before, name }));
+  return names.slice(1).reduce((before, name) => t("settings.namesEach", { names: before, name }), names[0] ?? "");
 }
 
 export function noMembersAttention(

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api";
 import { errorNotice, type ErrorNotice } from "@/lib/api-client";
 import {
-  CHECKUP_COPY as COPY,
+  checkupPageCopy,
   leftoverRemovalNotice,
   loadCheckup,
   putBackNow,
@@ -29,6 +29,7 @@ import { NetworkCheckupCard, ProtectionCard } from "@/ui/CheckupContent";
 
 export default function CheckupPage() {
   const words = useWords();
+  const copy = checkupPageCopy(words);
   const { rules, groups, unifi, devices, store, busy } = useAppData();
   const ui = useUI();
   // Quarantine takes unassigned devices offline the moment it is on, so it asks first.
@@ -93,7 +94,7 @@ export default function CheckupPage() {
     setRemoving(true);
     await write(async () => {
       const result = await removeLeftoverPolicies(request, policies.map((policy) => policy.id));
-      setNotice(leftoverRemovalNotice(result));
+      setNotice(leftoverRemovalNotice(result, words));
       return result.checkup;
     });
     setRemoving(false);
@@ -104,7 +105,7 @@ export default function CheckupPage() {
   async function putBack() {
     setPuttingBack(true);
     await write(async () => {
-      const result = await putBackNow(request);
+      const result = await putBackNow(request, words);
       setNotice(result.notice);
       return result.checkup;
     });
@@ -114,7 +115,7 @@ export default function CheckupPage() {
   const protections = recommendedRules(rules);
   return (
     <>
-      <PageHeader title={COPY.title} sub={COPY.sub} />
+      <PageHeader title={copy.title} sub={copy.sub} />
       {error ? (
         <div className="mx-4 mt-4 md:mx-6">
           <Alert tone="danger" role="alert" action={error.link ? { label: error.link.label, href: error.link.url, testID: "error-link" } : undefined}>
@@ -144,7 +145,7 @@ export default function CheckupPage() {
           onTurnOnAll={() =>
             void (async () => {
               if (protections.some((rule) => rule.builtIn === "quarantine" && !rule.enabled) && !(await quarantineAgreed())) return;
-              await turnOnRecommended(store.mutate, rules);
+              await turnOnRecommended(store.mutate, rules, words);
             })()
           }
         />
@@ -165,7 +166,7 @@ export default function CheckupPage() {
 
 /** The administrator's confirmation before FamilyFi removes leftover policies from the gateway. */
 function ConfirmRemove({ policies, busy, onCancel, onConfirm }: { policies: CheckupPolicy[]; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
-  const text = COPY.network.leftover;
+  const text = checkupPageCopy(useWords()).network.leftover;
   return (
     <SheetFrame
       title={text.confirmTitle(policies.length)}
