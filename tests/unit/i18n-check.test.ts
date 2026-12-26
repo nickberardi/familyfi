@@ -62,6 +62,11 @@ describe("translation checks", () => {
     expectOne(root, "src/i18n/values.ts", "out of date", "pnpm run i18n");
     writeValues(root);
     expect(problems(root)).toEqual([]);
+    // As Git on Windows may check it out.
+    const values = path.join(root, "src/i18n/values.ts");
+    fs.writeFileSync(values, fs.readFileSync(values, "utf8").replaceAll("\n", "\r\n"));
+    expect(problems(root)).toEqual([]);
+    writeValues(root);
     const written = fs.readFileSync(path.join(root, "src/i18n/values.ts"), "utf8");
     expect(written).toContain('"time.sample": { name: Shown; time: Shown };');
     expect(written).toContain('"time.samples": { count: number; name: Shown };');
@@ -107,7 +112,7 @@ describe("translation checks", () => {
   it("finds a translation whose English has changed, until it is accepted", () => {
     const root = copy();
     edit(root, "en/waits.json", { off: "Switched off" });
-    expectOne(root, "de", "waits.off", "out of date", "Switched off", "i18n:accept de waits.off");
+    expectOne(root, "de", "waits.off", "out of date", "Switched off", "check.mjs --accept de waits.off");
     expect(accept(root, "de")).toEqual(["waits.off"]);
     expect(problems(root)).toEqual([]);
   });
@@ -137,7 +142,7 @@ describe("translation checks", () => {
     const root = copy();
     edit(root, "en/waits.json", { later: "Later" });
     edit(root, "de/waits.json", { later: "Später" });
-    expectOne(root, "de", "waits.later", "no record", "i18n:accept de waits.later");
+    expectOne(root, "de", "waits.later", "no record", "check.mjs --accept de waits.later");
   });
 
   it("records what it accepts in order", () => {
@@ -343,6 +348,11 @@ describe("translation checks", () => {
     const stale = start();
     expect(stale.status).toBe(1);
     expect(stale.stderr.trim().split("\n")).toEqual(problems(root));
+    // The text alone finds the same, and leaves the code be.
+    fs.appendFileSync(path.join(root, MOVED_FILE), 'export const later = "Try again later";\n');
+    expect(run("--text")).toEqual({ status: 1, stderr: stale.stderr });
+    fs.cpSync(path.join(repoRoot, MOVED_FILE), path.join(root, MOVED_FILE));
+    expect(run("--text", "--accept", "de").status).toBe(2);
     const record = path.join(root, "src/i18n/fingerprints/de.json");
     const before = fs.readFileSync(record, "utf8");
     expect(run("--accept", "fr")).toMatchObject({ status: 2, stderr: expect.stringContaining("fr is not a translated language") });

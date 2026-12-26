@@ -3,7 +3,8 @@
  * Write a language's `src/i18n/<language>/countries.json`: the name of every country the English file
  * lists, from Node's own list (`Intl.DisplayNames`, which is Unicode's CLDR), but for the few `SHORTER`
  * holds. The names are kept in a file so that every client reads the same ones. Read them after a run:
- * a newer Node may name a country differently.
+ * a newer Node may name a country differently. A name corrected in that file goes in `SHORTER` too, or the
+ * next run writes Node's back.
  *
  *   node scripts/i18n/countries.mjs <language>
  */

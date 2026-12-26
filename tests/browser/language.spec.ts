@@ -216,7 +216,8 @@ function piecesOf(page: Page): Promise<string[]> {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const parent = walker.currentNode.parentElement!;
-      if (parent.closest("script, style, .ff-swagger")) continue;
+      // A prompt for an agent is marked as English on a page in any language.
+      if (parent.closest("script, style, .ff-swagger, code[lang=en]")) continue;
       pieces.push(walker.currentNode.textContent!);
       // The whole line too, where a link or a time range splits it into elements.
       const line = parent.closest("p, li, h1, h2, h3, label, [dir=auto]");
@@ -468,3 +469,33 @@ test("two people with FamilyFi open in different languages each keep their own",
   await expectOwn();
   await Promise.all(readers.map(({ page }) => page.context().close()));
 });
+
+for (const [locale, naming] of [["en-US", "FamilyFi's text in a language I speak"], ["de-AT", "FamilyFi's German (de-AT) text"]] as const)
+  test.describe(`the corrections card in a ${locale} browser`, { tag: "@desktop" }, () => {
+    test.use({ locale });
+
+    test("is last on Settings' Household tab, and copies a prompt that says nothing of the household", async ({ page, context, baseURL }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await signIn(page);
+      await open(page, "/settings");
+      const { t } = wordsFor(locale);
+      const content = page.getByRole("region", { name: t("shell.pageContent") });
+      const card = content.getByTestId("translation-help");
+      await expect(card).toContainText(t("settings.translationsTitle"));
+      await expect(content.getByTestId("settings-alerts")).toBeVisible();
+      expect(await card.evaluate((element) => element.nextElementSibling === null && element.parentElement!.nextElementSibling === null)).toBe(true);
+      const prompt = `Help me correct ${naming}. Read https://github.com/nickberardi/familyfi/blob/main/docs/languages/README.md and follow it.`;
+      await expect(card.getByTestId("translation-prompt")).toHaveText(prompt);
+      await card.getByRole("button", { name: t("connect.copyPrompt") }).click();
+      await expect(card.getByText(t("connect.copied"))).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(prompt);
+      const { household } = await (await page.request.get("/api/v1/settings/household")).json();
+      expect([household.name, new URL(baseURL!).host].filter((own) => own && prompt.includes(own))).toEqual([]);
+      const report = card.getByTestId("translation-issue");
+      await expect(report).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/issues/new?template=translation.yml");
+      await expect(report).toHaveAttribute("target", "_blank");
+      await page.goto("/settings?tab=gateway");
+      await expect(content.getByTestId("settings-gateway")).toBeVisible();
+      await expect(content.getByTestId("translation-help")).toHaveCount(0);
+    });
+  });

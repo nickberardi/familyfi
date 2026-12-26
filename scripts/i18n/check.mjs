@@ -5,6 +5,9 @@
  * holds none of its own, and that every file with text has moved.
  *
  *   node scripts/i18n/check.mjs     print each problem and fail if there is one
+ *   node scripts/i18n/check.mjs --text
+ *                                   the same for `src/i18n` alone, saying so when all is well: it needs
+ *                                   nothing installed, for someone correcting a translation
  *   node scripts/i18n/check.mjs --accept <language> [<key>...]
  *                                   record the current English as what that language's text was made
  *                                   from, for the keys named (`waits.off`) or, with none, for all
@@ -132,7 +135,7 @@ function staleProblems(tag, entries, english, text) {
     const why = recorded[key] ? "out of date; its English is now" : "no record of the English it was made from, which is now";
     const regions = regionsWith(key);
     const update = regions ? `Update the translation, and its own text in ${regions},` : "Update the translation";
-    return [`${tag} ${key}: ${why} ${quoted(source)}. ${update} if it needs it, then run pnpm run i18n:accept ${tag} ${key}`];
+    return [`${tag} ${key}: ${why} ${quoted(source)}. ${update} if it needs it, then run node scripts/i18n/check.mjs --accept ${tag} ${key}`];
   });
 }
 
@@ -167,8 +170,8 @@ function unlistedProblems(root, list) {
 
 export { literalText };
 
-/** What is wrong with the text under `root`, a line each; empty when all is well. */
-export function problems(root, languages = LANGUAGES) {
+/** What is wrong in `src/i18n` under `root`, a line each; empty when all is well. */
+export function textProblems(root, languages = LANGUAGES) {
   const text = path.join(root, "src/i18n");
   const english = readEnglish(text);
   return [
@@ -191,6 +194,13 @@ export function problems(root, languages = LANGUAGES) {
         ]),
       ];
     }),
+  ];
+}
+
+/** What is wrong with the text under `root`, that written in the code included. */
+export function problems(root, languages = LANGUAGES) {
+  return [
+    ...textProblems(root, languages),
     ...literalProblems(root, path.join(root, "scripts/i18n/moved.json"), "src/i18n"),
     ...unlistedProblems(root, path.join(root, "scripts/i18n/moved.json")),
   ];
@@ -242,22 +252,30 @@ function run(language, keys, root) {
   return 0;
 }
 
+function runText(root) {
+  const found = textProblems(root);
+  if (!found.length) console.log("Nothing is wrong with the translations.");
+  return report(found);
+}
+
 /** The command line, on the text under `root`. Returns the exit code. */
 export function main(args, root = ROOT) {
   let parsed;
   try {
-    const options = { accept: { type: "string" }, root: { type: "string" }, moved: { type: "string" } };
+    const options = { accept: { type: "string" }, root: { type: "string" }, moved: { type: "string" }, text: { type: "boolean" } };
     parsed = parseArgs({ args, options, allowPositionals: true });
     const { accept, root: app, moved } = parsed.values;
     if (accept === undefined && parsed.positionals.length) throw new Error("Keys go after --accept <language>");
     if ((app === undefined) !== (moved === undefined)) throw new Error("--root and --moved go together");
+    if (parsed.values.text && (accept ?? app) !== undefined) throw new Error("--text goes alone");
     if (app !== undefined && accept !== undefined) throw new Error("--accept records familyfi's own text; leave out --root");
   } catch (error) {
-    console.error(`${error.message}\nusage: check.mjs [--accept <language> [<key>...] | --root <app folder> --moved <file>]`);
+    console.error(`${error.message}\nusage: check.mjs [--text | --accept <language> [<key>...] | --root <app folder> --moved <file>]`);
     return 2;
   }
   try {
-    const { accept: language, root: app, moved } = parsed.values;
+    const { accept: language, root: app, moved, text } = parsed.values;
+    if (text) return runText(root);
     return app === undefined ? run(language, parsed.positionals, root) : report(literalProblems(app, moved));
   } catch (error) {
     console.error(error.message);

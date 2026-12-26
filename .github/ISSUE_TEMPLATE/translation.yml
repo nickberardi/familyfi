@@ -1,0 +1,44 @@
+name: Translation
+description: Something reads wrong in your language or region
+title: "[translation] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please leave out anything about your household: names of people or devices, addresses and screenshots. This page is public.
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: German
+    validations:
+      required: true
+  - type: input
+    id: region
+    attributes:
+      label: Region
+      description: Where people say it this way. Write "all" if it is wrong everywhere the language is spoken.
+      placeholder: Austria
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: Where you saw it, such as Settings on the web or an alert on your phone.
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What it says
+      description: Copy the text as it is now. Use a made-up name in place of a real one.
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What it should say
+      description: Add why, if it isn't obvious to someone who doesn't speak the language.
+    validations:
+      required: true

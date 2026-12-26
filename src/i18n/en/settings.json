@@ -714,5 +714,11 @@
   "resolverPaused": "Paused — earlier results cleared",
   "resolverNoDays": "No days selected — checking won't run",
   "checkViaDoh": "DoH override",
-  "checkViaDhcp": "UniFi DHCP"
+  "checkViaDhcp": "UniFi DHCP",
+  "translationsTitle": "Help improve translations",
+  "translationsIntro": "FamilyFi's translations are written with AI. If something reads wrong in your language or region, your own AI agent can send a correction.",
+  "translationsStepCopy": "Copy this prompt into an agent such as Claude Code or Codex.",
+  "translationsStepTell": "Tell it what reads wrong and what it should say.",
+  "translationsStepSend": "Check the correction, then let it send it. You need a GitHub account.",
+  "translationsReport": "No agent? [Report it on GitHub]"
 }
