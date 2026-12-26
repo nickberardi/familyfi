@@ -112,7 +112,7 @@ const CHECK_INFO = new TextEncoder().encode("familyfi-tv-check-v1");
  */
 export function tvCheckNumber(publicKey: string): string {
   const key = base64UrlDecode(publicKey);
-  if (!key || key.length !== KEY_BYTES) throw new TvCodeError("That isn't a TV's key.");
+  if (!key || key.length !== KEY_BYTES) throw new TvCodeError("That isn't a TV's key."); // not shown: the server answers with its own
   const bytes = hkdf(sha256, key, undefined, CHECK_INFO, 4);
   const value = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0);
   return String(value % 10_000).padStart(4, "0");

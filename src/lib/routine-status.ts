@@ -1,4 +1,4 @@
-import { weekdayName } from "@/i18n/format";
+import { listText, weekdayName } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import { formatClock, nextClockOnDays, zonedFormat, zonedParts } from "./clock";
 import type { MeRoutineReport } from "./me-protection";
@@ -103,7 +103,7 @@ export function routineStillOnLine(pattern: RoutinePattern, now: Date, timeZone:
   const lifted = pattern.routines.filter((routine) => current.some((override) => override.kind === "lift" && override.ruleId === routine.ruleId)).map((routine) => routine.name);
   const on = routineStateAt(pattern, now, timeZone).on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
   if (!lifted.length || !on.length) return null;
-  return screenTimeCopy(words).routine.stillOn(listNames(lifted), listNames(on), new Set(on).size > 1);
+  return screenTimeCopy(words).routine.stillOn(listNames(lifted, words), listNames(on, words), new Set(on).size);
 }
 
 /** What the Screen Time card shows of the routine: warnings, quiet lines, and the profiles whose pick doesn't match. */
@@ -164,7 +164,7 @@ export function routineCardView(input: {
           told = true;
           // The rules on, by name; a pause is the group's own and its card says so. Nothing on, no line.
           const names = status.on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
-          if (names.length) view.lines.push({ text: copy.applied(phone.displayName, listNames(names), formatClock(new Date(status.since), timeZone, words)), testID: `routine-applied-${id}` });
+          if (names.length) view.lines.push({ text: copy.applied(phone.displayName, listNames(names, words), formatClock(new Date(status.since), timeZone, words)), testID: `routine-applied-${id}` });
           break;
         }
       }
@@ -185,13 +185,14 @@ function lastGot(iso: string, now: Date, timeZone: string, words: Words): string
     return Date.UTC(parts.year, parts.month - 1, parts.day) / DAY_MS;
   };
   const ago = day(now) - day(then);
-  const at = `at ${formatClock(then, timeZone, words)}`;
-  if (ago <= 0) return at;
-  if (ago === 1) return `yesterday ${at}`;
-  return `on ${ago < 7 ? weekdayName(zonedParts(then, timeZone).weekday, "long", words) : zonedFormat(MONTH_DAY, timeZone, words).format(then)} ${at}`;
+  const time = formatClock(then, timeZone, words);
+  if (ago <= 0) return words.t("child.routineGotToday", { time });
+  if (ago === 1) return words.t("child.routineGotYesterday", { time });
+  if (ago < 7) return words.t("child.routineGotWeekday", { day: weekdayName(zonedParts(then, timeZone).weekday, "long", words), time });
+  return words.t("child.routineGotDate", { date: zonedFormat(MONTH_DAY, timeZone, words).format(then), time });
 }
 
-function listNames(items: string[]): string {
-  const unique = [...new Set(items)];
-  return unique.length <= 1 ? (unique[0] ?? "") : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+/** The rules by name, each name once. */
+function listNames(names: string[], words: Words): string {
+  return listText([...new Set(names)], words);
 }

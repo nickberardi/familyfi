@@ -178,7 +178,7 @@ function withWebsites(draft: ProfileDraft, domains: string[]): ProfileDraft {
 /** Adds a typed website to "Only these", normalised as a website rule's are; an error when it is not one, or one too many. */
 export function addProfileWebsite(draft: ProfileDraft, raw: string, words: Words): { draft: ProfileDraft; error?: string } {
   const domain = normalizeDomain(raw);
-  if (!domain) return { draft, error: `“${raw.trim()}” is not a website domain.` };
+  if (!domain) return { draft, error: words.t("rules.notWebsite", { text: raw.trim() }) };
   const websites = profileWebsites(draft.settings);
   if (websites.includes(domain)) return { draft };
   if (websites.length >= MAX_PROFILE_WEBSITES) return { draft, error: screenTimeCopy(words).profile.websites.tooMany };
@@ -266,19 +266,18 @@ export function screenTimeCopy(words: Words) {
     tryAgain: t("child.tryAgain"),
     /** What reached the child's phone of their routine (`src/lib/routine-status.ts`); approved by Nick, 2026-12-20. */
     routine: {
-      applied: (phone: string, rules: string, time: string) => `On ${phone}: ${rules} on since ${time}`,
-      pending: (phone: string, time: string, child: string) => `Sent to ${phone} at ${time}. It confirms when ${child} next opens FamilyFi Me.`,
-      refusedTitle: (rule: string, phone: string) => `${rule} didn’t start on ${phone}`,
-      refusedBody: "Screen Time on that phone turned it down. Choose its apps again; if it still doesn’t start, choose fewer.",
-      unmatched: (child: string) => `Doesn’t match ${child}’s phone. Choose apps again.`,
-      ownDeviceTitle: (phone: string) => `${phone} isn’t in your Family Sharing`,
-      ownDeviceBody: (child: string) =>
-        `FamilyFi Me was allowed in Screen Time as ${child}’s own device, so the apps you choose don’t reach it. Add ${child} to Family Sharing as a child, then allow FamilyFi Me again on that phone.`,
+      applied: (phone: string, rules: string, time: string) => t("child.routineApplied", { phone, rules, time }),
+      pending: (phone: string, time: string, child: string) => t("child.routinePending", { phone, time, name: child }),
+      refusedTitle: (rule: string, phone: string) => t("child.routineRefused", { rule, phone }),
+      refusedBody: t("child.routineRefusedBody"),
+      unmatched: (child: string) => t("child.routineUnmatched", { name: child }),
+      ownDeviceTitle: (phone: string) => t("child.routineOwnDevice", { phone }),
+      ownDeviceBody: (child: string) => t("child.routineOwnDeviceBody", { name: child }),
       /** `when`: "at 4:29 PM", "yesterday at 4:29 PM". This and `alertsOff` approved by Nick, 2026-12-25. */
-      noNotices: (phone: string, when: string, child: string) =>
-        `Notifications from FamilyFi Me are off on ${phone}. It last got the rules ${when}, and gets changes when ${child} opens the app.`,
-      alertsOff: (phone: string, when: string, child: string) => `Alerts are off in Settings. ${phone} last got the rules ${when}, and gets changes when ${child} opens FamilyFi Me.`,
-      stillOn: (lifted: string, on: string, several: boolean) => `${lifted} paused. ${on} ${several ? "are" : "is"} still on.`,
+      noNotices: (phone: string, when: string, child: string) => t("child.routineNoNotices", { phone, when, name: child }),
+      alertsOff: (phone: string, when: string, child: string) => t("child.routineAlertsOff", { phone, when, name: child }),
+      /** `count`: how many rules `on` names. */
+      stillOn: (lifted: string, on: string, count: number) => t("child.routineStillOn", { lifted, on, count }),
     },
     alwaysAllowed: {
       title: t("child.alwaysAllowedTitle"),
@@ -326,34 +325,34 @@ export function screenTimeCopy(words: Words) {
       },
       /** Settings while the profile is on, and its web filter; approved by Nick, 2026-12-20. */
       settings: {
-        title: "While it’s on",
+        title: t("child.profileSettings"),
         /** `device`: `settingsDevice`. */
-        note: (device: string, profile: string) => `These also change on ${device} while ${profile || "this profile"} is on, and go back when it ends.`,
+        note: (device: string, profile: string) => (profile ? t("child.profileSettingsNote", { device, profile }) : t("child.profileSettingsNoteUnnamed", { device })),
         /** No FamilyFi Me phone paired, and two or more. */
-        childDevice: (child: string) => `${child}’s device`,
-        childDevices: (child: string) => `${child}’s devices`,
-        blocked: "Blocked",
-        allowed: "Allowed",
-        denyAppInstallation: { label: "Installing apps", note: "New apps can’t be installed." },
-        denyMultiplayerGaming: { label: "Multiplayer games", note: "Game Center games with other players are off." },
-        denyAddingFriends: { label: "Adding friends", note: "New Game Center friends can’t be added." },
-        denySiri: { label: "Siri", note: "Siri is off." },
+        childDevice: (child: string) => t("child.profileDevice", { name: child }),
+        childDevices: (child: string) => t("child.profileDevices", { name: child }),
+        blocked: t("child.profileSettingBlocked"),
+        allowed: t("child.profileSettingAllowed"),
+        denyAppInstallation: { label: t("child.profileInstalling"), note: t("child.profileInstallingNote") },
+        denyMultiplayerGaming: { label: t("child.profileMultiplayer"), note: t("child.profileMultiplayerNote") },
+        denyAddingFriends: { label: t("child.profileFriends"), note: t("child.profileFriendsNote") },
+        denySiri: { label: t("child.profileSiri"), note: t("child.profileSiriNote") },
       },
       websites: {
-        title: "Websites",
-        note: (profile: string) => `Safari and apps that show the web follow this while ${profile || "this profile"} is on.`,
-        off: "Off",
-        adult: "Limit adult sites",
-        only: "Only these",
-        onlyNote: "Only the websites below open. Everything else is off.",
-        label: "Add a website",
-        placeholder: "example.com",
-        add: "Add",
-        remove: (domain: string) => `Remove ${domain}`,
-        hint: "Type the address without https://. A website covers its pages and its subdomains.",
+        title: t("child.profileWebsites"),
+        note: (profile: string) => (profile ? t("child.profileWebsitesNote", { profile }) : t("child.profileWebsitesNoteUnnamed")),
+        off: t("child.profileWebsitesOff"),
+        adult: t("child.profileWebsitesAdult"),
+        only: t("child.profileWebsitesOnly"),
+        onlyNote: t("child.profileWebsitesOnlyNote"),
+        label: t("child.profileWebsitesLabel"),
+        placeholder: t("child.profileWebsitesExample"),
+        add: t("child.profileWebsitesAdd"),
+        remove: (domain: string) => t("child.profileWebsitesRemove", { website: domain }),
+        hint: t("child.profileWebsitesHint"),
         /** The website rule's words. */
-        needed: "Add at least one website.",
-        tooMany: `A profile can have up to ${MAX_PROFILE_WEBSITES} websites. Remove one to add another.`,
+        needed: t("child.profileWebsitesNeeded"),
+        tooMany: t("child.profileWebsitesTooMany", { count: MAX_PROFILE_WEBSITES }),
       },
       quiet: (name: string) => t("child.profileQuiet", { name }),
       delete: t("child.profileDelete"),
