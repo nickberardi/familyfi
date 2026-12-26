@@ -52,7 +52,7 @@
 
 ### Task 2: Language and clock (familyfi-mobile)
 
-**Files:** Modify `app.config.ts`, `package.json`, `src/i18n/app-words.ts`, the root layout, `src/components/TimeField.android.tsx`; Test `tests/unit/app-words.test.ts`, `tests/repo/release-config.test.ts`
+**Files:** Modify `app.config.ts`, `package.json`, `src/i18n/app-words.ts`, the root layout, `src/components/form/TimeField.android.tsx`, `src/state/{household,household-store}.ts`; Test `tests/unit/app-words.test.ts`, `tests/repo/release-config.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -63,6 +63,9 @@
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement.** Declare languages through `expo-localization`'s supported-locales option on both platforms, read from `languages.ts`, so each system offers its own per-app language setting. `pnpm run i18n -- --include-draft` runs in prebuild for draft builds only; `pnpm run i18n` puts the committed files back. Read Expo SDK 58's page on localization before writing the config.
 - [ ] **Step 4: Run them.** Expected: PASS.
+  - `offlineGuard` in `household-store.ts` takes words when it is asked, so its three messages follow a language change.
+  - `_layout.tsx` keeps its table by locale instead of building it on every navigation.
+  - `app-table.ts` uses familyfi's `layered`, and so does FamilyFi Me's `me-tables.ts` in Task 5.
 - [ ] **Step 5: Commit** "Follow the phone's language and clock"
 
 ### Task 3: Permission prompts, alerts and Siri (familyfi-mobile)
@@ -71,7 +74,7 @@
 
 - [ ] **Step 1: Write failing tests:** the camera, local network, location and other prompts in `app.config.ts` exist in every language built, and equal today's English; the `A0` line is in each language's native strings and equals `ALERT_FALLBACK_TEXT`; every phrase in `AppShortcuts.xcstrings` names the app and, where English does, the group; the German cases in `alert-vectors.json` and `ask-card-vectors.json` pass in Swift and Kotlin.
 - [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Prompts go through Expo's `locales`. Android's alert channel names are written again when the app starts, since Android keeps the old ones after a language change.
+- [ ] **Step 3: Implement.** Prompts go through Expo's `locales`. Android's channel names are written again when the app starts, since Android keeps the old ones after a language change: the alert channel, `PauseEndingNotice.kt`'s and familyfi's `Countdown.kt`'s, whose functions return early when the channel exists. FamilyFi Me's `HeadsUp.kt` shows how. `AskCard.swift` picks its sign through `FFKnownNames`. App Shortcut parameter summaries are translated too.
 - [ ] **Step 4: Run them.** Expected: PASS.
 - [ ] **Step 5: Commit** "Speak German in prompts, alerts and Siri"
 
@@ -84,6 +87,11 @@
 - [ ] **Step 1: Write failing tests:** every German and every 24-hour display vector passes in Swift and Kotlin; midnight is `00:00`; a time read from the server is still parsed the same with the device in German.
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement.** Replace each fixed `en_US` format that is shown; keep those that parse. Widgets, tiles and complications reload when the language or clock changes.
+  - The key in `usePauseActivitySync`'s second effect gains the notice's title, body and button, so a waiting "about to end" notice is written again.
+  - `familyfi_tile_2` and `familyfi_tile_3` are written by `render.mjs` like the rest.
+  - `FFDeviceWords`' five client messages on Wear and tiles follow a language change without a restart.
+  - Widget and complication samples write a time with `FFClock`, not `time.pm` beside "9".
+  - The phone and TV get their own entries where they borrow a watch's (`child.meWatchThings`, `watchAppOffline`, `watchSettingUp`, `housesDone`, `houseLocationAllow`), so a short watch text never reaches them.
 - [ ] **Step 4: Run** `pnpm test:watch`, Wear's tests and the on-device vectors. Expected: PASS.
 - [ ] **Step 5: Commit** "Show German and 24-hour times on watches and widgets"
 
@@ -93,7 +101,7 @@
 
 - [ ] **Step 1: Write failing tests** as in Tasks 2 and 3 for this app: its prompts, its own `A0` line (`ME_ALERT_FALLBACK_TEXT`), its declared languages, `tv-day.ts` in German with 24-hour times, and `day-glyph.ts` reading `windowSign` for a German rule name.
 - [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement** in the same shape as familyfi-mobile. The TV follows the TV's language; Fire TV has no per-app setting.
+- [ ] **Step 3: Implement** in the same shape as familyfi-mobile. `TvApp.tsx` splits "hr left" at its first space: give the unit its own entry. The brackets around numbers in `tv.left*` stay in every language, checked by a test. `thisDevice` passes the noun alone, as stage 3's Task 5 set. The TV follows the TV's language; Fire TV has no per-app setting.
 - [ ] **Step 4: Run them.** Expected: PASS.
 - [ ] **Step 5: Commit** "Speak German in FamilyFi Me"
 
