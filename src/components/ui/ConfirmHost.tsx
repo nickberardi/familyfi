@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { UIConfirmRequest } from "@/ui/UIContext";
 
 import { CANCEL_BUTTON, DESTRUCTIVE_BUTTON, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
@@ -40,6 +41,7 @@ function subscribe(listener: () => void) {
 }
 
 export function ConfirmHost() {
+  const { t } = useWords();
   const request = useSyncExternalStore(
     subscribe,
     () => pending,
@@ -64,7 +66,7 @@ export function ConfirmHost() {
       footer={
         <>
           <button type="button" autoFocus className={CANCEL_BUTTON} onClick={() => answer(false)}>
-            {request.cancelLabel ?? "Cancel"}
+            {request.cancelLabel ?? t("shell.cancel")}
           </button>
           <button type="button" className={request.destructive ? DESTRUCTIVE_BUTTON : PRIMARY_BUTTON} onClick={() => answer(true)}>
             {request.confirmLabel}

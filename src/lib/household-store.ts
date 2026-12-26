@@ -1,4 +1,4 @@
-import type { Words } from "@/i18n/words";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { apiCompatibility, type ApiCompatibility, type HealthVersions } from "./api-compat";
 import { ApiError, TransportError, waitForChange as pollChange, type ApiRequest, type ChangeOutcome, type ErrorLink } from "./api-client";
 import {
@@ -127,8 +127,13 @@ export function createHouseholdStore(deps: {
    * always served by its own server, so it leaves it off.
    */
   checkCompatibility?: boolean;
+  /**
+   * The words for what the store says itself, asked each time it says something, so a client can
+   * make its store before it knows its language. English without it.
+   */
+  words?: () => Words;
 }) {
-  const { offlineGuard, visibility, checkCompatibility = false } = deps;
+  const { offlineGuard, visibility, checkCompatibility = false, words = () => ENGLISH } = deps;
   /**
    * Every request the store makes, its reads, writes and one-off reads alike: one that can't reach the
    * server marks a `/health` check due, since a server that restarted may be on a new release.
@@ -141,7 +146,7 @@ export function createHouseholdStore(deps: {
       }
       throw error;
     })) as ApiRequest;
-  const follow = deps.waitForChange ?? ((send: ApiRequest, id: string) => pollChange(send, id));
+  const follow = deps.waitForChange ?? ((send: ApiRequest, id: string) => pollChange(send, id, { words: words() }));
   let state: HouseholdState = {
     status: "loading",
     compatibility: null,
@@ -222,7 +227,7 @@ export function createHouseholdStore(deps: {
       set({ loaded: true, stale: true, unreachable: error instanceof TransportError, ...(state.error ? {} : { error: offlineGuard.stale, errorKind: "stale" as const }) });
     } else {
       // The first load says why it failed; a later refresh keeps the page as it is.
-      const failure = { error: error instanceof Error ? error.message : "Request failed.", errorKind: "load" as const };
+      const failure = { error: error instanceof Error ? error.message : words().t("shell.storeFailed"), errorKind: "load" as const };
       set({ loaded: true, stale: true, unreachable: error instanceof TransportError, ...(state.loaded ? {} : failure) });
     }
   }
@@ -383,19 +388,19 @@ export function createHouseholdStore(deps: {
     void follow(deps.request, changeId)
       .then(async (change) => {
         // A change the gateway refused is reported even after a newer write, so it is never lost.
-        if (change.status === "failed") set({ error: change.error ?? "That change did not apply." });
+        if (change.status === "failed") set({ error: change.error ?? words().t("shell.storeNotApplied") });
         else if (followToken !== followGen) return;
-        else if (change.status === "partial") set({ notice: change.error ?? "Some changes didn’t reach your gateway. Sync shows which." });
-        else if (change.status === "pending") set({ notice: change.error ?? "Still applying." });
+        else if (change.status === "partial") set({ notice: change.error ?? words().t("shell.storePartial") });
+        else if (change.status === "pending") set({ notice: change.error ?? words().t("shell.storePending") });
         // Keep the change's own notice, and its Undo, once the gateway has it.
         else if (feedback) set({ error: "" });
-        else set({ error: "", notice: "Saved. Your gateway has every change." });
+        else set({ error: "", notice: words().t("shell.storeApplied") });
         await reload();
       })
       .catch(async (error: unknown) => {
         if (followToken !== followGen) return;
         // Desired state is already saved; the gateway follow-up is only a soft warning.
-        set({ error: "", notice: `Saved. Sync follow-up: ${error instanceof Error ? error.message : String(error)}` });
+        set({ error: "", notice: words().t("shell.storeFollowUp", { error: error instanceof Error ? error.message : String(error) }) });
         await reload();
       });
   }
@@ -461,14 +466,14 @@ export function createHouseholdStore(deps: {
         household,
         ...(result.unifi ? { unifi: result.unifi } : {}),
         ...(result.account ? { accounts: upsertBy(state.accounts, result.account, (account) => account.id) } : {}),
-        notice: feedback?.notice ?? "Saved.",
+        notice: feedback?.notice ?? words().t("shell.storeSaved"),
         noticeAction: feedback?.action ?? null,
       });
       if (result.change?.changeId) followChange(result.change.changeId, followToken, feedback);
       return result;
     } catch (error) {
       const lostConnection = offlineGuard && error instanceof TransportError;
-      const message = lostConnection ? offlineGuard.maybeNotSent : error instanceof Error ? error.message : "Request failed.";
+      const message = lostConnection ? offlineGuard.maybeNotSent : error instanceof Error ? error.message : words().t("shell.storeFailed");
       const errorKind = lostConnection ? ("maybeNotSent" as const) : null;
       const errorLink = !lostConnection && error instanceof ApiError ? (error.link ?? null) : null;
       if (canCommitMutate(gate, token)) {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { ENGLISH } from "@/i18n/words";
 import { navBadge, navBadgeTone, navGroupBadge, navItems, SETUP_NAV_ITEM, type NavCounts } from "@/lib/nav";
-import { liveSetupDone, SETUP_COPY, setupRows, setupStepsLeft, setupStepsNow, setupStepView, type SetupInputs } from "@/lib/setup-steps";
+import { liveSetupDone, setupCopy, setupRows, setupStepsLeft, setupStepsNow, setupStepView, type SetupInputs } from "@/lib/setup-steps";
 
 /** A universally administered address, which reads as no private Wi-Fi one; built so the hygiene check's pattern for literal test addresses doesn't take it. */
 const universal = (last: string) => `f4${":00".repeat(4)}:${last}`;
@@ -62,7 +63,7 @@ describe("setup steps", () => {
     // A TV in its group says nothing about the family's phones yet.
     expect(liveSetupDone({ ...done, devices: [device(universal("55"), "g2")] }).privateAddresses).toBe(false);
     expect(liveSetupDone(wiredPrivate).privateAddresses).toBe(true);
-    expect(setupStepView("privateAddresses", privateInFamily).body).toBe("1 device in your family’s groups uses one. When the address changes, the device loses its rules.");
+    expect(setupStepView("privateAddresses", privateInFamily, ENGLISH).body).toBe("1 device in your family’s groups uses one. When the address changes, the device loses its rules.");
   });
 
   it("needs every recommended protection on, and a personal administrator login", () => {
@@ -70,9 +71,9 @@ describe("setup steps", () => {
     expect(liveSetupDone({ ...done, accounts: [{ kind: "recovery", isAdmin: true }] }).logins).toBe(false);
     expect(liveSetupDone({ ...done, accounts: [{ kind: "personal", isAdmin: false }] }).logins).toBe(false);
     const twoOff = { ...done, rules: [{ id: "quarantine", enabled: false }, { id: "dns", enabled: false }, { id: "countries", enabled: true }] };
-    expect(setupStepView("protection", twoOff).body).toBe("Quarantine and Lock DNS are off. Checkup turns them on.");
-    expect(setupStepView("phone", done).action).toEqual({ label: "Pair a device", href: "/pair?connect=device" });
-    expect([SETUP_COPY.doneCount(2, 0), SETUP_COPY.doneCount(2, 1), SETUP_COPY.doneCount(0, 1)]).toEqual(["2 done", "2 done, 1 skipped", "1 skipped"]);
+    expect(setupStepView("protection", twoOff, ENGLISH).body).toBe("Quarantine and Lock DNS are off. Checkup turns them on.");
+    expect(setupStepView("phone", done, ENGLISH).action).toEqual({ label: "Pair a device", href: "/pair?connect=device" });
+    expect([setupCopy(ENGLISH).doneCount(2, 0), setupCopy(ENGLISH).doneCount(2, 1), setupCopy(ENGLISH).doneCount(0, 1)]).toEqual(["2 done", "2 done, 1 skipped", "1 skipped"]);
   });
 
   it("shows a step done on the client at once, keeps recorded ones, and drops ids it doesn't know", () => {
@@ -94,7 +95,7 @@ describe("setup steps", () => {
       ...done,
       household: { timezone: "America/Chicago", consoleTimezone: "America/New_York" },
       setup: { steps: [{ id: "timezone", state: "todo" }, { id: "devices", state: "todo" }, { id: "privateAddresses", state: "todo" }] },
-    });
+    }, ENGLISH);
     expect(rows.map((row) => [row.id, row.state])).toEqual([
       ["timezone", "todo"],
       ["devices", "done"],

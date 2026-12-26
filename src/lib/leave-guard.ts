@@ -1,13 +1,17 @@
+import type { Words } from "@/i18n/words";
+
 /**
  * Leaving an editor with unsaved changes asks first (docs/design.md, Editor pages). This is the
  * pure half: the question's words, and which clicked links leave the page.
  */
-export const LEAVE_UNSAVED_COPY = {
-  title: "Leave without saving?",
-  message: "Your changes aren’t saved. Leaving loses them.",
-  confirmLabel: "Leave without saving",
-  cancelLabel: "Cancel",
-} as const;
+export function leaveUnsavedCopy({ t }: Words) {
+  return {
+    title: t("shell.leaveTitle"),
+    message: t("shell.leaveBody"),
+    confirmLabel: t("shell.leaveConfirm"),
+    cancelLabel: t("shell.cancel"),
+  } as const;
+}
 
 /**
  * Where a clicked link would take the browser inside FamilyFi, as a path to push, or null when

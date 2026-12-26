@@ -8,7 +8,8 @@
  */
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 
-import { CHECK_SHIELD, LOGO_SIZES, NATIVE_LINE, SHIELD_RATIO, TAGLINE, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
+import { useWords } from "@/i18n/WordsProvider";
+import { CHECK_SHIELD, LOGO_SIZES, NATIVE_LINE, SHIELD_RATIO, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
 
 import { useUI } from "./UIContext";
 
@@ -28,7 +29,7 @@ export function Shield({ size = 28 }: { size?: number }) {
   return (
     <Image
       source={SHIELD}
-      alt="FamilyFi"
+      alt="FamilyFi" // not shown: the product's name
       accessibilityRole="image"
       style={{ width: Math.round(size * SHIELD_RATIO), height: size }}
     />
@@ -44,8 +45,8 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
     // Room for the check shield past the ı and for the y's tail below, so a parent that
     // clips never cuts them off; the same on both sides so a centred wordmark stays centred.
     <View aria-hidden style={[styles.row, { paddingHorizontal: WORDMARK_PAD.side * size, paddingTop: WORDMARK_PAD.top * size, paddingBottom: WORDMARK_PAD.bottom * size }]}>
-      <Text allowFontScaling={false} style={[text, { color: ui.color(onDeep ? "brand-on-deep" : "ink") }]}>Family</Text>
-      <Text allowFontScaling={false} style={[text, { color: cyan }]}>F</Text>
+      <Text allowFontScaling={false} style={[text, { color: ui.color(onDeep ? "brand-on-deep" : "ink") }]}>Family</Text>{/* not shown: the wordmark */}
+      <Text allowFontScaling={false} style={[text, { color: cyan }]}>F</Text>{/* not shown: the wordmark */}
       {/* Android clips a view's children unless told otherwise; the check shield stands above the "ı". */}
       <View style={styles.dot}>
         <Text allowFontScaling={false} style={[text, { color: cyan }]}>{"ı"}</Text>
@@ -70,6 +71,7 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
 /** FAMILY INTERNET CONTROLS between two brand rules. */
 export function Tagline({ size = 10, onDeep = false }: { size?: number; onDeep?: boolean }) {
   const ui = useUI();
+  const { t } = useWords();
   const rule = <View style={{ width: 2.8 * size, height: 0.12 * size, backgroundColor: ui.color("brand-cyan") }} />;
   return (
     <View aria-hidden style={[styles.row, { alignItems: "center", gap: 0.82 * size }]}>
@@ -86,7 +88,7 @@ export function Tagline({ size = 10, onDeep = false }: { size?: number; onDeep?:
           color: ui.color(onDeep ? "brand-on-deep-2" : "muted"),
         }}
       >
-        {TAGLINE}
+        {t("shell.tagline")}
       </Text>
       {rule}
     </View>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
+import { useWords } from "@/i18n/WordsProvider";
 import { useNavDrawer } from "./AppShell";
 import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 
@@ -24,6 +25,7 @@ export function PageHeader({
   actionDisabled?: boolean;
 }) {
   const { toggle } = useNavDrawer();
+  const { t } = useWords();
   let action: ReactNode = null;
   if (actionHref && actionLabel) {
     action = (
@@ -52,7 +54,7 @@ export function PageHeader({
     >
       <button
         type="button"
-        aria-label="Open navigation"
+        aria-label={t("shell.navOpen")}
         onClick={toggle}
         className="flex h-8 w-8 flex-none items-center justify-center rounded-[8px] text-[17px] md:hidden"
         style={{ background: "var(--ff-field)", color: "var(--ff-ink)" }}

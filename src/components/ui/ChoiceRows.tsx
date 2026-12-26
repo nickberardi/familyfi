@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { CANCEL_BUTTON } from "@/components/ui/buttons";
 
 /**
@@ -57,10 +58,11 @@ export function ChoiceLinkRow({ label, note, href, onNavigate, testID }: { label
 
 /** The sheet's foot: Cancel alone at the right, under a hairline. */
 export function ChoiceSheetFooter({ onCancel }: { onCancel: () => void }) {
+  const { t } = useWords();
   return (
     <div className="flex justify-end border-t border-[var(--ff-line)] px-[18px] pt-3 pb-[18px]">
       <button type="button" className={CANCEL_BUTTON} onClick={onCancel} data-testid="choice-sheet-cancel">
-        Cancel
+        {t("shell.cancel")}
       </button>
     </div>
   );

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { LEAVE_UNSAVED_COPY, leavingHref } from "@/lib/leave-guard";
+import { ENGLISH } from "@/i18n/words";
+import { leaveUnsavedCopy, leavingHref } from "@/lib/leave-guard";
 
 const here = { origin: "http://familyfi.local:7001", pathname: "/rules/r1", search: "" };
 const plain = { button: 0, modified: false };
@@ -24,7 +25,7 @@ describe("leaving an editor with unsaved changes", () => {
   });
 
   it("asks with a destructive question whose cancel reads Cancel", () => {
-    expect(LEAVE_UNSAVED_COPY.cancelLabel).toBe("Cancel");
-    expect(LEAVE_UNSAVED_COPY.confirmLabel).toBe("Leave without saving");
+    expect(leaveUnsavedCopy(ENGLISH).cancelLabel).toBe("Cancel");
+    expect(leaveUnsavedCopy(ENGLISH).confirmLabel).toBe("Leave without saving");
   });
 });

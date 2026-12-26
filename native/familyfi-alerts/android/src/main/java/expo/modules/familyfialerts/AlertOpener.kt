@@ -33,7 +33,7 @@ object AlertOpener {
    * doesn't have, so it is dropped without a notification (never the fallback line).
    */
   val SILENT_KINDS = setOf("routine.changed")
-  /** The button an alert of a kind carries (familyfi's `ALERT_ACTIONS`): it opens the alert's link, as a tap does. */
+  /** The button an alert of a kind carries (familyfi's `alertActions`): it opens the alert's link, as a tap does. */
   val ACTIONS = mapOf("device.new" to "Assign")
   /** What is shown when an alert cannot be opened. */
   const val FALLBACK = "Something in FamilyFi needs your attention."

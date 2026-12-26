@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { POST as createAccount } from "@/app/api/v1/accounts/route";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createGroup } from "@/app/api/v1/groups/route";
@@ -64,7 +65,7 @@ describe("setup writes", () => {
   });
 
   it("makes the parent's admin login for the adult the household step just added", async () => {
-    const saved = await saveMembers(api, [{ name: "Sam", role: "adult" }]);
+    const saved = await saveMembers(api, [{ name: "Sam", role: "adult" }], ENGLISH);
     const sam = saved.members[0]!;
     const signIns: string[] = [];
     const result = await saveSetupLogin(
@@ -73,6 +74,7 @@ describe("setup writes", () => {
       { groupId: sam.id!, username: "Sam", password: "long-enough", confirm: "long-enough" },
       sam.name,
       null,
+      ENGLISH,
     );
     expect(result).toEqual({ made: "sam", error: null });
     expect(signIns).toEqual(["sam"]);
@@ -85,7 +87,7 @@ describe("setup writes", () => {
       { name: "Sam", role: "adult" },
       { name: "Ava", role: "teen" },
       { name: "Leo", role: "child" },
-    ]);
+    ], ENGLISH);
     expect(saved.error).toBeNull();
     const groups = await prisma().group.findMany({ orderBy: { createdAt: "asc" } });
     expect(groups.map((group) => [group.name, group.kind, group.familyRole])).toEqual([
@@ -94,7 +96,7 @@ describe("setup writes", () => {
       ["Leo", "family", "child"],
     ]);
 
-    const result = await saveSchedules(api, [bedtime, homework], saved.members, {});
+    const result = await saveSchedules(api, [bedtime, homework], saved.members, {}, ENGLISH);
     expect(result.error).toBeNull();
     const rules = await prisma().rule.findMany({ where: { id: { notIn: ["quarantine", "dns", "countries"] } }, include: ruleInclude, orderBy: { name: "asc" } });
     const shown = new Map((await presentRules(rules)).map((rule) => [rule.id, rule]));
@@ -116,21 +118,21 @@ describe("setup writes", () => {
   });
 
   it("changes a saved role, and adds someone who joins before a retry to the rule already made", async () => {
-    const first = await saveMembers(api, [{ name: "Leo", role: "child" }]);
-    const made = await saveSchedules(api, [bedtime], first.members, {});
+    const first = await saveMembers(api, [{ name: "Leo", role: "child" }], ENGLISH);
+    const made = await saveSchedules(api, [bedtime], first.members, {}, ENGLISH);
     expect(Object.keys(made.created)).toEqual(["childrensBedtime"]);
 
     const joined: SetupMember[] = [...first.members, { name: "Mia", role: "teen" }];
-    const second = await saveMembers(api, joined.map((member) => (member.name === "Mia" ? { ...member, role: "child" } : member)));
+    const second = await saveMembers(api, joined.map((member) => (member.name === "Mia" ? { ...member, role: "child" } : member)), ENGLISH);
     expect(second.error).toBeNull();
-    const retried = await saveSchedules(api, [bedtime], second.members, made.created);
+    const retried = await saveSchedules(api, [bedtime], second.members, made.created, ENGLISH);
     expect(retried.error).toBeNull();
 
     const rules = await prisma().rule.findMany({ where: { id: { notIn: ["quarantine", "dns", "countries"] } }, include: { groups: { include: { group: true } } } });
     expect(rules.map((rule) => [rule.name, rule.groups.map((link) => link.group.name).sort()])).toEqual([["Children’s bedtime", ["Leo", "Mia"]]]);
 
     const leo = second.members.find((member) => member.name === "Leo")!;
-    const roleChange = await saveMembers(api, [{ ...leo, role: "teen" }]);
+    const roleChange = await saveMembers(api, [{ ...leo, role: "teen" }], ENGLISH);
     expect(roleChange.error).toBeNull();
     expect((await prisma().group.findUniqueOrThrow({ where: { id: leo.id } })).familyRole).toBe("teen");
   });

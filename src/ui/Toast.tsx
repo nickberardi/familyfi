@@ -2,6 +2,7 @@
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { ErrorLink } from "@/lib/api-client";
 
 import { ExternalLink } from "./ExternalLink";
@@ -30,6 +31,7 @@ export function Toast({
   onDismiss: () => void;
 }) {
   const ui = useUI();
+  const { t } = useWords();
   const message = error || notice;
   if (!message) return null;
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
@@ -55,9 +57,9 @@ export function Toast({
           <Text style={[text, { fontWeight: "600", color: ui.color("accent") }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
-      <Pressable role="button" aria-label="Dismiss" testID="toast-dismiss" hitSlop={TOUCH} onPress={onDismiss} style={styles.button}>
+      <Pressable role="button" aria-label={t("shell.dismiss")} testID="toast-dismiss" hitSlop={TOUCH} onPress={onDismiss} style={styles.button}>
         {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
-          <Text style={[text, { fontWeight: "600", color: ui.color(hovered ? "ink" : "muted") }]}>Dismiss</Text>
+          <Text style={[text, { fontWeight: "600", color: ui.color(hovered ? "ink" : "muted") }]}>{t("shell.dismiss")}</Text>
         )}
       </Pressable>
     </View>

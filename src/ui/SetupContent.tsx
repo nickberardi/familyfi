@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { SETUP_COPY as COPY, SKIPPABLE_SETUP_STEPS, type SetupStepId, type SetupStepState, type SetupStepView } from "@/lib/setup-steps";
+import { useWords } from "@/i18n/WordsProvider";
+import { setupCopy, SKIPPABLE_SETUP_STEPS, type SetupStepId, type SetupStepState, type SetupStepView } from "@/lib/setup-steps";
 
 import { Alert } from "./Alert";
 import { Button } from "./Button";
@@ -35,6 +36,7 @@ export function SetupCard({
   onSkip: (id: SetupStepId) => void;
 }) {
   const ui = useUI();
+  const COPY = setupCopy(useWords());
   const [showDone, setShowDone] = useState(false);
   const open = rows.filter((row) => row.state === "todo");
   const finished = rows.filter((row) => row.state !== "todo");
@@ -74,7 +76,7 @@ export function SetupCard({
                   kind="quiet"
                   size={PHONE ? "lg" : "md"}
                   label={COPY.skip}
-                  accessibilityLabel={`${COPY.skip}: ${view.title}`}
+                  accessibilityLabel={COPY.skipNamed(view.title)}
                   disabled={disabled}
                   onPress={() => onSkip(id)}
                   testID={`setup-skip-${id}`}
@@ -104,6 +106,7 @@ export function SetupCard({
 
 /** What Setup says once its last step is done while it is open: a success Alert, and the way to Family. */
 export function SetupDone({ onOpenFamily }: { onOpenFamily: () => void }) {
+  const COPY = setupCopy(useWords());
   return (
     <Alert tone="success" title={COPY.allDone.title} action={{ label: COPY.allDone.action, onPress: onOpenFamily, testID: "setup-open-family" }} testID="setup-all-done">
       {COPY.allDone.body}

@@ -46,5 +46,3 @@ export const NATIVE_LINE = { height: 1.1, baseline: 0.25 } as const;
 export function checkShieldAbove(line: { height: number; baseline: number }): number {
   return line.baseline + CHECK_SHIELD.foot + CHECK_SHIELD.height - line.height;
 }
-
-export const TAGLINE = "Family internet controls";

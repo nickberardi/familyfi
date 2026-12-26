@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useWords } from "@/i18n/WordsProvider";
 import { AppDataProvider } from "@/components/AppDataProvider";
 import { browserSignIn } from "@/components/SignInForm";
 import { AdminSignInStep, SetupFrame } from "@/components/setup/SetupFrame";
@@ -14,6 +15,7 @@ import { setupCta, setupStepError } from "@/lib/setup";
  * `password` is null once the household has a gateway; setup then needs a signed-in admin.
  */
 export function SetupFlow({ signedIn, password }: { signedIn: boolean; password: string | null }) {
+  const words = useWords();
   const [entered, setEntered] = useState(signedIn);
   const [wrote, setWrote] = useState(false);
   const [error, setError] = useState("");
@@ -28,19 +30,19 @@ export function SetupFlow({ signedIn, password }: { signedIn: boolean; password:
   }
 
   async function next() {
-    const problem = setupStepError(0, { wrote, connected: false, savedKey: false, host: "", apiKey: "", selectedNetworks: [], members: [] });
+    const problem = setupStepError(0, { wrote, connected: false, savedKey: false, host: "", apiKey: "", selectedNetworks: [], members: [] }, words);
     if (problem) return setError(problem);
     if (!password) return;
     setPending(true);
     setError("");
-    const failure = await browserSignIn(RECOVERY_USERNAME, password);
+    const failure = await browserSignIn(RECOVERY_USERNAME, password, words);
     setPending(false);
     if (failure) return setError(failure);
     setEntered(true);
   }
 
   return (
-    <SetupFrame step={0} error={error} pending={pending} cta={setupCta(0, false)} onNext={() => void next()}>
+    <SetupFrame step={0} error={error} pending={pending} cta={setupCta(0, false, undefined, words)} onNext={() => void next()}>
       <AdminSignInStep
         password={password}
         wrote={wrote}

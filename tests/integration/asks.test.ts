@@ -1164,8 +1164,8 @@ describe("asking for more time", () => {
       const [event] = await prisma().alertEvent.findMany({ where: { kind: "ask.new" } });
       const detail = event!.detail as { g: string };
       expect(detail).toEqual({ g: emma.id, n: "Emma", t: "Emma's iPad", a: "pause", e: expect.any(Number), i: answer.ask!.id });
-      expect(alertText("ask.new", detail)).toEqual({ title: "Emma asked to unblock Emma's iPad", body: "Open FamilyFi to answer." });
-      expect(askCard(detail as never, "UTC", new Date())).toMatchObject({ line: "Emma's iPad is blocked", title: "Emma asked to unblock Emma's iPad", asked: null, allow: null });
+      expect(alertText("ask.new", detail, null, ENGLISH)).toEqual({ title: "Emma asked to unblock Emma's iPad", body: "Open FamilyFi to answer." });
+      expect(askCard(detail as never, "UTC", new Date(), ENGLISH)).toMatchObject({ line: "Emma's iPad is blocked", title: "Emma asked to unblock Emma's iPad", asked: null, allow: null });
     });
 
     it("is not filed for a device a parent unblocked while its group is paused", async () => {
