@@ -29,8 +29,9 @@ export function weekdayName(day: number, width: "short" | "long", words: Words):
 }
 
 /**
- * "Dec 25, 2026", in the device's own time zone. English keeps following the device's region here
- * ("25 Dec 2026" on a British phone), as these dates did before other languages.
+ * "Dec 25, 2026", in the device's own time zone. In English it follows the device's whole locale,
+ * language included, as these dates did before other languages: "25 Dec 2026" on a British phone, and
+ * a German month on a German one, even in an English sentence. The German stage changes that.
  */
 export function dayText(iso: string, words: Words): string {
   return new Date(iso).toLocaleDateString(isEnglish(words) ? undefined : words.locale, { month: "short", day: "numeric", year: "numeric" });

@@ -105,8 +105,9 @@ describe("tables", () => {
       Object.entries(table).flatMap(([area, entries]) =>
         Object.entries(entries).map(([key, text]) => [`${area}.${key}`, (text.match(/\{\{\w+\}\}/g) ?? []).sort()]),
       );
+    const begun = Object.fromEntries(Object.entries(english).filter(([area]) => area in german));
     // In any order.
-    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat({ lengths: english.lengths, waits: english.waits })));
+    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(begun)));
   });
 });
 
