@@ -1,4 +1,4 @@
-import { nextClockOnDays, formatClock } from "./clock";
+import { WEEKDAY_NAMES, formatClock, nextClockOnDays, zonedFormat, zonedParts } from "./clock";
 import type { MeRoutineReport } from "./me-protection";
 import { routineStateAt, withoutExpired, type Routine, type RoutineOn, type RoutinePattern } from "./routine-pattern";
 import { isWindowActive } from "./rule-windows";
@@ -22,22 +22,28 @@ export type RoutinePhoneStatus =
   | { kind: "unmatched"; profileIds: string[] }
   /** FamilyFi Me was allowed in Screen Time as the child's own device, not through Family Sharing. */
   | { kind: "ownDevice" }
-  /** FamilyFi Me's notifications are off on the phone, so changes wait for the app to open. */
-  | { kind: "noNotices" };
+  /**
+   * FamilyFi can't tell the phone of a change, so changes wait for the app to open and nothing is known past `since`,
+   * when it last got the rules: FamilyFi Me's notifications are off on it, or the household's Alerts are off.
+   */
+  | { kind: "noNotices" | "alertsOff"; since: string };
 
 const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * What a parent sees of one phone's routine, most urgent first: its own device, refused rules,
- * unmatched profiles, notifications off, then applied or pending. A phone that never reported (or
+ * unmatched profiles, then one of: can't be told of changes, pending or applied. FamilyFi records no
+ * send it can't make, so a phone it can't tell never reads as applied. A phone that never reported (or
  * follows another house's rules) shows nothing. Applied when the report is no older than the last
- * send, compared in whole seconds (`appliedAt` is whole seconds); `timeZone` is the household's.
+ * send, compared in whole seconds (`appliedAt` is whole seconds); `timeZone` is the household's, and
+ * `alertsOff` whether its Alerts are off.
  */
 export function routinePhoneStatus(
   device: { routineSentAt: string | null; routineReport: MeRoutineReport | null },
   pattern: RoutinePattern,
   now: Date,
   timeZone: string,
+  alertsOff = false,
 ): RoutinePhoneStatus[] {
   const report = device.routineReport;
   if (!report) return [];
@@ -46,7 +52,7 @@ export function routinePhoneStatus(
   const refused = refusedRoutines(report.refused, pattern).map((routine) => routine.ruleId);
   if (refused.length) statuses.push({ kind: "refused", ruleIds: refused });
   if (report.unmatched.length) statuses.push({ kind: "unmatched", profileIds: report.unmatched });
-  if (report.notices !== "allowed") statuses.push({ kind: "noNotices" });
+  if (report.notices !== "allowed" || alertsOff) return [...statuses, { kind: report.notices !== "allowed" ? "noNotices" : "alertsOff", since: report.appliedAt }];
   const appliedAt = Date.parse(report.appliedAt);
   const sentAt = device.routineSentAt ? Math.floor(Date.parse(device.routineSentAt) / 1000) * 1000 : null;
   if (sentAt !== null && appliedAt < sentAt) {
@@ -107,7 +113,7 @@ export type RoutineCardView = {
 
 /**
  * The card's view of the child's FamilyFi Me phones: each phone's statuses in words, then the
- * still-on line once. `child` is the child's name as the household shows it; a phone goes by its own name.
+ * still-on line once, unless none of the phones that reported can be told of a change. `child` is the child's name as the household shows it; a phone goes by its own name.
  */
 export function routineCardView(input: {
   child: string;
@@ -116,13 +122,18 @@ export function routineCardView(input: {
   pattern: RoutinePattern;
   now: Date;
   timeZone: string;
+  /** The household's Alerts are off in Settings, so FamilyFi tells no phone of a change. */
+  alertsOff?: boolean;
 }): RoutineCardView {
-  const { child, pattern, now, timeZone } = input;
+  const { child, pattern, now, timeZone, alertsOff } = input;
   const words = SCREEN_TIME_COPY.routine;
   const view: RoutineCardView = { alerts: [], lines: [], unmatched: [] };
   const nameOf = (ruleId: string) => pattern.routines.find((routine) => routine.ruleId === ruleId)?.name;
+  let reported = 0;
+  let untold = 0;
   for (const phone of input.phones) {
-    const statuses = routinePhoneStatus({ routineReport: phone.routineReport ?? null, routineSentAt: phone.routineSentAt ?? null }, phone.pattern ?? pattern, now, timeZone);
+    const statuses = routinePhoneStatus({ routineReport: phone.routineReport ?? null, routineSentAt: phone.routineSentAt ?? null }, phone.pattern ?? pattern, now, timeZone, alertsOff);
+    if (phone.routineReport) reported += 1;
     const id = phone.id;
     for (const status of statuses) {
       switch (status.kind) {
@@ -139,7 +150,12 @@ export function routineCardView(input: {
           for (const profileId of status.profileIds) if (!view.unmatched.includes(profileId)) view.unmatched.push(profileId);
           break;
         case "noNotices":
-          view.lines.push({ text: words.noNotices(phone.displayName, child), testID: `routine-no-notices-${id}` });
+          untold += 1;
+          view.lines.push({ text: words.noNotices(phone.displayName, lastGot(status.since, now, timeZone), child), testID: `routine-no-notices-${id}` });
+          break;
+        case "alertsOff":
+          untold += 1;
+          view.lines.push({ text: words.alertsOff(phone.displayName, lastGot(status.since, now, timeZone), child), testID: `routine-alerts-off-${id}` });
           break;
         case "pending":
           view.lines.push({ text: words.pending(phone.displayName, formatClock(new Date(status.since), timeZone), child), testID: `routine-pending-${id}` });
@@ -153,9 +169,25 @@ export function routineCardView(input: {
       }
     }
   }
-  const stillOn = routineStillOnLine(pattern, now, timeZone);
+  const stillOn = reported > 0 && untold === reported ? null : routineStillOnLine(pattern, now, timeZone);
   if (stillOn) view.lines.push({ text: stillOn, testID: "routine-still-on" });
   return view;
+}
+
+const MONTH_DAY: Intl.DateTimeFormatOptions = { month: "long", day: "numeric" };
+
+/** "at 4:29 PM" today, "yesterday at 4:29 PM", "on Monday at 4:29 PM" within the week, then "on December 12 at 4:29 PM". */
+function lastGot(iso: string, now: Date, timeZone: string): string {
+  const then = new Date(iso);
+  const day = (date: Date) => {
+    const parts = zonedParts(date, timeZone);
+    return Date.UTC(parts.year, parts.month - 1, parts.day) / DAY_MS;
+  };
+  const ago = day(now) - day(then);
+  const at = `at ${formatClock(then, timeZone)}`;
+  if (ago <= 0) return at;
+  if (ago === 1) return `yesterday ${at}`;
+  return `on ${ago < 7 ? WEEKDAY_NAMES[zonedParts(then, timeZone).weekday] : zonedFormat(MONTH_DAY, timeZone).format(then)} ${at}`;
 }
 
 function listNames(items: string[]): string {

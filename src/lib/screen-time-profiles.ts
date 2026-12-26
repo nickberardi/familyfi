@@ -267,7 +267,10 @@ export const SCREEN_TIME_COPY = {
     ownDeviceTitle: (phone: string) => `${phone} isn’t in your Family Sharing`,
     ownDeviceBody: (child: string) =>
       `FamilyFi Me was allowed in Screen Time as ${child}’s own device, so the apps you choose don’t reach it. Add ${child} to Family Sharing as a child, then allow FamilyFi Me again on that phone.`,
-    noNotices: (phone: string, child: string) => `Notifications from FamilyFi Me are off on ${phone}. Changes reach it when ${child} opens the app.`,
+    /** `when`: "at 4:29 PM", "yesterday at 4:29 PM". This and `alertsOff` approved by Nick, 2026-12-25. */
+    noNotices: (phone: string, when: string, child: string) =>
+      `Notifications from FamilyFi Me are off on ${phone}. It last got the rules ${when}, and gets changes when ${child} opens the app.`,
+    alertsOff: (phone: string, when: string, child: string) => `Alerts are off in Settings. ${phone} last got the rules ${when}, and gets changes when ${child} opens FamilyFi Me.`,
     stillOn: (lifted: string, on: string, several: boolean) => `${lifted} paused. ${on} ${several ? "are" : "is"} still on.`,
   },
   alwaysAllowed: {

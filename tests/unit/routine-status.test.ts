@@ -67,7 +67,7 @@ describe("routinePhoneStatus", () => {
       NOW,
       ZONE,
     );
-    expect(statuses.map((status) => status.kind)).toEqual(["ownDevice", "refused", "unmatched", "noNotices", "applied"]);
+    expect(statuses.map((status) => status.kind)).toEqual(["ownDevice", "refused", "unmatched", "noNotices"]);
     expect(statuses[1]).toEqual({ kind: "refused", ruleIds: ["homework"] });
     expect(statuses[2]).toEqual({ kind: "unmatched", profileIds: ["study"] });
   });
@@ -144,10 +144,40 @@ describe("routineCardView", () => {
     ]);
   });
 
-  it("says when FamilyFi Me's notifications are off", () => {
-    expect(view({ routineReport: report({ notices: "denied" }), routineSentAt: null }).lines[0]).toEqual({
-      text: "Notifications from FamilyFi Me are off on Sam’s iPhone. Changes reach it when Sam opens the app.",
-      testID: "routine-no-notices-p1",
+  describe("a phone FamilyFi can't tell of a change", () => {
+    const seen = (appliedAt: string, notices: MeRoutineReport["notices"] = "denied") => ({ ...phone, routineReport: report({ appliedAt, notices }), routineSentAt: "2027-01-01T00:00:00.000Z" });
+    const lines = (device: ReturnType<typeof seen>, alertsOff = false, using = pattern) => routineCardView({ child: "Sam", phones: [device], pattern: using, now: NOW, timeZone: ZONE, alertsOff }).lines;
+
+    it("with its notifications off, says when it last got the rules and never that one is on", () => {
+      expect(lines(seen("2027-01-04T21:29:00.000Z"))).toEqual([
+        { text: "Notifications from FamilyFi Me are off on Sam’s iPhone. It last got the rules at 4:29 PM, and gets changes when Sam opens the app.", testID: "routine-no-notices-p1" },
+      ]);
+    });
+
+    it("with the household's Alerts off, says that instead", () => {
+      expect(lines(seen("2027-01-04T21:29:00.000Z", "allowed"), true)).toEqual([
+        { text: "Alerts are off in Settings. Sam’s iPhone last got the rules at 4:29 PM, and gets changes when Sam opens FamilyFi Me.", testID: "routine-alerts-off-p1" },
+      ]);
+    });
+
+    it("says one line with both off, and none of a change sent before", () => {
+      expect(lines({ ...seen("2027-01-04T21:29:00.000Z"), routineSentAt: "2027-01-05T02:00:00.000Z" }, true).map((line) => line.testID)).toEqual(["routine-no-notices-p1"]);
+    });
+
+    it("names the day when it wasn't today, on the household's clock", () => {
+      const when = (appliedAt: string) => /last got the rules (.*), and gets/.exec(lines(seen(appliedAt))[0]!.text)?.[1];
+      // 12:30 AM on Monday in New York, then 11:30 PM on Sunday.
+      expect(when("2027-01-04T05:30:00.000Z")).toBe("at 12:30 AM");
+      expect(when("2027-01-04T04:30:00.000Z")).toBe("yesterday at 11:30 PM");
+      expect(when("2026-12-30T01:00:00.000Z")).toBe("on Tuesday at 8:00 PM");
+      expect(when("2026-12-29T01:00:00.000Z")).toBe("on December 28 at 8:00 PM");
+    });
+
+    it("leaves out that a rule is still on, unless another phone has the latest change", () => {
+      const lifted: RoutinePattern = { ...pattern, overrides: [{ kind: "lift", ruleId: "homework", until: null }] };
+      expect(lines(seen("2027-01-04T21:29:00.000Z"), false, lifted).map((line) => line.testID)).toEqual(["routine-no-notices-p1"]);
+      const both = [seen("2027-01-04T21:29:00.000Z"), { id: "p2", displayName: "Sam’s iPad", routineReport: report(), routineSentAt: null }];
+      expect(routineCardView({ child: "Sam", phones: both, pattern: lifted, now: NOW, timeZone: ZONE }).lines.map((line) => line.testID)).toEqual(["routine-no-notices-p1", "routine-applied-p2", "routine-still-on"]);
     });
   });
 });
