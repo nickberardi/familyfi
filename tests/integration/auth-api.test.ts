@@ -328,6 +328,15 @@ describe("sign-in throttling on the public demo", () => {
     for (let i = 0; i < LOGIN_MAX_FAILURES; i++) await authenticate("admin", "wrong-password", ip);
   }
 
+  it("asks for both fields when one is blank, and counts no failure", async () => {
+    for (const [username, password] of [["  ", PASSWORD], ["admin", ""]]) {
+      const { response } = await browserLogin(username, password);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: "invalid_request", message: "Username and password are required." } });
+    }
+    expect(await prisma().loginAttempt.count()).toBe(0);
+  });
+
   it("lets other visitors in after one address fails the shared login repeatedly", async () => {
     process.env.FAMILYFI_MODE = "demo";
     await failFrom("203.0.113.1");
