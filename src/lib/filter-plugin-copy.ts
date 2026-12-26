@@ -2,75 +2,83 @@
  * Words for Settings → Content filtering and its switch page: which filtering service runs the
  * household's filter rules, and what switching to the other one does to each rule.
  */
-import { ENGLISH } from "@/i18n/words";
-import { ruleEditorCopy } from "@/lib/rule-editor";
+import type { Words } from "@/i18n/words";
 
 export type FilterPluginName = "unifi" | "cybersecure";
 
-export const FILTER_PLUGIN_NAMES: Record<FilterPluginName, string> = { unifi: "UniFi Network", cybersecure: "CyberSecure" };
+/** The services' own names, the same in every language. */
+export const FILTER_PLUGIN_NAMES: Record<FilterPluginName, string> = { unifi: "UniFi Network", cybersecure: "CyberSecure" }; // not shown: product names, the same in every language
 
-export const FILTER_PLUGIN_COPY = {
-  title: "Content filtering",
-  sub: "FamilyFi sends your filter rules to one filtering service at a time",
-  back: "Settings",
-  /** The Gateway tab's card. */
-  cardSub: "Which service runs your filter rules.",
-  cardInUse: (name: string) => `${name} runs your filter rules.`,
-  open: "Choose filtering service",
-  servicesTitle: "Filtering services",
-  servicesSub: "Switching shows you what happens to each rule before anything changes. All internet rules, pauses and windows stay on your gateway either way.",
-  inUse: "In use",
-  switchTo: (name: string) => `Switch to ${name}`,
-  rows: { filters: "What it filters", needs: "You need", gateway: "Your gateway" },
-  filters: {
-    unifi: "Adult sites, ads, app categories, single apps and Safe Search",
-    cybersecure: "Everything UniFi Network does, and 114 more categories, such as Gambling, Phishing and Social networks",
-  },
-  needs: {
-    unifi: "Nothing else",
-    cybersecure: "A CyberSecure subscription on your gateway",
-  },
-  detected: {
-    always: "Built in",
-    yes: "Shows CyberSecure",
-    no: "Doesn’t show CyberSecure",
-    unknown: "FamilyFi couldn’t check",
-  },
-  loadFailed: "FamilyFi couldn’t load your filtering service.",
-  retry: "Try again",
-} as const;
+export function filterPluginCopy({ t }: Words) {
+  return {
+    title: t("settings.filterServiceTitle"),
+    sub: t("settings.filterServiceSub"),
+    back: t("settings.filterServiceBack"),
+    /** The Gateway tab's card. */
+    cardSub: t("settings.filterServiceCardSub"),
+    cardInUse: (service: string) => t("settings.filterServiceCardInUse", { service }),
+    open: t("settings.filterServiceOpen"),
+    servicesTitle: t("settings.filterServices"),
+    servicesSub: t("settings.filterServicesSub"),
+    inUse: t("settings.filterServiceInUse"),
+    switchTo: (service: string) => t("settings.filterServiceSwitchTo", { service }),
+    rows: { filters: t("settings.filterServiceFilters"), needs: t("settings.filterServiceNeeds"), gateway: t("settings.filterServiceGateway") },
+    filters: {
+      unifi: t("settings.filterServiceFiltersUnifi"),
+      cybersecure: t("settings.filterServiceFiltersCybersecure"),
+    },
+    needs: {
+      unifi: t("settings.filterServiceNeedsUnifi"),
+      cybersecure: t("settings.filterServiceNeedsCybersecure"),
+    },
+    detected: {
+      always: t("settings.filterServiceBuiltIn"),
+      yes: t("settings.filterServiceDetected"),
+      no: t("settings.filterServiceNotDetected"),
+      unknown: t("settings.filterServiceUnknown"),
+    },
+    loadFailed: t("settings.filterServiceLoadFailed"),
+    retry: t("settings.filterServiceRetry"),
+  } as const;
+}
 
-export const FILTER_SWITCH_COPY = {
-  back: "Content filtering",
-  title: (name: string) => `Switch to ${name}`,
-  sub: "Your rules stay as they are, and their gateway filters change in place",
-  alreadyInUse: (name: string) => `${name} already runs your filter rules.`,
-  rulesTitle: "Your rules",
-  /** How many rules carry over, and whether any then filters nothing: never "no group goes unfiltered" when one does. */
-  rulesSub: (total: number, changed: number, filteringNothing: number, service: string) => {
-    if (total === 0) return "You have no filter rules yet.";
-    const carry =
-      changed === 0
-        ? total === 1
-          ? "Your rule carries over as it is"
-          : `All ${total} rules carry over as they are`
-        : total === 1
-          ? "Your rule changes"
-          : changed === total
-            ? `All ${total} rules change`
-            : `${total - changed} of ${total} rules carry over as they are`;
-    if (filteringNothing === 0) return `${carry}, and no group goes unfiltered.`;
-    const who = total === 1 ? "It filters" : filteringNothing === 1 ? "1 rule filters" : `${filteringNothing} rules filter`;
-    return `${carry}. ${who} nothing on ${service} until you change ${filteringNothing === 1 ? "it" : "them"}.`;
-  },
-  notDetectedTitle: "Your gateway doesn’t show CyberSecure",
-  notDetected: "If it doesn’t have it, it may refuse CyberSecure’s categories, and Sync shows which rules it refused.",
-  unknownTitle: "FamilyFi couldn’t tell whether your gateway has CyberSecure",
-  carriesOver: "Carries over.",
-  notOffered: (service: string, names: string) => `${names}: not offered by ${service}. Kept on the rule, not filtered.`,
-  filtersNothing: (service: string) => `Filters nothing on ${service} until you change it.`,
-  changes: `${ruleEditorCopy(ENGLISH).writes.title}:`,
-  switching: "Switching…",
-  done: (name: string) => `${name} now runs your filter rules.`,
-  loadFailed: "FamilyFi couldn’t check your rules.",
-} as const;
+export function filterSwitchCopy({ t }: Words) {
+  return {
+    back: t("settings.filterSwitchBack"),
+    title: (service: string) => t("settings.filterServiceSwitchTo", { service }),
+    sub: t("settings.filterSwitchSub"),
+    alreadyInUse: (service: string) => t("settings.filterSwitchAlreadyInUse", { service }),
+    rulesTitle: t("settings.filterSwitchRules"),
+    /**
+     * How many rules carry over, and whether any then filters nothing: never "no group goes unfiltered"
+     * when one does. A rule that filters nothing is one that changes, so `filteringNothing` is at most
+     * `changed`, and `changed` at most `total`.
+     */
+    rulesSub: (total: number, changed: number, filteringNothing: number, service: string) => {
+      if (total === 0) return t("settings.filterSwitchNoRules");
+      if (total === 1) {
+        if (filteringNothing > 0) return t("settings.filterSwitchOneNothing", { service });
+        return changed === 0 ? t("settings.filterSwitchOneCarries") : t("settings.filterSwitchOneChanges");
+      }
+      const carried = total - changed;
+      if (filteringNothing > 0) {
+        return carried === 0
+          ? t("settings.filterSwitchAllChangeNothing", { count: filteringNothing, total, service })
+          : t("settings.filterSwitchSomeCarryNothing", { count: filteringNothing, carried, total, service });
+      }
+      if (changed === 0) return t("settings.filterSwitchAllCarry", { count: total });
+      return carried === 0 ? t("settings.filterSwitchAllChange", { count: total }) : t("settings.filterSwitchSomeCarry", { count: total, carried });
+    },
+    notDetectedTitle: t("settings.filterSwitchNotDetectedTitle"),
+    notDetected: t("settings.filterSwitchNotDetected"),
+    unknownTitle: t("settings.filterSwitchUnknownTitle"),
+    carriesOver: t("settings.filterSwitchCarriesOver"),
+    notOffered: (service: string, names: string) => t("settings.filterSwitchNotOffered", { names, service }),
+    filtersNothing: (service: string) => t("settings.filterSwitchFiltersNothing", { service }),
+    /** The rule form's own title for this list (`ruleEditorCopy(words).writes.title`), leading into it. */
+    changes: t("settings.filterSwitchChanges"),
+    switching: t("settings.filterSwitchSwitching"),
+    done: (service: string) => t("settings.filterSwitchDone", { service }),
+    loadFailed: t("settings.filterSwitchLoadFailed"),
+  } as const;
+}

@@ -3,7 +3,10 @@
  * rules that then filter nothing, and never says no group goes unfiltered when one does.
  */
 import { describe, expect, it } from "vitest";
-import { FILTER_SWITCH_COPY as SWITCH } from "@/lib/filter-plugin-copy";
+import { ENGLISH } from "@/i18n/words";
+import { filterSwitchCopy } from "@/lib/filter-plugin-copy";
+
+const SWITCH = filterSwitchCopy(ENGLISH);
 
 describe("the switch page's summary", () => {
   it("says every rule carries over when none changes", () => {
