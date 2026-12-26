@@ -101,11 +101,15 @@ describe("native string files", () => {
     /** What Java's and Foundation's formatters do with `%1$s`, `%1$@`, `%1$d` and `%%`. */
     const printf = (format: string, values: unknown[]) =>
       format.replace(/%(?:(\d)\$(?:s|d|@|lld)|%)/g, (_, index) => (index ? String(values[Number(index) - 1]) : "%"));
-    /** Android's reading of a resource's content. */
-    const resource = (name: string) => {
-      const content = new RegExp(`name="${name}"[^>]*>(?:\\s*<item quantity="one">[^]*?</item>\\s*<item quantity="other">)?([^<]*)<`).exec(android)![1]!;
-      return content.replaceAll("&lt;", "<").replaceAll("&amp;", "&").replace(/\\(?:u0020|(.))/g, (_, char) => (char === undefined ? " " : char === "n" ? "\n" : char));
-    };
+    /** Each resource's content as Android reads it, by name: searching the file for every entry took seconds. */
+    const resources = new Map(
+      [...android.matchAll(/<(?:string|plurals) name="(\w+)"[^>]*>(?:\s*<item quantity="one">[^]*?<\/item>\s*<item quantity="other">)?([^<]*)</g)].map(
+        ([, name, content]): [string, string] => [
+          name!,
+          content!.replaceAll("&lt;", "<").replaceAll("&amp;", "&").replace(/\\(?:u0020|(.))/g, (_, char) => (char === undefined ? " " : char === "n" ? "\n" : char)),
+        ],
+      ),
+    );
     for (const typed of ["{{count}}", "50% & <b>", "'", "%1$s %@", "\\n\"$1"]) {
       for (const [key, names] of entries) {
         if (key.startsWith("countries.")) continue;
@@ -114,7 +118,7 @@ describe("native string files", () => {
         const shown = t(key, Object.fromEntries(names.map((name, index) => [name, values[index]])));
         const { en } = strings[key].localizations;
         const catalog = ((en.substitutions?.count ?? en).variations?.plural.other ?? en).stringUnit.value;
-        const xml = resource(`familyfi_${key.replace(".", "_")}`);
+        const xml = resources.get(`familyfi_${key.replace(".", "_")}`)!;
         // An entry without values is never formatted.
         expect(names.length ? printf(catalog, values) : catalog, key).toBe(shown);
         expect(names.length ? printf(xml, values) : xml, key).toBe(shown);
