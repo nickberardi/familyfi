@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import type { PendingEnrollment } from "@/lib/companion-pairing";
 import { pendingHouseholdNote, pendingHouseholdSections, trustExplanation } from "@/lib/companion-setup";
 import type { ConnectionRoute } from "@/lib/types";
@@ -30,7 +31,7 @@ const pending = (endpoint: ConnectionRoute): PendingEnrollment => ({
 
 describe("confirming a household", () => {
   it("groups what the code said (the key kept secret) and what a pinned household proved", () => {
-    expect(pendingHouseholdSections(pending(route))).toEqual([
+    expect(pendingHouseholdSections(pending(route), ENGLISH)).toEqual([
       {
         title: "Found in pairing code",
         rows: [
@@ -48,14 +49,14 @@ describe("confirming a household", () => {
         ],
       },
     ]);
-    expect(pendingHouseholdNote(pending(route))).toBe("The server identity and certificate matched the pairing code.");
-    expect(trustExplanation(pending(route))).toMatch(/^FamilyFi issues its own certificate\. Trusting it pins this fingerprint/);
+    expect(pendingHouseholdNote(pending(route), ENGLISH)).toBe("The server identity and certificate matched the pairing code.");
+    expect(trustExplanation(pending(route), ENGLISH)).toMatch(/^FamilyFi issues its own certificate\. Trusting it pins this fingerprint/);
   });
 
   it("shows no certificate for a system-trusted route, and says ordinary HTTPS validation applies", () => {
     const system = { ...route, transport: "cloudflare" as const, trustMode: "system" as const, spkiSha256: null };
-    expect(pendingHouseholdSections(pending(system))[1]!.rows.map((row) => row.label)).toEqual(["Household", "Instance", "Key fingerprint"]);
-    expect(pendingHouseholdNote(pending(system))).toMatch(/passed HTTPS validation/);
-    expect(trustExplanation(pending(system))).toMatch(/^This route uses ordinary HTTPS validation\./);
+    expect(pendingHouseholdSections(pending(system), ENGLISH)[1]!.rows.map((row) => row.label)).toEqual(["Household", "Instance", "Key fingerprint"]);
+    expect(pendingHouseholdNote(pending(system), ENGLISH)).toMatch(/passed HTTPS validation/);
+    expect(trustExplanation(pending(system), ENGLISH)).toMatch(/^This route uses ordinary HTTPS validation\./);
   });
 });

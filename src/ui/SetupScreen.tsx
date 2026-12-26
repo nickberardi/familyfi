@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import {
-  SETUP_ACTIONS,
   SETUP_PROGRESS,
+  setupActions,
   type SetupProgressStep,
 } from "@/lib/companion-setup";
 
@@ -118,31 +119,34 @@ function SetupHeader({
   top: number;
 }) {
   const ui = useUI();
+  const words = useWords();
+  const { t } = words;
+  const { back } = setupActions(words);
   const index = SETUP_PROGRESS.indexOf(step);
   return (
     <View style={[styles.header, { paddingTop: top + 20 }]}>
       {onBack ? (
         <Pressable
           role="button"
-          aria-label={SETUP_ACTIONS.back}
+          aria-label={back}
           onPress={onBack}
           testID="setup-back"
           style={({ pressed }) => [styles.back, pressed && { opacity: PRESS_OPACITY }]}
         >
           <ui.Icon name="caret-left" size={15} color={SETUP.ink} />
           <Text style={[styles.body, { color: SETUP.ink }]}>
-            {SETUP_ACTIONS.back}
+            {back}
           </Text>
         </Pressable>
       ) : null}
       <View style={styles.spacer} />
       <View
         role="progressbar"
-        aria-label="Setup progress"
+        aria-label={t("child.setupProgress")}
         aria-valuemin={1}
         aria-valuemax={SETUP_PROGRESS.length}
         aria-valuenow={index + 1}
-        aria-valuetext={`Step ${index + 1} of ${SETUP_PROGRESS.length}`}
+        aria-valuetext={t("child.setupStep", { step: index + 1, steps: SETUP_PROGRESS.length })}
         style={styles.progress}
       >
         {SETUP_PROGRESS.map((name, at) => (
