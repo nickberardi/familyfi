@@ -68,15 +68,23 @@ export async function assertDocumentedResponse(method: string, pathTemplate: str
   }
 }
 
+/** What is wrong with an answer's language headers, given the headers the contract lists for it. Each is compared on its own. */
+export function languageHeaderProblems(documented: Record<string, unknown>, response: Response): string[] {
+  const headers = [
+    ["Content-Language", "Content-Language" in documented, response.headers.has("content-language")],
+    ["Vary: Accept-Language", "Vary" in documented, /\bAccept-Language\b/i.test(response.headers.get("vary") ?? "")],
+  ] as const;
+  return headers.filter(([, listed, sent]) => listed !== sent).map(([name, listed]) => `${name} is ${listed ? "documented but not sent" : "sent but not documented"}`);
+}
+
 /** Content-Language, and Accept-Language in Vary: documented where the handler sends them, and only there. */
-function assertLanguageHeaders(method: string, pathTemplate: string, response: Response): void {
+export function assertLanguageHeaders(method: string, pathTemplate: string, response: Response, request?: Request): void {
   const documented = spec.paths[pathTemplate]?.[method.toLowerCase()]?.responses?.[String(response.status)];
   const headers = (documented?.$ref ? lookup(documented.$ref) : documented)?.headers ?? {};
-  const named = "Content-Language" in headers && "Vary" in headers;
-  const sent = response.headers.has("content-language") && /\bAccept-Language\b/.test(response.headers.get("vary") ?? "");
   // Health's 200 sends them only with `gateway=true`, and its description says so.
-  if (named === sent || (named && pathTemplate === "/api/v1/health")) return;
-  throw new Error(`${method} ${pathTemplate} → ${response.status}: Content-Language and Vary are ${named ? "documented but not sent" : "sent but not documented"}.`);
+  const plainHealth = pathTemplate === "/api/v1/health" && response.status === 200 && (!request || new URL(request.url).searchParams.get("gateway") !== "true");
+  const problems = languageHeaderProblems(plainHealth ? {} : headers, response);
+  if (problems.length) throw new Error(`${method} ${pathTemplate} → ${response.status}: ${problems.join("; ")}.`);
 }
 
 /** A route handler that checks each response it returns before handing it back. */
@@ -88,7 +96,7 @@ export function checkedHandler<Args extends unknown[]>(
   return async (...args) => {
     const response = await handler(...args);
     await assertDocumentedResponse(method, pathTemplate, response);
-    assertLanguageHeaders(method, pathTemplate, response);
+    assertLanguageHeaders(method, pathTemplate, response, args[0] instanceof Request ? args[0] : undefined);
     return response;
   };
 }

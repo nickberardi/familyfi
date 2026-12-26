@@ -675,6 +675,11 @@
         "contracts"
       ]
     },
+    "tests/unit/openapi-language-headers.test.ts": {
+      "categories": [
+        "contracts"
+      ]
+    },
     "tests/unit/http-language.test.ts": {
       "categories": [
         "contracts"
