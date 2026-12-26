@@ -74,9 +74,9 @@ Tasks 4 to 9 can be done in any order. Between PRs 1 and 8 the apps need no chan
 **Interfaces:**
 - Produces:
   - `type DeviceKind = "tv" | "phone" | "tablet" | "watch" | "computer" | "speaker" | "printer" | "console" | "network" | "unknown"` and `deviceKind(hostname: string | null): DeviceKind`; `deviceKindLabel` stays and reads it
-  - `groupHeaderActions(...)`'s `action` gains `kind: "block" | "unblock" | "moreTime" | "resume"`
+  - `unblocks(action): boolean` in `group-actions.ts`, from the action's `run` (`unblock`, `unblockNow`, `pauseRule`); no field is added, so the vectors stay as they are
   - each group in `NAV` gains `id`, its title today in lower case (`"household"`); `navItems(id, counts)` and `navGroupBadge(id, counts, skip)` take it in place of the title
-  - `SuggestedRule` gains `id: "bedtime" | "homework" | "dinner" | "schoolMornings"`; `suggestedRuleId(name: string): SuggestedRule["id"] | null`; `CreatedRules` is keyed by that id
+  - `SuggestedRule` gains `id: "childrensBedtime" | "teensBedtime" | "homework" | "dinner" | "schoolMornings"`; `suggestedRuleId(name: string): SuggestedRule["id"] | null`; `CreatedRules` is keyed by that id
   - `windowSign(name: string): "moon" | "book" | null` in `ask-alert.ts`, replacing `WINDOW_SIGNS`
 
 - [ ] **Step 1: Write the failing tests**
@@ -84,14 +84,14 @@ Tasks 4 to 9 can be done in any order. Between PRs 1 and 8 the apps need no chan
 ```ts
 expect(deviceKind("Kids iPad")).toBe("tablet");
 expect(deviceKind(null)).toBe("unknown");
-expect(groupHeaderActions(pausedGroup, [], zone, now).action.kind).toBe("unblock");
+expect(unblocks(groupHeaderActions(pausedGroup, [], zone, now).action)).toBe(true);
 // A family's own words never steer the code.
 const named = { ...tvRule, name: "Unblock" };
-expect(groupHeaderActions(openGroup, [named], zone, now).action.kind).toBe("block");
+expect(unblocks(groupHeaderActions(openGroup, [named], zone, now).action)).toBe(false);
 expect(navItems("household", { setupSteps: 2 })[0]).toBe(SETUP_NAV_ITEM);
-expect(suggestedRuleId("Bedtime")).toBe("bedtime");
+expect(suggestedRuleId("Children’s bedtime")).toBe("childrensBedtime");
 expect(suggestedRuleId("Sam's bedtime")).toBeNull();
-expect(existingSuggestedRules([{ id: "r1", name: "Bedtime" }])).toEqual({ bedtime: { id: "r1", groupIds: [] } });
+expect(existingSuggestedRules([{ id: "r1", name: "Homework" }])).toEqual({ homework: { id: "r1", groupIds: [] } });
 ```
 
 - [ ] **Step 2: Run them:** `scripts/test.py run tests/unit/label-free-logic.test.ts`. Expected: FAIL.
@@ -100,7 +100,7 @@ expect(existingSuggestedRules([{ id: "r1", name: "Bedtime" }])).toEqual({ bedtim
 | Where | Now reads | Then reads |
 | --- | --- | --- |
 | `device-list.ts` `NOT_A_COMPUTER`, `paired-app.ts` `PHONE_KINDS`, `checkup.ts` about 298 | `deviceKindLabel` | `deviceKind` |
-| `group-ask.ts` about 121, `group-card-status.ts` about 46 | `action.label` | `action.kind` |
+| `group-ask.ts` about 121, `group-card-status.ts` about 46 | `action.label` | `unblocks(action)` |
 | `group-schedule.ts` about 138 | `days === "Every day"` | whether the window has all seven days |
 | `nav.ts` about 125 to 133, `SetupHousehold.tsx` about 65 | the title or label | the group's or row's `id` |
 | `setup.ts` about 341 | names as keys | `suggestedRuleId` |

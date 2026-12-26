@@ -162,7 +162,7 @@ Integration: for every GET in the authorization matrix that returns text, the En
 
 **Files:** Create `src/i18n/de/{time,devices,groups,rules,child,settings,connect,setup,shell,alerts,errors,countries}.json`, `scripts/i18n/countries.mjs`, `src/i18n/known-names.json`; Modify `src/lib/{setup,ask-alert}.ts`; Test `tests/unit/i18n-german.test.ts`, vectors
 
-**Interfaces:** Produces `known-names.json`: `Record<SuggestedRule["id"] | "homeworkTime", string[]>`, written by `pnpm run i18n` from every language's suggested names, plus the older English "Homework time"; `suggestedRuleId` and `windowSign` read it. `countries.mjs <language>` writes the names from Node's `Intl.DisplayNames`, which is CLDR.
+**Interfaces:** Produces `known-names.json`: `Record<SuggestedRule["id"] | "bedtime" | "homeworkTime", string[]>`, written by `pnpm run i18n` from every language's suggested names and its one-tap "Bedtime" window, plus the older English "Homework time"; `suggestedRuleId` and `windowSign` read it. `countries.mjs <language>` writes the names from Node's `Intl.DisplayNames`, which is CLDR.
 
 - [ ] **Step 1: Write the failing tests:**
   - `suggestedRuleId` finds each suggestion by its German name with an English reader, and by its English name with a German one, so running setup again in another language makes no second rule.
