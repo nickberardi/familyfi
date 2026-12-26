@@ -7,9 +7,9 @@
  * response shape to guess.
  */
 
-import type { Message } from "@/i18n/message";
+import { say, type Message } from "@/i18n/message";
 import { mapLimited } from "@/lib/concurrency";
-import { errorText } from "../message-error";
+import { errorText, MessageError } from "../message-error";
 import {
   RCODE_NXDOMAIN,
   RCODE_NOERROR,
@@ -73,13 +73,13 @@ const FILTERED_INFO_CODES = new Set([15, 16, 17]);
  * blocked and inflate the verdict.
  */
 export function isBlockedResponse(response: DnsResponse): boolean {
-  if (response.truncated) throw new Error("Truncated DNS response.");
+  if (response.truncated) throw new MessageError(say("errors.dnsReplyTruncated"));
   if (response.extendedError && FILTERED_INFO_CODES.has(response.extendedError.infoCode)) {
     return true;
   }
-  if (response.extendedError?.infoCode === 18) throw new Error("Resolver prohibited this query.");
+  if (response.extendedError?.infoCode === 18) throw new MessageError(say("errors.dnsQueryProhibited"));
   if (response.rcode !== RCODE_NOERROR && response.rcode !== RCODE_NXDOMAIN) {
-    throw new Error(`DNS query failed with RCODE ${response.rcode}.`);
+    throw new MessageError(say("errors.dnsQueryFailed", { code: response.rcode }));
   }
   if (response.rcode === RCODE_NXDOMAIN) return true;
   if (response.addresses.length === 0) return true;
@@ -120,10 +120,10 @@ export function dohResolver(input: {
         body: encodeQuery(domain, type, id),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`); // not shown: a DoH check's error isn't drawn
       const decoded = decodeResponse(new Uint8Array(await response.arrayBuffer()));
       // A mismatched id means this answer is not for the question we asked.
-      if (decoded.id !== id) throw new Error("Response id did not match the query.");
+      if (decoded.id !== id) throw new Error("Response id did not match the query."); // not shown: a DoH check's error isn't drawn
       return decoded;
     } finally {
       clearTimeout(timer);

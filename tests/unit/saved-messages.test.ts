@@ -73,6 +73,22 @@ const SAVED: Record<string, string[]> = {
   dnsTcpEnded: [],
   dnsReplyShort: [],
   dnsReplyOther: [],
+  dnsReplyTruncated: [],
+  dnsQueryProhibited: [],
+  dnsQueryFailed: ["code"],
+  dnsNameTruncated: [],
+  dnsPointerTruncated: [],
+  dnsLabelUnknown: [],
+  dnsOptionTruncated: [],
+  dnsExtendedErrorTruncated: [],
+  dnsOptionHeaderTruncated: [],
+  dnsHeaderShort: [],
+  dnsNotResponse: [],
+  dnsQuestionTruncated: [],
+  dnsRecordMissing: [],
+  dnsRecordTruncated: [],
+  dnsRecordDataTruncated: [],
+  dnsAddressLength: [],
 };
 
 const valuesOf = (text: string) => [...new Set([...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]!))].sort();
