@@ -7,21 +7,23 @@
  *   node scripts/i18n/check.mjs --accept <language> [<key>...]
  *                                   record the current English as what that language's text was made
  *                                   from, for the keys named (`waits.off`) or, with none, for all
+ *   node scripts/i18n/check.mjs --root <app folder> --moved <file>
+ *                                   fail on text in the files an app has moved, which `<file>` lists
+ *                                   by their paths in that folder; an app runs this from
+ *                                   `vendor/familyfi`, and its text is this repository's
  *
  * `src/i18n/fingerprints/<language>.json` holds that record, a hash for each entry, so a change to
  * the English shows which translations need another look. A region's files have none: they hold only
  * what differs from their language. `moved.json` lists the files whose text has moved; it only grows.
+ * `literals.mjs` says what counts as text.
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { literalText } from "./literals.mjs";
 import { entriesOf, LANGUAGES, readJson, readTable, regionsOf, valueNames } from "./text.mjs";
-
-/** TypeScript, loaded by `literalText`: most of a run's time, and accepting a translation needs none of it. */
-let ts;
 
 /** The names i18next's `t` reads as its own options (`TOptionsBase`); `count` is meant to be one. */
 const OPTIONS = new Set(
@@ -30,7 +32,7 @@ const OPTIONS = new Set(
 );
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const MOVED = readJson(path.join(import.meta.dirname, "moved.json"));
+const MOVED = path.join(import.meta.dirname, "moved.json");
 
 /** Every area's text in one language, as `[area.key, value]`, a plural form's suffix kept on its key. */
 function readText(text, language) {
@@ -90,10 +92,13 @@ function entryProblems(language, entries, english) {
   return [...entries].flatMap(([key, forms]) => {
     const source = english.get(key);
     const names = new Set(source && Object.values(source).flatMap(valueNames));
-    return Object.entries(forms).filter((each) => !isBlank(each)).flatMap(([form, value]) => {
+    return Object.entries(forms).flatMap((each) => {
+      const [form, value] = each;
       const where = `${language} ${formKey(key, form)}`;
       // An entry is either plain or a count in every language.
       if (!source || "text" in source !== (form === "text")) return [`${where}: not in English; remove it, or correct its key`];
+      // A blank is reported as such, or as missing.
+      if (isBlank(each)) return [];
       const used = valueNames(value);
       const unknown = used.filter((name) => !names.has(name));
       const lost = [...names].filter((name) => !used.includes(name));
@@ -139,54 +144,19 @@ function staleProblems(tag, entries, english, text) {
   });
 }
 
-/** Whether a node's text is for the code, not a person: a type, an import, a key, a class name. */
-function isForCode(node) {
-  const { parent } = node;
-  if (ts.isTypeNode(node) || ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return true;
-  // "use client"
-  if (ts.isExpressionStatement(node) && ts.isStringLiteral(node.expression)) return true;
-  if (ts.isJsxAttribute(node)) return /^(className|testID|data-testid)$/.test(node.name.getText());
-  if (ts.isStringLiteral(node) && (parent.name === node || (ts.isElementAccessExpression(parent) && parent.argumentExpression === node))) return true;
-  // The key in t("area.key") or words.t("area.key").
-  return ts.isCallExpression(parent) && parent.arguments[0] === node && /(^|\.)t$/.test(parent.expression.getText());
-}
-
-/** The text a node draws, with `{…}` for each value in it, or null when it is not text. */
-function textOf(node) {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-  if (ts.isTemplateExpression(node)) return node.head.text + node.templateSpans.map((span) => `{…}${span.literal.text}`).join("");
-  // JSX drops a line break and the indent around it.
-  if (ts.isJsxText(node)) return node.text.replace(/^\s*\n\s*|\s*\n\s*$/g, "");
-  return null;
-}
-
-/** The text a source file writes itself, as `{ line, text }`: a letter, and a space or a leading capital. */
-export function literalText(file, source) {
-  ts ??= createRequire(import.meta.url)("typescript");
-  const found = [];
-  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-  const visit = (node) => {
-    if (isForCode(node)) return;
-    const text = textOf(node);
-    if (text !== null && /\p{L}/u.test(text) && /\s|^\p{Lu}/u.test(text)) {
-      const start = ts.isJsxText(node) ? node.pos + node.text.search(/\S/) : node.getStart();
-      found.push({ line: parsed.getLineAndCharacterOfPosition(start).line + 1, text: text.trim().replace(/\s+/g, " ") });
-    }
-    ts.forEachChild(node, visit);
-  };
-  ts.forEachChild(parsed, visit);
-  return found;
-}
-
-function literalProblems(root) {
-  return MOVED.flatMap((name) => {
+/** Text written in the files `list` names, which are paths under `root`. */
+function literalProblems(root, list) {
+  const listed = path.relative(ROOT, list).startsWith("..") ? list : path.relative(ROOT, list);
+  return readJson(list).flatMap((name) => {
     const file = path.join(root, name);
-    if (!fs.existsSync(file)) return [`${name}: not found; if it was renamed, correct scripts/i18n/moved.json`];
+    if (!fs.existsSync(file)) return [`${name}: not found; if it was renamed, correct ${listed}`];
     return literalText(file, fs.readFileSync(file, "utf8")).map(
-      ({ line, text }) => `${name}:${line}: literal text "${text}"; move it to src/i18n and read it with t()`,
+      ({ line, text }) => `${name}:${line}: literal text "${text}"; move it to familyfi's src/i18n and read it from there`,
     );
   });
 }
+
+export { literalText };
 
 /** What is wrong with the text under `root`, a line each; empty when all is well. */
 export function problems(root, languages = LANGUAGES) {
@@ -197,10 +167,12 @@ export function problems(root, languages = LANGUAGES) {
     ...optionProblems(english),
     ...languages.flatMap((language) => {
       const { tag } = language;
+      // Blanks included, so that one for a key English lacks is named.
+      const written = tag === "en" ? english : entriesOf(Object.fromEntries(readText(text, tag)));
       const entries = tag === "en" ? english : readEntries(text, tag);
       return [
         ...missingProblems(language, entries, english),
-        ...entryProblems(tag, entries, english),
+        ...entryProblems(tag, written, english),
         ...(tag === "en" ? [] : staleProblems(tag, entries, english, text)),
         ...regionsOf(tag, text).flatMap((region) => [
           ...blankProblems(text, region, `remove it, so that the ${tag} text is used`),
@@ -208,7 +180,7 @@ export function problems(root, languages = LANGUAGES) {
         ]),
       ];
     }),
-    ...literalProblems(root),
+    ...literalProblems(root, MOVED),
   ];
 }
 
@@ -220,9 +192,13 @@ export function accept(root, language, named = [], languages = LANGUAGES) {
   const translated = languages.map(({ tag }) => tag).filter((tag) => tag !== "en");
   if (!translated.includes(language)) throw new Error(`${language} is not a translated language; choose from: ${translated.join(", ")}`);
   const text = path.join(root, "src/i18n");
+  // Every file is read before the record is written, so a malformed one leaves it as it was.
+  for (const file of fs.readdirSync(text, { recursive: true })) if (file.endsWith(".json")) readJson(path.join(text, file));
   const english = readEnglish(text);
   const entries = readEntries(text, language);
   const refused = named.flatMap((key) => {
+    const stem = key.replace(/_(zero|one|two|few|many|other)$/, "");
+    if (!english.has(key) && english.has(stem)) return [`${key} is one plural form; name ${stem}`];
     if (!english.has(key)) return [`${key} is not in English`];
     return entries.has(key) ? [] : [`${key} has no ${language} translation`];
   });
@@ -240,12 +216,13 @@ export function accept(root, language, named = [], languages = LANGUAGES) {
   return keys.filter((key) => after[key] !== before[key]);
 }
 
+const report = (found) => {
+  for (const line of found) console.error(line);
+  return found.length ? 1 : 0;
+};
+
 function run(language, keys, root) {
-  if (language === undefined) {
-    const found = problems(root);
-    for (const line of found) console.error(line);
-    return found.length ? 1 : 0;
-  }
+  if (language === undefined) return report(problems(root));
   const changed = accept(root, language, keys);
   const regionsWith = overrides(language, path.join(root, "src/i18n"));
   const names = changed.map((key) => (regionsWith(key) ? `${key} (read ${regionsWith(key)} too)` : key));
@@ -257,14 +234,19 @@ function run(language, keys, root) {
 export function main(args, root = ROOT) {
   let parsed;
   try {
-    parsed = parseArgs({ args, options: { accept: { type: "string" } }, allowPositionals: true });
-    if (parsed.values.accept === undefined && parsed.positionals.length) throw new Error("Keys go after --accept <language>");
+    const options = { accept: { type: "string" }, root: { type: "string" }, moved: { type: "string" } };
+    parsed = parseArgs({ args, options, allowPositionals: true });
+    const { accept, root: app, moved } = parsed.values;
+    if (accept === undefined && parsed.positionals.length) throw new Error("Keys go after --accept <language>");
+    if ((app === undefined) !== (moved === undefined)) throw new Error("--root and --moved go together");
+    if (app !== undefined && accept !== undefined) throw new Error("--accept records familyfi's own text; leave out --root");
   } catch (error) {
-    console.error(`${error.message}\nusage: check.mjs [--accept <language> [<key>...]]`);
+    console.error(`${error.message}\nusage: check.mjs [--accept <language> [<key>...] | --root <app folder> --moved <file>]`);
     return 2;
   }
   try {
-    return run(parsed.values.accept, parsed.positionals, root);
+    const { accept: language, root: app, moved } = parsed.values;
+    return app === undefined ? run(language, parsed.positionals, root) : report(literalProblems(app, moved));
   } catch (error) {
     console.error(error.message);
     return 2;
