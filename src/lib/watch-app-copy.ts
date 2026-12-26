@@ -1,3 +1,5 @@
+import type { PlainKey, Words } from "@/i18n/words";
+
 /**
  * The words a watch app shows, for familyfi-mobile's native watch apps: the Apple Watch (Swift) and
  * the Wear OS watch (Kotlin). Neither can run this TypeScript, so each keeps a copy and replays
@@ -9,56 +11,61 @@
 /** Which watch: an Apple Watch set up from an iPhone, or a Wear OS watch set up from an Android phone. */
 export type WatchPlatform = "apple" | "wear";
 
+/** Picks the entry written for the platform: each names its own watch and phone, so none is built from a noun. */
+function platformText(platform: WatchPlatform, { t }: Words): (apple: PlainKey, wear: PlainKey) => string {
+  return (apple, wear) => t(platform === "apple" ? apple : wear);
+}
+
 /** The platform's word for the watch, mid-sentence: Apple's product name, or the plain noun on Wear OS. */
-export function watchNoun(platform: WatchPlatform): string {
-  return platform === "apple" ? "Watch" : "watch";
+export function watchNoun(platform: WatchPlatform, words: Words): string {
+  return platformText(platform, words)("child.watchNounApple", "child.watchNounWear");
 }
 
 /** The platform's word for the phone that sets a watch up, mid-sentence. */
-export function watchPhoneNoun(platform: WatchPlatform): string {
-  return platform === "apple" ? "iPhone" : "phone";
+export function watchPhoneNoun(platform: WatchPlatform, words: Words): string {
+  return platformText(platform, words)("child.watchPhoneNounApple", "child.watchPhoneNounWear");
 }
 
 /** What the watch app says, on the given platform. */
-export function watchAppCopy(platform: WatchPlatform) {
-  const watch = watchNoun(platform);
-  const phone = watchPhoneNoun(platform);
+export function watchAppCopy(platform: WatchPlatform, words: Words) {
+  const { t } = words;
+  const on = platformText(platform, words);
   return {
-    title: "FamilyFi",
-    setupTitle: `Set up on ${phone}`,
-    setupBody: `Open FamilyFi on your ${phone}, then More → Watch.`,
-    signedOutTitle: "Signed out",
-    signedOutBody: `Set up this ${watch} again in FamilyFi on your ${phone}.`,
-    loading: "Checking FamilyFi",
-    offlineTitle: "Can't reach FamilyFi",
-    offlineBody: "Trying again…",
-    noGroups: `Choose groups in FamilyFi on your ${phone}.`,
-    notAvailable: "Not available",
-    applying: "Applying…",
-    stale: "Checking FamilyFi… Controls are off until it answers.",
-    rules: "Rules",
-    applied: "Applied.",
-    notApplied: "The change did not fully apply.",
-    superseded: "A newer change replaced this one.",
-    stillApplying: "Still applying. Check the group before trying again.",
-    unconfirmed: "Couldn't confirm the change. Check the group before trying again.",
-    unreachable: "Can't reach FamilyFi.",
-    signedOutError: `This ${watch} is signed out. Set it up again from the ${phone}.`,
-    notAllowed: `This ${watch} can't do that.`,
-    unexpected: "FamilyFi answered unexpectedly.",
-    refused: "FamilyFi refused the request.",
+    title: t("child.watchAppTitle"),
+    setupTitle: on("child.watchAppSetupApple", "child.watchAppSetupWear"),
+    setupBody: on("child.watchAppSetupBodyApple", "child.watchAppSetupBodyWear"),
+    signedOutTitle: t("child.watchAppSignedOut"),
+    signedOutBody: on("child.watchAppSignedOutBodyApple", "child.watchAppSignedOutBodyWear"),
+    loading: t("child.watchAppLoading"),
+    offlineTitle: t("child.watchAppOffline"),
+    offlineBody: t("child.watchAppOfflineBody"),
+    noGroups: on("child.watchAppNoGroupsApple", "child.watchAppNoGroupsWear"),
+    notAvailable: t("child.watchAppNotAvailable"),
+    applying: t("child.watchAppApplying"),
+    stale: t("child.watchAppStale"),
+    rules: t("child.watchAppRules"),
+    applied: t("child.watchAppApplied"),
+    notApplied: t("child.watchAppNotApplied"),
+    superseded: t("child.watchAppSuperseded"),
+    stillApplying: t("child.watchAppStillApplying"),
+    unconfirmed: t("child.watchAppUnconfirmed"),
+    unreachable: t("child.watchAppUnreachable"),
+    signedOutError: on("child.watchAppSignedOutErrorApple", "child.watchAppSignedOutErrorWear"),
+    notAllowed: on("child.watchAppNotAllowedApple", "child.watchAppNotAllowedWear"),
+    unexpected: t("child.watchAppUnexpected"),
+    refused: t("child.watchAppRefused"),
     // When this watch app and the server can't read each other (`api-compat.ts`); nothing else shows.
-    updateAppTitle: `Update FamilyFi on your ${phone}`,
-    updateAppBody: "Your FamilyFi server was updated, and this app can't work with it.",
-    updateServerTitle: "Your server needs an update",
-    updateServerBody: `Update it from FamilyFi on your ${phone} or computer.`,
+    updateAppTitle: on("child.watchAppUpdateAppApple", "child.watchAppUpdateAppWear"),
+    updateAppBody: t("child.watchAppUpdateAppBody"),
+    updateServerTitle: t("child.watchAppUpdateServer"),
+    updateServerBody: on("child.watchAppUpdateServerBodyApple", "child.watchAppUpdateServerBodyWear"),
     // With more than one house: the list that picks which house the watch shows (`watchShownHouse`).
-    houses: "Houses",
-    samePhone: `Same as ${phone}`,
-    mainHouse: "Main house",
+    houses: t("child.housesTitle"),
+    samePhone: on("child.watchAppSamePhoneApple", "child.watchAppSamePhoneWear"),
+    mainHouse: t("child.housesMain"),
     // When the phone shows a house this watch isn't set up at, the watch shows the first it is set up at.
-    notSetUpHere: "Not set up at this house",
-    notSetUpHereBody: `This ${watch} isn't set up at the house your ${phone} shows. Set it up from your ${phone}: More → Watch.`,
+    notSetUpHere: t("child.watchAppNotSetUpHere"),
+    notSetUpHereBody: on("child.watchAppNotSetUpHereBodyApple", "child.watchAppNotSetUpHereBodyWear"),
   };
 }
 
@@ -90,22 +97,22 @@ export function watchShownHouse(
  * the day; these are the words a watch shows before it has one, or around it. Each app spells them
  * once, and familyfi-mobile-me's tests check that it spells them as here.
  */
-export function meWatchAppCopy(platform: WatchPlatform) {
-  const watch = watchNoun(platform);
-  const phone = watchPhoneNoun(platform);
+export function meWatchAppCopy(platform: WatchPlatform, words: Words) {
+  const { t } = words;
+  const on = platformText(platform, words);
   return {
-    title: "FamilyFi Me",
+    title: t("child.meWatchTitle"),
     /** Before the phone handed a day over, or once it ran out. */
-    openTitle: `Open FamilyFi Me on your ${phone}`,
-    setUpLine: `This ${watch} sets itself up from there.`,
-    updatesLine: `This ${watch} updates from there.`,
+    openTitle: on("child.meWatchOpenApple", "child.meWatchOpenWear"),
+    setUpLine: on("child.meWatchSetUpApple", "child.meWatchSetUpWear"),
+    updatesLine: on("child.meWatchUpdatesApple", "child.meWatchUpdatesWear"),
     /** An ask the watch can't send yet, because the phone hasn't set it up. */
-    notOpen: `Open FamilyFi Me on your ${phone} to send this.`,
+    notOpen: on("child.meWatchNotOpenApple", "child.meWatchNotOpenWear"),
     /** Over the Things a parent shares, under the person's own day. */
-    things: "Things",
+    things: t("child.meWatchThings"),
     /** The complication's (and on Apple Watch the Smart Stack card's) name in the face's gallery. */
-    nextChange: "Next change",
+    nextChange: t("child.meWatchNextChange"),
     /** Its line under that name, on Apple Watch; Wear OS's gallery shows a name only. */
-    nextChangeAbout: "When your next block starts or ends.",
+    nextChangeAbout: t("child.meWatchNextChangeAbout"),
   };
 }
