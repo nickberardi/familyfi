@@ -1,4 +1,5 @@
-import { ENGLISH, type PlainKey } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { PlainKey } from "@/i18n/words";
 import { base64UrlDecode, utf8Decode } from "./base64url";
 import type { ConnectionRoute } from "./types";
 

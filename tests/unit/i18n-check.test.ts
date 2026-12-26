@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
 import { writeValues } from "../../scripts/i18n/values.mjs";
 import { FILES } from "../../src/i18n/tables";
-import { createWords, ENGLISH } from "../../src/i18n/words";
+import { ENGLISH } from "../../src/i18n/english";
+import { createWords } from "../../src/i18n/words";
 import { lengthText } from "../../src/lib/lengths";
 
 const repoRoot = path.resolve(__dirname, "../..");

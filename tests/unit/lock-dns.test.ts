@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { ENCRYPTED_DNS_SERVICES, encryptedDnsAddresses, encryptedDnsHosts, encryptedDnsSummary } from "@/lib/encrypted-dns";
 import { groupHeaderActions, groupStatus } from "@/lib/group-actions";
 import { fromLockDnsRule, lockDnsDirty, lockDnsOpenLabel, lockDnsSummary, lockDnsWrites, validateLockDnsDraft } from "@/lib/lock-dns";

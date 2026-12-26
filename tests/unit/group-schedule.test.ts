@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { groupScheduleRuleRows, groupScheduleRules, groupScheduleToday } from "@/lib/group-schedule";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";

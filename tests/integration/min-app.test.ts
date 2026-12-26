@@ -14,7 +14,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import YAML from "yaml";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { ApiError, type ApiRequest } from "@/lib/api-client";
 import { API_VERSION, MIN_APP_API_VERSION } from "@/lib/api-compat";
 import { POST as login } from "@/app/api/v1/auth/login/route";

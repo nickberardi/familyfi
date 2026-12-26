@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-import { createWords, ENGLISH, type Table, type Words } from "./words";
+import { ENGLISH } from "./english";
+import { createWords, type Table, type Words } from "./words";
 
 const WordsContext = createContext<Words>(ENGLISH);
 

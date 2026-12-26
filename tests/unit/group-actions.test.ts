@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { groupHeaderActions, groupStatusParts, rulesBlockingGroup } from "@/lib/group-actions";
 import { runGroupCardAction } from "@/lib/group-writes";
 import type { Rule } from "@/lib/rules";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { addInternetPreset, runRuleAction, toggleRuleEnabled } from "@/lib/group-writes";
 import type { HouseholdStore, MutateOptions } from "@/lib/household-store";
 import {

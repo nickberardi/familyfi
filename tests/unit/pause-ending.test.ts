@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { allowanceEndingNotice, PAUSE_ENDING_LEAD_MS, pauseEndingNotice } from "@/lib/pause-ending";
 
 const NOW = Date.parse("2026-11-12T20:00:00Z");

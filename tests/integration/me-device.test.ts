@@ -5,7 +5,7 @@
  */
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { POST as refresh } from "@/app/api/v1/auth/refresh/route";
 import { GET as currentSession } from "@/app/api/v1/auth/session/route";
 import { GET as connection } from "@/app/api/v1/connection/route";

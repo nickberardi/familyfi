@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { POST as createAccount } from "@/app/api/v1/accounts/route";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createGroup } from "@/app/api/v1/groups/route";

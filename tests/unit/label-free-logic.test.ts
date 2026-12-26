@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { windowSign } from "@/lib/ask-alert";
 import { deviceKind } from "@/lib/display";
 import { groupHeaderActions, unblocks } from "@/lib/group-actions";

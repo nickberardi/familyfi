@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { matchesDeviceSearch } from "@/lib/device-list";
 import { meCandidates, meChooseCopy, meDeviceChoices, pairedAppCopy, pairedAppIcon, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { Device } from "@/lib/types";

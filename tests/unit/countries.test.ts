@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { COUNTRY_CODES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, isCountryCode } from "@/lib/countries";
 import { countriesEditorState, countriesWrites, fromCountriesRule, resetRecommendedCountries, searchCountries, toggleCountry, validateCountriesDraft } from "@/lib/countries-editor";
 import { toggleRuleGroup } from "@/lib/rule-editor";

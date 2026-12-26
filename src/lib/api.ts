@@ -1,4 +1,5 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { Words } from "@/i18n/words";
 import { ApiError, apiErrorOf, TransportError, waitForChange as pollChange, type ApiRequest } from "./api-client";
 import { CSRF_COOKIE, CSRF_HEADER } from "./constants";
 

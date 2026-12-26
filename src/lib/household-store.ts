@@ -1,4 +1,5 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { Words } from "@/i18n/words";
 import { apiCompatibility, type ApiCompatibility, type HealthVersions } from "./api-compat";
 import { ApiError, TransportError, waitForChange as pollChange, type ApiRequest, type ChangeOutcome, type ErrorLink } from "./api-client";
 import {

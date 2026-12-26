@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ENGLISH, type PlainKey } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
+import type { PlainKey } from "@/i18n/words";
 import { alertSoundCopy } from "@/lib/alert-copy";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
 import { ALERT_SOUND_FILES, ALERT_SOUND_SETTING, alertSound } from "@/lib/alert-sounds";

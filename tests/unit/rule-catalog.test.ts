@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import { catalogCopy, catalogFamiliar, catalogMatches, searchCatalog } from "@/lib/rule-catalog";
 import { CURATED_CATEGORY_SLOTS } from "@/lib/rules";
 

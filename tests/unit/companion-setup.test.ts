@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGLISH } from "@/i18n/words";
+import { ENGLISH } from "@/i18n/english";
 import type { PendingEnrollment } from "@/lib/companion-pairing";
 import { pendingHouseholdNote, pendingHouseholdSections, trustExplanation } from "@/lib/companion-setup";
 import type { ConnectionRoute } from "@/lib/types";
