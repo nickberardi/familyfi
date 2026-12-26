@@ -1,3 +1,5 @@
+import { ENGLISH, type Words } from "@/i18n/words";
+import { formatHourMinute } from "./clock";
 import { formatClock, nextClockOnDays, relativeDayLabel } from "./display";
 import type { BlockingRule, GroupLiftState } from "./group-actions";
 import { isWindowActive, nextWindowStart, windowEndsAt, windowTitle, type InternetWindow } from "./rule-windows";
@@ -84,13 +86,14 @@ export function pauseSheetOptions(
   mode: PauseSheetMode,
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): PauseSheetOption[] {
   // Extend adds to a timed pause; an open-ended one has nothing to add to, so it re-pauses.
   const extending = mode === "extend" && group.suspension.active && Boolean(group.suspension.until);
   const from = extendFrom(extending ? group.suspension.until : null, now);
   const timed = (label: string, minutes: number): PauseSheetOption => ({
     label,
-    note: `back at ${formatClock(new Date(from + minutes * 60_000), timezone)}`,
+    note: `back at ${formatClock(new Date(from + minutes * 60_000), timezone, words)}`,
     request: extending ? { kind: "extend", minutes } : { kind: "pauseFor", minutes },
   });
   // Straight into the next internet window: offline until that window ends.
@@ -106,7 +109,7 @@ export function pauseSheetOptions(
       ? [
           {
             label: `Until ${windowTitle(next.window)} ends`,
-            note: `back at ${formatClock(nextEnd, timezone)}`,
+            note: `back at ${formatClock(nextEnd, timezone, words)}`,
             request: { kind: "pauseUntil", until: nextEnd.toISOString() } as const,
           },
         ]
@@ -116,9 +119,9 @@ export function pauseSheetOptions(
 }
 
 /** A group's option for a custom choice: back at the end of the time chosen. */
-export function pauseSheetCustom(group: Pick<Group, "suspension">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date): PauseSheetOption | null {
+export function pauseSheetCustom(group: Pick<Group, "suspension">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
   const extending = mode === "extend" && group.suspension.active && Boolean(group.suspension.until);
-  return customOption(custom, extending ? group.suspension.until : null, "back at", timezone, now);
+  return customOption(custom, extending ? group.suspension.until : null, "back at", timezone, now, words);
 }
 
 /*
@@ -154,12 +157,13 @@ export function rulePauseSheetOptions(
   timezone: string,
   now: Date,
   wording?: "unblock",
+  words: Words = ENGLISH,
 ): PauseSheetOption[] {
   const extending = mode === "extend" && rule.pause.active && Boolean(rule.pause.until);
   const from = extendFrom(extending ? rule.pause.until : null, now);
   const timed = (label: string, minutes: number): PauseSheetOption => ({
     label,
-    note: `blocks again at ${formatClock(new Date(from + minutes * 60_000), timezone)}`,
+    note: `blocks again at ${formatClock(new Date(from + minutes * 60_000), timezone, words)}`,
     request: extending ? { kind: "extend", minutes } : { kind: "pauseFor", minutes },
   });
   // A window is blocking now: lift the rule until the last active one ends.
@@ -176,7 +180,7 @@ export function rulePauseSheetOptions(
       ? [
           {
             label: `Until ${windowTitle(last.window)} ends`,
-            note: `blocks again at ${formatClock(last.end!, timezone)}`,
+            note: `blocks again at ${formatClock(last.end!, timezone, words)}`,
             request: { kind: "pauseUntil", until: last.end!.toISOString() } as const,
           },
         ]
@@ -187,9 +191,9 @@ export function rulePauseSheetOptions(
 }
 
 /** A rule's option for a custom choice: blocks again at the end of the time chosen. */
-export function rulePauseSheetCustom(rule: Pick<Rule, "pause">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date): PauseSheetOption | null {
+export function rulePauseSheetCustom(rule: Pick<Rule, "pause">, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
   const extending = mode === "extend" && rule.pause.active && Boolean(rule.pause.until);
-  return customOption(custom, extending ? rule.pause.until : null, "blocks again at", timezone, now);
+  return customOption(custom, extending ? rule.pause.until : null, "blocks again at", timezone, now, words);
 }
 
 /*
@@ -216,12 +220,13 @@ export function unblockSheetOptions(
   mode: PauseSheetMode,
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): PauseSheetOption[] {
   if (mode === "extend") {
     const from = extendFrom(unblock?.until ?? null, now);
     return [30, 60].map((minutes) => ({
       label: minutes === 60 ? "For an hour" : `For ${minutes} minutes`,
-      note: `blocks again at ${formatClock(new Date(from + minutes * 60_000), timezone)}`,
+      note: `blocks again at ${formatClock(new Date(from + minutes * 60_000), timezone, words)}`,
       request: { kind: "extend", minutes },
     }));
   }
@@ -229,7 +234,7 @@ export function unblockSheetOptions(
   const last = blocking.some((rule) => rule.until === null) ? null : blocking[0]!.until;
   return [
     {
-      label: last ? `Until ${formatClock(new Date(last), timezone)}` : "Until I resume",
+      label: last ? `Until ${formatClock(new Date(last), timezone, words)}` : "Until I resume",
       note: last === null ? NO_END_TIME : blocking.length === 1 ? `when ${blocking[0]!.name} ends` : "when these end",
       request: { kind: "current" },
     },
@@ -237,8 +242,8 @@ export function unblockSheetOptions(
 }
 
 /** An unblock's option for a custom choice: its rules block again at the end of the time chosen. */
-export function unblockSheetCustom(unblock: GroupLiftState | null, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date): PauseSheetOption | null {
-  return customOption(custom, mode === "extend" ? (unblock?.until ?? null) : null, "blocks again at", timezone, now);
+export function unblockSheetCustom(unblock: GroupLiftState | null, custom: CustomPause, mode: PauseSheetMode, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
+  return customOption(custom, mode === "extend" ? (unblock?.until ?? null) : null, "blocks again at", timezone, now, words);
 }
 
 /*
@@ -265,10 +270,9 @@ function listNames(items: string[]): string {
 }
 
 /** "For 45 minutes", "For an hour", "For 2 hours 30 minutes", "Until 9:00 PM". */
-export function customPauseLabel(custom: CustomPause): string {
+export function customPauseLabel(custom: CustomPause, words: Words = ENGLISH): string {
   if (custom.kind === "until") {
-    const hour = Number(custom.clock.slice(0, 2));
-    return `Until ${hour % 12 || 12}:${custom.clock.slice(3, 5)} ${hour >= 12 ? "PM" : "AM"}`;
+    return `Until ${formatHourMinute(Number(custom.clock.slice(0, 2)), Number(custom.clock.slice(3, 5)), words)}`;
   }
   if (custom.minutes === 60) return "For an hour";
   const hours = Math.floor(custom.minutes / 60);
@@ -304,8 +308,8 @@ export function withCustomChoices(options: PauseSheetOption[], recent: PauseShee
 }
 
 /** An answer to a child's ask for a time of the parent's own (`askSheetCustom`): the rule is lifted until then. */
-export function askSheetCustomOption(custom: CustomPause, timezone: string, now: Date): PauseSheetOption | null {
-  return customOption(custom, null, "until", timezone, now);
+export function askSheetCustomOption(custom: CustomPause, timezone: string, now: Date, words: Words = ENGLISH): PauseSheetOption | null {
+  return customOption(custom, null, "until", timezone, now, words);
 }
 
 /** The custom choice a device kept, or null when it kept none or kept something unreadable. */
@@ -333,14 +337,14 @@ export function parseCustomPause(stored: string | null): CustomPause | null {
  * Until… adds the minutes from that end to the next time the clock reads the chosen time; anything
  * else starts now. Null when the choice is not a time (an unreadable clock or no minutes).
  */
-function customOption(custom: CustomPause, extendingUntil: string | null, notePrefix: string, timezone: string, now: Date): PauseSheetOption | null {
+function customOption(custom: CustomPause, extendingUntil: string | null, notePrefix: string, timezone: string, now: Date, words: Words): PauseSheetOption | null {
   const from = extendFrom(extendingUntil, now);
-  const label = customPauseLabel(custom);
+  const label = customPauseLabel(custom, words);
   if (custom.kind === "for") {
     if (!Number.isInteger(custom.minutes) || custom.minutes < 1) return null;
     return {
       label,
-      note: `${notePrefix} ${formatClock(new Date(from + custom.minutes * 60_000), timezone)}`,
+      note: `${notePrefix} ${formatClock(new Date(from + custom.minutes * 60_000), timezone, words)}`,
       request: extendingUntil ? { kind: "extend", minutes: custom.minutes } : { kind: "pauseFor", minutes: custom.minutes },
     };
   }
@@ -349,7 +353,7 @@ function customOption(custom: CustomPause, extendingUntil: string | null, notePr
   if (!end) return null;
   return {
     label,
-    note: relativeDayLabel(end, timezone, now),
+    note: relativeDayLabel(end, timezone, now, words),
     request: extendingUntil
       ? { kind: "extend", minutes: Math.ceil((end.getTime() - from) / 60_000) }
       : { kind: "pauseUntil", until: end.toISOString() },

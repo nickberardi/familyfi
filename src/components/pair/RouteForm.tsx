@@ -1,5 +1,7 @@
 "use client";
 
+import { dayText } from "@/i18n/format";
+import { useWords } from "@/i18n/WordsProvider";
 import { useState, type ReactNode } from "react";
 import { ErrorNote } from "@/ui/ErrorNote";
 import { api, ApiError } from "@/lib/api";
@@ -16,10 +18,6 @@ const PLACEHOLDER: Record<ConnectionTransport, string> = {
   tailscale: "https://familyfi.your-tailnet.ts.net",
   cloudflare: "https://familyfi.example.com",
 };
-
-function expiry(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
 
 /**
  * The address of a route the household runs, and for a home-network route how the phone
@@ -55,6 +53,7 @@ export function RouteForm({
   /** Asked before saving, for a save that ends something; false keeps the form open, unsaved. */
   confirmSave?: () => Promise<boolean>;
 }) {
+  const words = useWords();
   const [url, setUrl] = useState(route?.url ?? "");
   const [trust, setTrust] = useState<Trust>(route?.trustMode ?? "system");
   const [pin, setPin] = useState(route?.spkiSha256 ?? "");
@@ -192,7 +191,7 @@ export function RouteForm({
           {readError ? <ErrorNote notice={readError} style={{ fontWeight: "600" }} /> : null}
           {read ? (
             <p data-testid="certificate-read" className="leading-5">
-              {read.subject} · issued by {read.issuer} · expires {expiry(read.validTo)}
+              {read.subject} · issued by {read.issuer} · expires {dayText(read.validTo, words)}
             </p>
           ) : null}
           {read?.systemTrusted ? (

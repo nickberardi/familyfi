@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
 import { cardNoteLine } from "@/lib/display";
@@ -42,8 +43,9 @@ export function GroupCardHeader({
   /** A person's monogram as well as a things group's. */
   mark?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
-  const status = groupStatusParts(group, rules, timezone, now);
+  const status = groupStatusParts(group, rules, timezone, now, words);
   const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const wide = useWide();
 
@@ -69,7 +71,7 @@ export function GroupCardHeader({
           <StatusBadge badge={status.badge} testID={`group-badge-${group.id}`} />
         </View>
         {status.detail ? <Text style={[body, styles.detail, { color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
-        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows)}</Text> : null}
+        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, words)}</Text> : null}
       </View>
     </View>
   );

@@ -1,3 +1,5 @@
+import { dateLocale } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { namesList } from "./checkup";
 import type { HouseArea } from "./house-area";
 import type { Account, Group, UnifiSettings } from "./types";
@@ -236,8 +238,8 @@ export const HOUSE_AREA_COPY = {
 } as const;
 
 /** The house's Wi-Fi names as one line, every name shown: "Home and Home IoT". */
-export function houseWifiLine(names: string[]): string {
-  return names.length ? namesList(names, names.length) : HOUSE_AREA_COPY.noWifi;
+export function houseWifiLine(names: string[], words: Words = ENGLISH): string {
+  return names.length ? namesList(names, names.length, words) : HOUSE_AREA_COPY.noWifi;
 }
 
 /** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
@@ -246,18 +248,18 @@ export const HOUSE_RADIUS_CHOICES = [100, 200, 300, 500, 1000, 2000, 5000] as co
 export { HOUSE_RADIUS_DEFAULT_METERS } from "./house-radius";
 
 /** A house area's size in both units, so a family in either reads it: "200 m (about 660 ft)". */
-export function houseRadiusLabel(meters: number): string {
+export function houseRadiusLabel(meters: number, words: Words = ENGLISH): string {
   const feet = Math.round((meters * 3.28084) / 10) * 10;
   const metric = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
-  const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString("en-US")} ft`;
+  const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString(dateLocale(words))} ft`;
   return `${metric} (about ${imperial})`;
 }
 
 /** The size menu: the usual sizes, and a size set elsewhere kept on offer. */
-export function houseRadiusChoices(current: number | null | undefined): { value: number; label: string }[] {
+export function houseRadiusChoices(current: number | null | undefined, words: Words = ENGLISH): { value: number; label: string }[] {
   const sizes: number[] = [...HOUSE_RADIUS_CHOICES];
   if (current && !sizes.includes(current)) sizes.push(current);
-  return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value) }));
+  return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value, words) }));
 }
 
 // One coordinate: a hemisphere letter before or after the number, or a sign. A letter between two

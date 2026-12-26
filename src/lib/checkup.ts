@@ -7,6 +7,8 @@
  * when it may be by design: a note says what FamilyFi sees and what it means for FamilyFi's rules,
  * never that it is wrong.
  */
+import { compareNames, listText } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { waitForChange, type ApiRequest } from "./api-client";
 import { countriesSummary } from "./countries";
 import { groupHref } from "./device-detail";
@@ -141,6 +143,9 @@ export type CheckupDrift = {
   putBack: boolean;
 };
 
+/** Findings are saved in one order for the whole household, whoever reads them. */
+const compareSaved = compareNames(ENGLISH);
+
 const DRIFT_FIELDS: CheckupDriftChange["field"][] = ["switch", "devices", "schedule", "name", "other"];
 
 /** One finding per rule: its policies' changes together, the latest time, and put back only when all are. */
@@ -157,7 +162,7 @@ export function driftByRule(drifts: CheckupDrift[]): CheckupDrift[] {
       if (index < 0) seen.changes.push(change);
       else if (change.field === "devices") {
         const known = seen.changes[index] as Extract<CheckupDriftChange, { field: "devices" }>;
-        const union = (a: string[], b: string[]) => [...new Set([...a, ...b])].sort((x, y) => x.localeCompare(y));
+        const union = (a: string[], b: string[]) => [...new Set([...a, ...b])].sort(compareSaved);
         seen.changes[index] = { field: "devices", familyfi: union(known.familyfi, change.familyfi), gateway: union(known.gateway, change.gateway) };
       }
     }
@@ -166,7 +171,7 @@ export function driftByRule(drifts: CheckupDrift[]): CheckupDrift[] {
   }
   return [...byRule.values()]
     .map((drift) => ({ ...drift, changes: drift.changes.sort((a, b) => DRIFT_FIELDS.indexOf(a.field) - DRIFT_FIELDS.indexOf(b.field)) }))
-    .sort((a, b) => a.rule.name.localeCompare(b.rule.name));
+    .sort((a, b) => compareSaved(a.rule.name, b.rule.name));
 }
 
 export type CheckupInputs = {
@@ -303,14 +308,14 @@ const wired = (device: CheckupDevice) => device.connectionType === "wired";
 const wireless = (device: CheckupDevice) => device.connectionType === "wireless";
 
 function byPhoneName<T extends { name: string }>(phones: T[]): T[] {
-  return [...phones].sort((a, b) => a.name.localeCompare(b.name));
+  return [...phones].sort((a, b) => compareSaved(a.name, b.name));
 }
 
 function deviceName(device: CheckupDevice): string {
   return device.name?.trim() || device.hostname?.trim() || device.mac;
 }
 
-const byName = <T extends { name: string }>(items: T[]) => [...items].sort((a, b) => a.name.localeCompare(b.name));
+const byName = <T extends { name: string }>(items: T[]) => [...items].sort((a, b) => compareSaved(a.name, b.name));
 const ids = (values: string[]) => [...values].sort().join(",");
 
 /** Every check over what sync read. Each check either finds something, passes, or is skipped because it could not look. */
@@ -692,10 +697,8 @@ export function openProblemCount(findings: Pick<CheckupFinding, "kind" | "dismis
 }
 
 /** "Living Room", "Living Room and Kitchen", "Living Room, Kitchen and Bedroom", "… and 3 more". */
-export function namesList(names: string[], shown = 3): string {
-  if (names.length <= 1) return names[0] ?? "";
-  if (names.length <= shown) return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+export function namesList(names: string[], shown = 3, words: Words = ENGLISH): string {
+  return listText(names.length > shown ? [...names.slice(0, shown), `${names.length - shown} more`] : names, words);
 }
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

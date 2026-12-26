@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { formatClock } from "./display";
 import {
   blockButtonRule,
@@ -77,6 +78,7 @@ export function unblockAnswer(
   rules: Rule[],
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): UnblockAnswer {
   const lifts = rulesToUnblock(group, rules, timezone, now);
   const liftIds = new Set(lifts.map((rule) => rule.ruleId));
@@ -120,7 +122,7 @@ export function unblockAnswer(
     open || lifts.length === 0
       ? null
       : new Date(Math.max(...lifts.map((rule) => Date.parse(rule.until!))));
-  const until = last ? ` until ${formatClock(last, timezone)}` : "";
+  const until = last ? ` until ${formatClock(last, timezone, words)}` : "";
   return { send: true, say: `${group.name} is unblocked${until}.${kept}` };
 }
 
@@ -151,8 +153,9 @@ export function ruleUnblockAnswer(
   choice: UnblockChoice,
   until: Date,
   timezone: string,
+  words: Words = ENGLISH,
 ): string {
-  return `“${choice.name}” is unblocked for ${group.name} until ${formatClock(until, timezone)}.`;
+  return `“${choice.name}” is unblocked for ${group.name} until ${formatClock(until, timezone, words)}.`;
 }
 
 /**

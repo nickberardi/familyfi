@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View, type DimensionValue, type NativeSyntheticEvent } from "react-native";
 
@@ -37,6 +38,7 @@ export function DayTimeline({
   label: string;
   legend?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   const [chosen, setChosen] = useState<number | null>(null);
   const [ring, setRing] = useState<number | null>(null);
@@ -49,7 +51,7 @@ export function DayTimeline({
   const hours = !measured && largeText ? [TIMELINE_HOURS[0], TIMELINE_HOURS[2], TIMELINE_HOURS[4]] : timelineHours(hoursWidth, hourWidths);
   const picked = chosen !== null ? bands[chosen] : undefined;
   const order = bands.map((band, index) => ({ band, index })).sort((a, b) => timelineRank(a.band) - timelineRank(b.band));
-  const items = legend ? timelineLegend(bands) : [];
+  const items = legend ? timelineLegend(bands, words) : [];
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
   const fill = (band: Pick<TimelineBand, "kind" | "tone" | "dim">) => {
     const look = timelineBandLook(band);
@@ -67,7 +69,7 @@ export function DayTimeline({
           <Pressable
             key={index}
             role="button"
-            aria-label={`${band.label}, ${bandTimes(band)}.${band.source && band.source !== band.label ? ` ${band.source}` : ""}`}
+            aria-label={`${band.label}, ${bandTimes(band, words)}.${band.source && band.source !== band.label ? ` ${band.source}` : ""}`}
             aria-pressed={chosen === index}
             // React Native has no aria-pressed; this carries the same state to VoiceOver and TalkBack.
             accessibilityState={{ selected: chosen === index }}
@@ -117,7 +119,7 @@ export function DayTimeline({
       <Text aria-live="polite" style={[text, !picked && styles.empty]}>
         {picked ? (
           <>
-            <Text style={{ fontWeight: "600", color: ui.color("ink") }}>{picked.label}</Text> · {bandTimes(picked)}
+            <Text style={{ fontWeight: "600", color: ui.color("ink") }}>{picked.label}</Text> · {bandTimes(picked, words)}
             {picked.source && picked.source !== picked.label ? ` · ${picked.source}` : null}
           </>
         ) : null}

@@ -181,6 +181,7 @@ export function HouseAreaCard({
   mutate: Mutate;
   disabled?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   const text = useText();
   const H = HOUSE_AREA_COPY;
@@ -246,7 +247,7 @@ export function HouseAreaCard({
         <View style={[styles.areaRow, styles.wrap]}>
           <View style={styles.timezoneField}>
             <FormField label={H.radius}>
-              <ui.Select label={H.radius} value={String(radius)} options={houseRadiusChoices(radius).map((choice) => ({ value: String(choice.value), label: choice.label }))} onChange={(next) => setRadius(Number(next))} disabled={disabled} variant="field" testID="settings-house-radius" />
+              <ui.Select label={H.radius} value={String(radius)} options={houseRadiusChoices(radius, words).map((choice) => ({ value: String(choice.value), label: choice.label }))} onChange={(next) => setRadius(Number(next))} disabled={disabled} variant="field" testID="settings-house-radius" />
             </FormField>
           </View>
           <View style={styles.areaButtons}>
@@ -262,7 +263,7 @@ export function HouseAreaCard({
       )}
       <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
         <Text style={[text(14, 20, "muted"), styles.factKey]}>{H.wifi}</Text>
-        <Text style={[text(14, 20, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames)}</Text>
+        <Text style={[text(14, 20, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames, words)}</Text>
       </View>
     </Card>
   );

@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { blockSwitch, blockSwitchWrite } from "./block-switch";
 import { blockButtonRule, groupHeaderActions, groupStatus, groupStatusParts, rulesBlockingGroup, unblocks, type GroupStatusParts } from "./group-actions";
 import { groupScopedRules, type Rule } from "./rules";
@@ -39,8 +40,8 @@ export type GroupCardStatus = {
  */
 export type GroupRuleStatus = { id: string; name: string; blocking: boolean; until?: string };
 
-export function groupCardStatus(group: Group, rules: Rule[], timezone: string, now: Date): GroupCardStatus {
-  const { badge, detail, change } = groupStatusParts(group, rules, timezone, now);
+export function groupCardStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupCardStatus {
+  const { badge, detail, change } = groupStatusParts(group, rules, timezone, now, words);
   const { action } = groupHeaderActions(group, rules, timezone, now);
   const unblock = unblocks(action) ? { run: action.run, ...(action.ruleId ? { ruleId: action.ruleId, name: action.name ?? "" } : {}) } : null;
   const blocked = blockSwitch(group, rules, timezone, now).on;

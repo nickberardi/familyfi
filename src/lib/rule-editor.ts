@@ -3,6 +3,7 @@
  * what it sends, and its copy. A draft keeps a removed window until it is saved, so the window can
  * come back.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames, withWebsitesPolicyNames } from "./policy-names";
 import { overlapNotices, ruleWritePlan, type RuleDraft, type RuleWrite } from "./rule-writes";
@@ -287,7 +288,7 @@ export function appliesToBody(pick: AppliesTo): { scope: AppliesTo["scope"]; gro
 
 /** What the editor shows of the draft: its UniFi names, what saving writes, overlapping windows and whether it changed. */
 /** `categoryWebsites`: the websites each category blocks too, from `GET /upstream/categories` (`categoryWebsitesOf`). */
-export function ruleEditorState(draft: EditorDraft, saved: Rule | null, categoryWebsites: CategoryWebsites = {}) {
+export function ruleEditorState(draft: EditorDraft, saved: Rule | null, categoryWebsites: CategoryWebsites = {}, words: Words = ENGLISH) {
   const current = liveDraft(draft);
   const windows = liveWindows(draft);
   const scheduled = draft.mode === "scheduled";
@@ -299,7 +300,7 @@ export function ruleEditorState(draft: EditorDraft, saved: Rule | null, category
   /** How many categories the rule blocks, which "the category" or "the categories" follows. */
   const ruleCategoryCount = new Set(current.targetIds).size;
   const policyNames = withWebsitesPolicyNames(rulePolicyNames({ ...current, id }), websites);
-  const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites);
+  const writes: RuleWrite[] = ruleWritePlan(saved ? liveDraft(fromRule(saved)) : null, { ...current, id }, categoryWebsites, words);
   const summary = [
     RULE_KINDS.find((item) => item.value === draft.kind)!.label,
     scheduled ? `${windows.length} ${windows.length === 1 ? "window" : "windows"}` : "always",

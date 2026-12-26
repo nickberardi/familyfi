@@ -1,5 +1,3 @@
-export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-
 export type Schedule = {
   enabled: boolean;
   days: number[];

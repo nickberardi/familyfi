@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { CANCEL_BUTTON, DESTRUCTIVE_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
 import { BackLink, EDITOR_PAGE } from "@/components/ui/BackLink";
 import { useLeaveGuard } from "@/components/ui/use-leave-guard";
@@ -78,6 +79,7 @@ export function RuleEditorPage({ params, searchParams }: { params?: Params; sear
 }
 
 function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initial: Draft; returnGroup: string | null }) {
+  const words = useWords();
   const router = useRouter();
   const { groups, devices, unifi, store, busy } = useAppData();
   const checkup = useCheckup(request);
@@ -86,7 +88,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { href: back, label: backLabel } = ruleEditorBack(returnGroup, groups);
-  const { title, summary, dirty } = ruleEditorState(draft, saved);
+  const { title, summary, dirty } = ruleEditorState(draft, saved, undefined, words);
   // A new rule asks once its draft differs from what the page opened with (captured once: a new
   // rule's starting draft is rebuilt with fresh window keys every render); a saved one, once it
   // differs from what is saved.

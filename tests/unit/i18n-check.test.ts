@@ -229,10 +229,12 @@ describe("translation checks", () => {
 
   it("asks a draft only for the areas it has begun, and a released language for all", () => {
     const root = copy();
+    const released = [{ tag: "de", name: "Deutsch", status: "released" as const }];
+    // What German has not begun yet in this repository.
+    const already = problems(root, released);
     edit(root, "en/a.json", { off: "Off" });
     expect(problems(root)).toEqual([]);
-    const released = [{ tag: "de", name: "Deutsch", status: "released" as const }];
-    expect(problems(root, released)).toEqual([expect.stringMatching(/de.*a\.off.*missing/)]);
+    expect(problems(root, released).filter((problem) => !already.includes(problem))).toEqual([expect.stringMatching(/de.*a\.off.*missing/)]);
   });
 
   it("lets a region hold only what differs, but checks what it holds", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, type ApiRequest } from "@/lib/api-client";
@@ -49,6 +50,7 @@ export function usePairing({
   /** FamilyFi Me on a child's phone: the family members it may be for, and the one chosen first. */
   child?: { groups: readonly Group[]; groupId?: string };
 }) {
+  const words = useWords();
   const familyGroups = child ? pairingChildGroups(child.groups) : [];
   const [groupId, setGroupIdState] = useState(() => (child ? (familyGroups.find((group) => group.id === child.groupId) ?? familyGroups[0])?.id ?? "" : ""));
   const [name, setName] = useState(() =>
@@ -137,7 +139,7 @@ export function usePairing({
       }
       if (tries < FIND_TRIES) return false;
       const { devices } = await request<{ devices: Device[] }>("/api/v1/devices?assignment=quarantined");
-      const candidates = meCandidates(devices, new Date());
+      const candidates = meCandidates(devices, new Date(), words);
       if (live) {
         setNetwork({ status: "notFound", candidates });
         setPicked(candidates[0]?.mac ?? "");
@@ -161,7 +163,7 @@ export function usePairing({
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [request, forChild, claimed, pairedId]);
+  }, [request, forChild, claimed, pairedId, words]);
 
   /** Chooses the device the child's phone is, which FamilyFi then puts in their group. Resolves to whether it saved. */
   async function chooseNetworkDevice(mac: string): Promise<boolean> {

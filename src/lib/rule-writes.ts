@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { daysLabel, windowTimes } from "./display";
 import { FAMILYFI_POLICY_PREFIX, rulePolicyNames, websitesPolicyName } from "./policy-names";
 import { windowOverlaps } from "./rule-windows";
@@ -26,15 +27,15 @@ const sameList = (a: readonly (string | number)[], b: readonly (string | number)
  * was saved (null for a new rule). A window keeps its policy through an edit, so a
  * rename or a new time is a change to that policy, not a delete and a create.
  */
-export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft, categoryWebsites: CategoryWebsites = {}): RuleWrite[] {
-  const writes = windowWrites(saved, draft, rulePolicyNames(draft), saved ? rulePolicyNames(saved) : []);
+export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft, categoryWebsites: CategoryWebsites = {}, words: Words = ENGLISH): RuleWrite[] {
+  const writes = windowWrites(saved, draft, rulePolicyNames(draft), saved ? rulePolicyNames(saved) : [], words);
   // The websites policies its categories add (the Categories page) follow the category policies, window by window.
   const websites = ruleCategoryWebsites(draft, categoryWebsites).length > 0;
   const savedWebsites = saved !== null && ruleCategoryWebsites(saved, categoryWebsites).length > 0;
   if (websites) {
     const before = savedWebsites ? saved : null;
     writes.push(
-      ...windowWrites(before, draft, rulePolicyNames(draft).map(websitesPolicyName), before ? rulePolicyNames(before).map(websitesPolicyName) : []),
+      ...windowWrites(before, draft, rulePolicyNames(draft).map(websitesPolicyName), before ? rulePolicyNames(before).map(websitesPolicyName) : [], words),
     );
   } else if (savedWebsites) {
     rulePolicyNames(saved).forEach((name) => writes.push({ verb: "DELETE", name: websitesPolicyName(name), detail: "Blocks changed" }));
@@ -42,7 +43,7 @@ export function ruleWritePlan(saved: RuleDraft | null, draft: RuleDraft, categor
   return writes;
 }
 
-function windowWrites(saved: RuleDraft | null, draft: RuleDraft, names: string[], savedNames: string[]): RuleWrite[] {
+function windowWrites(saved: RuleDraft | null, draft: RuleDraft, names: string[], savedNames: string[], words: Words): RuleWrite[] {
   const blocksChanged =
     saved !== null &&
     (saved.kind !== draft.kind || !sameList(saved.targetIds, draft.targetIds) || !sameList(saved.domains, draft.domains));
@@ -70,13 +71,13 @@ function windowWrites(saved: RuleDraft | null, draft: RuleDraft, names: string[]
     const name = names[index]!;
     const at = window.id ? savedWindows.findIndex((item) => item.id === window.id) : -1;
     if (at < 0) {
-      writes.push({ verb: "NEW", name, detail: `${windowTimes(window.start, window.end)} · ${daysLabel(window.days)}` });
+      writes.push({ verb: "NEW", name, detail: `${windowTimes(window.start, window.end, words)} · ${daysLabel(window.days, words)}` });
       return;
     }
     const before = savedWindows[at]!;
     const timesChanged = before.start !== window.start || before.end !== window.end || !sameList(before.days, window.days);
     const reasons = timesChanged
-      ? [`Schedule ${windowTimes(before.start, before.end)} → ${windowTimes(window.start, window.end)}${sameList(before.days, window.days) ? "" : `, ${daysLabel(window.days)}`}`]
+      ? [`Schedule ${windowTimes(before.start, before.end, words)} → ${windowTimes(window.start, window.end, words)}${sameList(before.days, window.days) ? "" : `, ${daysLabel(window.days, words)}`}`]
       : [];
     writes.push(change(name, savedNames[at]!, reasons));
   });

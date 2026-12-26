@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { zonedFormat } from "./clock";
 import type { SyncStatus } from "./types";
 
@@ -86,8 +87,8 @@ export function noMembersAttention(
 
 const LOG_WHEN: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 
-export function formatLogWhen(iso: string, timezone: string): string {
-  return zonedFormat(LOG_WHEN, timezone).format(new Date(iso));
+export function formatLogWhen(iso: string, timezone: string, words: Words = ENGLISH): string {
+  return zonedFormat(LOG_WHEN, timezone, words).format(new Date(iso));
 }
 
 /** The Sync page's words. */
@@ -163,10 +164,10 @@ export type SyncLogRow = {
  * points at a log with nothing in it: a sweep that stopped or only partly applied (often with no
  * pending change to carry its error), a gateway connection in error, or policies failing to write.
  */
-function flaggedRow(sync: SyncStatus | null | undefined, sweepAt: string | null, timezone: string): SyncLogRow | null {
+function flaggedRow(sync: SyncStatus | null | undefined, sweepAt: string | null, timezone: string, words: Words): SyncLogRow | null {
   if (!sync || !syncFailed(sync)) return null;
   const run = sync.lastRun;
-  const when = sweepAt ? formatLogWhen(sweepAt, timezone) : SYNC_COPY.now;
+  const when = sweepAt ? formatLogWhen(sweepAt, timezone, words) : SYNC_COPY.now;
   const row = (key: string, action: string, detail: string, status: "failed" | "partial"): SyncLogRow => ({
     key,
     when,
@@ -199,12 +200,12 @@ export function syncLogWhoLine(row: Pick<SyncLogRow, "who" | "whoDevice">): stri
 }
 
 /** The log, as the Sync page lists it: why sync is flagged, the current issues at the last sweep, then every change, newest first. */
-export function syncLogRows(sync: SyncStatus | null | undefined, timezone: string): SyncLogRow[] {
+export function syncLogRows(sync: SyncStatus | null | undefined, timezone: string, words: Words = ENGLISH): SyncLogRow[] {
   const sweepAt = lastSweepAt(sync);
-  const flagged = flaggedRow(sync, sweepAt, timezone);
+  const flagged = flaggedRow(sync, sweepAt, timezone, words);
   const issues = (sync?.issues ?? []).map((issue): SyncLogRow => ({
     key: `issue-${issue.groupId}`,
-    when: sweepAt ? formatLogWhen(sweepAt, timezone) : SYNC_COPY.now,
+    when: sweepAt ? formatLogWhen(sweepAt, timezone, words) : SYNC_COPY.now,
     action: issueActionLabel(issue.kind),
     detail: issue.message,
     detailInk: issueResultColor(issue.kind),
@@ -216,7 +217,7 @@ export function syncLogRows(sync: SyncStatus | null | undefined, timezone: strin
   }));
   const changes = (sync?.changes ?? []).map((change): SyncLogRow => ({
     key: change.id,
-    when: formatLogWhen(change.updatedAt, timezone),
+    when: formatLogWhen(change.updatedAt, timezone, words),
     action: changeActionLabel(change.scope),
     detail: change.error || (change.deviceMac ? changePolicyLabel(change.deviceMac) : null),
     detailInk: change.error ? "var(--ff-danger)" : "var(--ff-muted)",

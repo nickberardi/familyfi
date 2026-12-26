@@ -3,6 +3,8 @@
  * checks before saving, what it sends, and its copy. The rule's name, kind and schedule are
  * FamilyFi's; only its switch, countries and what it applies to change, picked as for any rule.
  */
+import { compareNames } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { COUNTRIES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, type Country } from "./countries";
 import type { HouseholdStore } from "./household-store";
 import { rulePolicyNames } from "./policy-names";
@@ -48,8 +50,9 @@ export function searchCountries(query: string, picked: readonly string[], limit 
 }
 
 /** The picked countries by name, the order the summary uses. */
-export function pickedCountries(draft: Pick<CountriesDraft, "countries">): Country[] {
-  return draft.countries.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
+export function pickedCountries(draft: Pick<CountriesDraft, "countries">, words: Words = ENGLISH): Country[] {
+  const byName = compareNames(words);
+  return draft.countries.map((code) => ({ code, name: countryName(code) })).sort((a, b) => byName(a.name, b.name));
 }
 
 /** Why the draft cannot be saved, or null. */

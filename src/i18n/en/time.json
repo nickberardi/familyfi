@@ -1,0 +1,12 @@
+{
+  "am": "{{time}} AM",
+  "pm": "{{time}} PM",
+  "range": "{{from}}–{{to}}",
+  "today": "today",
+  "tomorrow": "tomorrow",
+  "everyDay": "Every day",
+  "daily": "Daily",
+  "weekdays": "Weekdays",
+  "weekends": "Weekends",
+  "listAnd": "{{items}} and {{last}}"
+}

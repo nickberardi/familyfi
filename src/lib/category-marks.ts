@@ -7,6 +7,7 @@
  * neither borrows the accent. Green is a measured all-clear and grey is "we have not looked" —
  * never the same thing.
  */
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { windowTimes } from "./display";
 import type { IconName } from "./icons";
@@ -209,10 +210,10 @@ export const UPSTREAM_VERDICT_WORDS: Record<CategoryMarkState, string> = {
 };
 
 /** When a category rule blocks it, in a sentence. */
-export function categoryRuleWhen(rule: Pick<Rule, "mode" | "windows">): string {
+export function categoryRuleWhen(rule: Pick<Rule, "mode" | "windows">, words: Words = ENGLISH): string {
   return rule.mode === "always"
     ? "Always blocked by FamilyFi."
-    : `Blocked ${(rule.windows ?? []).map((window) => windowTimes(window.start, window.end)).join(" and ")}.`;
+    : `Blocked ${(rule.windows ?? []).map((window) => windowTimes(window.start, window.end, words)).join(" and ")}.`;
 }
 
 /** The names UniFi gives its DPI categories and applications, keyed `category:<id>` and `app:<id>`. */

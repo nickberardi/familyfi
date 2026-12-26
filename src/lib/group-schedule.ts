@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import type { TimelineBand } from "./day-timeline";
 import { daysLabel, formatClock, windowTimes } from "./display";
 import { groupRuleActions, rulesBlockingGroup, type GroupRuleActionSpec } from "./group-actions";
@@ -55,8 +56,8 @@ export function groupScheduleRules(group: Pick<Group, "id">, rules: Rule[]): Sch
 }
 
 /** How a rule is lifted for the group now, in words, or null when it is not. */
-function liftLabel(group: Pick<Group, "id">, rule: Rule, timezone: string, now: Date): string | null {
-  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone)}` : open);
+function liftLabel(group: Pick<Group, "id">, rule: Rule, timezone: string, now: Date, words: Words): string | null {
+  const until = (at: string | null, open: string) => (at ? `until ${formatClock(new Date(at), timezone, words)}` : open);
   if (rulePaused(rule, now)) return `Paused for everyone ${until(rule.pause.until, "until resumed")}`;
   const lift = groupLift(rule, group.id, now);
   if (!lift) return null;
@@ -73,6 +74,7 @@ export function groupScheduleToday(
   rules: Rule[],
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): { bands: TimelineBand[]; rows: ScheduleWindowRow[] } {
   const weekday = localWeekday(now, timezone);
   const blocking = new Set(rulesBlockingGroup(group, rules, timezone, now).map((item) => item.ruleId));
@@ -80,7 +82,7 @@ export function groupScheduleToday(
   const rows: (ScheduleWindowRow & { start: number })[] = [];
   for (const { rule, title, tone } of groupScheduleRules(group, rules)) {
     const internet = rule.kind === "internet";
-    const lifted = liftLabel(group, rule, timezone, now);
+    const lifted = liftLabel(group, rule, timezone, now, words);
     ruleInternetWindows(rule).forEach((window, index) => {
       const today = windowDayBands(window, weekday);
       if (today.length === 0) return;
@@ -103,7 +105,7 @@ export function groupScheduleToday(
         ruleId: rule.id,
         tone,
         title: name,
-        detail: `${internet ? "no internet" : "blocked"} ${windowSpan(window)}`,
+        detail: `${internet ? "no internet" : "blocked"} ${windowSpan(window, words)}`,
         state: lifted ?? (live ? "Now" : null),
         live,
         start: window.always ? 0 : startMinutes(window),
@@ -120,16 +122,17 @@ export function groupScheduleRuleRows(
   rules: Rule[],
   timezone: string,
   now: Date,
+  words: Words = ENGLISH,
 ): ScheduleRuleRow[] {
   const blocking = new Set(rulesBlockingGroup(group, rules, timezone, now).map((item) => item.ruleId));
   return groupScheduleRules(group, rules).map(({ rule, title, tone }) => {
-    const lifted = liftLabel(group, rule, timezone, now);
+    const lifted = liftLabel(group, rule, timezone, now, words);
     const live = !lifted && blocking.has(rule.id);
     const { action, more } = groupRuleActions(group, [rule], now);
     const windows = ruleInternetWindows(rule);
     // A window named like its rule ("Homework" in Homework) says nothing its title does not.
     const named = (window: InternetWindow) => (window.name.trim() && window.name.trim() !== rule.name.trim() ? `${window.name.trim()} ` : "");
-    const times = windows.map((window) => `${named(window)}${windowSpan(window)}`).join(", ");
+    const times = windows.map((window) => `${named(window)}${windowSpan(window, words)}`).join(", ");
     const days = windows.flatMap((window) => window.days);
     // A rule on all seven days says only its times.
     const everyDay = rule.mode === "always" || new Set(days).size === 7;
@@ -137,7 +140,7 @@ export function groupScheduleRuleRows(
       ruleId: rule.id,
       tone,
       title,
-      times: everyDay ? times : `${times} · ${daysLabel(days)}`,
+      times: everyDay ? times : `${times} · ${daysLabel(days, words)}`,
       state: lifted ?? (live ? "Now" : null),
       live,
       action,
@@ -146,8 +149,8 @@ export function groupScheduleRuleRows(
   });
 }
 
-function windowSpan(window: InternetWindow): string {
-  return window.always ? "all day" : windowTimes(window.start, window.end);
+function windowSpan(window: InternetWindow, words: Words): string {
+  return window.always ? "all day" : windowTimes(window.start, window.end, words);
 }
 
 function startMinutes(window: InternetWindow): number {
