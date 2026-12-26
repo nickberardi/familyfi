@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
+import { writeValues } from "../../scripts/i18n/values.mjs";
 import moved from "../../scripts/i18n/moved.json";
 import { FILES } from "../../src/i18n/tables";
 import { createWords } from "../../src/i18n/words";
@@ -31,6 +32,7 @@ function edit(root: string, name: string, changes: Entries) {
   const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ ...current, ...changes }));
+  if (name.startsWith("en/")) writeValues(root);
 }
 
 function expectOne(root: string, ...parts: string[]) {
@@ -42,6 +44,19 @@ function expectOne(root: string, ...parts: string[]) {
 describe("translation checks", () => {
   it("finds nothing wrong in this repository", () => {
     expect(problems(repoRoot)).toEqual([]);
+  });
+
+  it("finds value types that no longer match the English, until they are written again", () => {
+    const root = copy();
+    const before = fs.readFileSync(path.join(root, "src/i18n/values.ts"));
+    edit(root, "en/time.json", { sample: "{{name}} at {{time}}", samples_one: "{{count}} of {{name}}", samples_other: "{{count}} of {{name}}" });
+    fs.writeFileSync(path.join(root, "src/i18n/values.ts"), before);
+    expectOne(root, "src/i18n/values.ts", "out of date", "pnpm run i18n");
+    writeValues(root);
+    expect(problems(root)).toEqual([]);
+    const written = fs.readFileSync(path.join(root, "src/i18n/values.ts"), "utf8");
+    expect(written).toContain('"time.sample": { name: Shown; time: Shown };');
+    expect(written).toContain('"time.samples": { count: number; name: Shown };');
   });
 
   it("finds an entry with no translation, which accepting does not hide", () => {

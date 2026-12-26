@@ -3,7 +3,7 @@
  * be put in, and the list's copy.
  */
 import { listText } from "@/i18n/format";
-import { ENGLISH, type WordKey, type Words } from "@/i18n/words";
+import { ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { byDeviceName, byNewestDevice, deviceName, knownDeviceName } from "./device-assign";
 import { effectivePresence } from "./device-presence";
 import { deviceKind, type DeviceKind } from "./display";
@@ -15,7 +15,7 @@ export const DEVICE_FILTERS = [
   { id: "all", label: "devices.filterAll" },
   { id: "assigned", label: "devices.filterAssigned" },
   { id: "loose", label: "devices.unassigned" },
-] as const satisfies readonly { id: string; label: WordKey }[];
+] as const satisfies readonly { id: string; label: PlainKey }[];
 
 export type DeviceFilterId = (typeof DEVICE_FILTERS)[number]["id"];
 

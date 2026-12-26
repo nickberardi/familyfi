@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Check that the translations in `src/i18n` are complete and current, and that a file whose text has
- * moved there holds none of its own.
+ * Check that the translations in `src/i18n` are complete and current, that `values.ts` there matches
+ * the English, and that a file whose text has moved there holds none of its own.
  *
  *   node scripts/i18n/check.mjs     print each problem and fail if there is one
  *   node scripts/i18n/check.mjs --accept <language> [<key>...]
@@ -23,7 +23,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { literalText } from "./literals.mjs";
-import { entriesOf, LANGUAGES, readJson, readTable, regionsOf, valueNames } from "./text.mjs";
+import { entriesOf, LANGUAGES, readJson, readText, regionsOf, valueNames } from "./text.mjs";
+import { valueProblems } from "./values.mjs";
 
 /** The names i18next's `t` reads as its own options (`TOptionsBase`); `count` is meant to be one. */
 const OPTIONS = new Set(
@@ -33,16 +34,6 @@ const OPTIONS = new Set(
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const MOVED = path.join(import.meta.dirname, "moved.json");
-
-/** Every area's text in one language, as `[area.key, value]`, a plural form's suffix kept on its key. */
-function readText(text, language) {
-  const folder = path.join(text, language);
-  const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((file) => file.endsWith(".json")) : [];
-  return files.sort().flatMap((file) => {
-    const area = path.basename(file, ".json");
-    return Object.entries(readTable(text, language, area)).map(([key, value]) => [`${area}.${key}`, value]);
-  });
-}
 
 const isBlank = ([, value]) => !value.trim();
 
@@ -165,6 +156,7 @@ export function problems(root, languages = LANGUAGES) {
   return [
     ...blankProblems(text, "en", "write its text"),
     ...optionProblems(english),
+    ...valueProblems(root),
     ...languages.flatMap((language) => {
       const { tag } = language;
       // Blanks included, so that one for a key English lacks is named.

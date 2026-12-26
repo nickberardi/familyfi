@@ -35,6 +35,16 @@ export function readTable(text, language, area) {
   return fs.existsSync(file) ? readJson(file) : null;
 }
 
+/** Every area's text in one language, as `[area.key, value]`, a plural form's suffix kept on its key. */
+export function readText(text, language) {
+  const folder = path.join(text, language);
+  const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((file) => file.endsWith(".json")) : [];
+  return files.sort().flatMap((file) => {
+    const area = path.basename(file, ".json");
+    return Object.entries(readTable(text, language, area)).map(([key, value]) => [`${area}.${key}`, value]);
+  });
+}
+
 /** A table's entries by key, each `{ text }` or, for a count, its plural forms: `{ one, other }`. */
 export function entriesOf(table) {
   const entries = new Map();

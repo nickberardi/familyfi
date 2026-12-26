@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import deLengths from "@/i18n/de/lengths.json";
 import deWaits from "@/i18n/de/waits.json";
 import enDevices from "@/i18n/en/devices.json";
@@ -10,11 +10,16 @@ import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
-import { createWords, ENGLISH } from "@/i18n/words";
+import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
 const english = { devices: enDevices, groups: enGroups, lengths: enLengths, time: enTime, waits: enWaits };
 const german = { lengths: deLengths, waits: deWaits };
+
+/** `t` as a caller without types has it. */
+const loose = (words: Words) => words.t as (key: string, values?: Record<string, unknown>) => string;
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("words", () => {
   it("says lengths of time with the language's plurals", () => {
@@ -71,9 +76,50 @@ describe("words", () => {
 
   it("takes only the keys the English files have", () => {
     // @ts-expect-error no such key
-    ENGLISH.t("lengths.nope");
+    expect(() => ENGLISH.t("lengths.nope")).toThrow("lengths.nope");
     // @ts-expect-error plural forms are chosen by count, not named
-    ENGLISH.t("lengths.hours_one");
+    ENGLISH.t("lengths.hours_one", { count: 1 });
+  });
+
+  it("takes exactly the values its sentence needs", () => {
+    // @ts-expect-error a value left out
+    expect(() => ENGLISH.t("waits.before", {})).toThrow("waits.before");
+    // @ts-expect-error every value left out
+    expect(() => ENGLISH.t("waits.before")).toThrow("length");
+    // @ts-expect-error a misspelled value
+    expect(() => ENGLISH.t("waits.before", { lenght: "2 hours" })).toThrow("length");
+    // @ts-expect-error a value with nothing in it
+    expect(() => ENGLISH.t("waits.before", { length: undefined })).toThrow("length");
+    // @ts-expect-error a count left out
+    expect(() => ENGLISH.t("lengths.hours")).toThrow("lengths.hours");
+    // @ts-expect-error a count that is text
+    expect(() => ENGLISH.t("lengths.hours", { count: "2" })).toThrow("lengths.hours");
+    // @ts-expect-error a value the sentence has no place for
+    ENGLISH.t("waits.off", { length: "2 hours" });
+  });
+
+  it("takes a key chosen while running, with every value the choices need", () => {
+    const plain: PlainKey[] = ["waits.off", "waits.forHour"];
+    expect(plain.map((key) => ENGLISH.t(key))).toEqual(["Off", "For an hour"]);
+    // @ts-expect-error a sentence with a value is not plain
+    const sentence: PlainKey = "waits.before";
+    const either = (long: boolean) => (long ? "lengths.hours" : "waits.before") as "lengths.hours" | "waits.before";
+    expect(ENGLISH.t(either(true), { count: 2, length: "" })).toBe("2 hours");
+    // @ts-expect-error one of the two needs a length
+    expect(() => ENGLISH.t(either(false), { count: 2 })).toThrow(sentence);
+  });
+
+  it("throws for a missing key or value while developing, and still shows something in production", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const developing = loose(createWords("en", english));
+    expect(() => developing("waits.nope")).toThrow("waits.nope");
+    expect(() => developing("waits.before")).toThrow("waits.before");
+    expect(() => developing("lengths.hours")).toThrow("lengths.hours");
+    vi.stubEnv("NODE_ENV", "production");
+    const live = loose(createWords("en", english));
+    expect(live("waits.nope")).toBe("waits.nope");
+    expect(live("waits.before")).toBe("{{length}} before");
+    expect(live("lengths.hours")).toBe("lengths.hours");
   });
 
   it("uses the table it is given", () => {
@@ -125,5 +171,13 @@ describe("the words provider", () => {
     expect(renderToString(createElement(Wait))).toBe("<p>For an hour</p>");
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+
+  it("draws English for a locale that names no language", () => {
+    const Wait = () => createElement("p", null, useWords().t("waits.forHour"));
+    for (const locale of ["", "*"]) {
+      const props = { locale, table: tableFor(locale), children: createElement(Wait) };
+      expect(renderToString(createElement(WordsProvider, props))).toBe("<p>For an hour</p>");
+    }
   });
 });

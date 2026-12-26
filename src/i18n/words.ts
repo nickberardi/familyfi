@@ -10,26 +10,33 @@ import groups from "./en/groups.json";
 import lengths from "./en/lengths.json";
 import time from "./en/time.json";
 import waits from "./en/waits.json";
+import type { EntryValues } from "./values";
 
 /** Text by area, then key. */
 export type Table = Record<string, Record<string, string>>;
 
-type English = { devices: typeof devices; groups: typeof groups; lengths: typeof lengths; time: typeof time; waits: typeof waits };
-/** A count's forms (`hours_one`, `hours_other`) are one key, `hours`. */
-type Singular<Key extends string> = Key extends `${infer Stem}_${"zero" | "one" | "two" | "few" | "many" | "other"}` ? Stem : Key;
-
-export type WordKey = { [Area in keyof English]: `${Area}.${Singular<keyof English[Area] & string>}` }[keyof English];
+/** An entry by area and key. A count's forms (`hours_one`, `hours_other`) are one key, `hours`. */
+export type WordKey = keyof EntryValues;
+type Area = WordKey extends `${infer Name}.${string}` ? Name : never;
+/** An entry that takes no values: the kind to keep in a list or pass to a function. */
+export type PlainKey = { [Key in WordKey]: keyof EntryValues[Key] extends never ? Key : never }[WordKey];
+/** What `t` takes after the key. For a key that may be one of several, the values all of them need. */
+type ValuesOf<Key extends WordKey> = [Key] extends [PlainKey]
+  ? []
+  : [values: (Key extends WordKey ? (values: EntryValues[Key]) => void : never) extends (values: infer All) => void ? All : never];
 
 export type Words = {
   locale: string;
   /** "8 PM" when true, "20:00" when not. */
   hour12: boolean;
-  t: (key: WordKey, values?: Record<string, string | number>) => string;
+  /** Throws for a missing key or value, except in production, which shows the key or the `{{name}}`. */
+  t: <Key extends WordKey>(key: Key, ...values: ValuesOf<Key>) => string;
 };
 
 export function createWords(locale: string, table: Table, hour12 = true): Words {
   // "" and "*" name no language (a request that states none or takes any), so they are read as English.
   if (locale === "" || locale === "*") return createWords("en", table, hour12);
+  const strict = process.env.NODE_ENV !== "production";
   // Its own instance, never i18next's global one: the server draws pages in several languages at once.
   const instance = createInstance();
   void instance.init({
@@ -42,7 +49,16 @@ export function createWords(locale: string, table: Table, hour12 = true): Words 
   // Under i18next's own spelling of the tag (`de-at` is `de-AT`, `en-GB-oed` is `en-GB-oxendict`),
   // which is where it looks.
   instance.addResourceBundle(instance.languages[0]!, "translation", table);
-  return { locale, hour12, t: (key, values) => instance.t(key, { ...values }) };
+  // What it is called with is checked by its type in `Words`.
+  const t = (key: string, values?: Record<string, unknown>): string => {
+    if (!strict) return instance.t(key, { ...values });
+    if (!instance.exists(key, { ...values })) throw new Error(`${key} has no ${locale} text, or was given no count`);
+    const missingInterpolationHandler = (_text: string, match: RegExpExecArray) => {
+      throw new Error(`${key} was given no ${match[0]}`);
+    };
+    return instance.t(key, { ...values, missingInterpolationHandler });
+  };
+  return { locale, hour12, t: t as Words["t"] };
 }
 
-export const ENGLISH: Words = createWords("en", { devices, groups, lengths, time, waits });
+export const ENGLISH: Words = createWords("en", { devices, groups, lengths, time, waits } satisfies Record<Area, Table[string]>);
