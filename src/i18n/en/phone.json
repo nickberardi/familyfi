@@ -2,7 +2,7 @@
   "permissionLocalNetwork": "FamilyFi connects to your household's FamilyFi server on your home network.",
   "permissionCamera": "FamilyFi uses the camera to scan the pairing code from FamilyFi on the web.",
   "permissionLocation": "With more than one house, FamilyFi uses your location to show the house you’re at. It stays on this device.",
-  "appPickerNotAllowed": "Allow FamilyFi in Screen Time on this device to choose apps. Open Settings, then Screen Time.",
+  "appPickerNotAllowed": "Turn FamilyFi off in this device’s Screen Time to choose your child’s apps. Open this device’s Settings, then Screen Time, then Apps With Screen Time Access.",
   "navMore": "More",
   "sectionThisMac": "This Mac",
   "sectionThisIpad": "This iPad",
