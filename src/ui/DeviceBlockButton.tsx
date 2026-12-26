@@ -113,7 +113,7 @@ export function DeviceBlockButton({
   return (
     <View role="group" aria-label={name} testID={`device-block-${device.mac}`} style={{ alignItems: align === "right" ? "flex-end" : "flex-start" }}>
       {!empty ? (
-        <CardMenuButton action={asAction(header.action)} menu={menu} menuLabel={`More choices for ${name}`} align={align} onOpenChange={onOpenChange} />
+        <CardMenuButton action={asAction(header.action)} menu={menu} menuLabel={words.t("groups.cardMore", { name })} align={align} onOpenChange={onOpenChange} />
       ) : (
         <CardButton action={asAction(header.action)} />
       )}

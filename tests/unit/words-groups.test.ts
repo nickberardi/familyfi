@@ -11,7 +11,7 @@ import { MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
 import { byDeviceName } from "@/lib/device-assign";
 import { familyNextWords } from "@/lib/family-next";
 import { groupStatus, groupStatusParts } from "@/lib/group-actions";
-import { askSheetOptions } from "@/lib/group-ask";
+import { askSheetOptions, groupAskLine } from "@/lib/group-ask";
 import { deleteGroupConfirm, familyRoles, groupDetailCopy, groupDetailSub, groupEditCopy, groupEditError, newGroupCopy } from "@/lib/group-form";
 import { groupCardCopy, groupPageSummary } from "@/lib/group-page";
 import { groupResolverCopy, groupResolverSummary } from "@/lib/group-resolver";
@@ -161,6 +161,14 @@ describe("groups in words", () => {
       expect(labels.at(-1)).toBe("Until I unblock");
       expect(labels).toContain("For 3 hours");
     }
+  });
+
+  it("names the one device a child asked about, or says there is one", () => {
+    const now = (ask: Partial<GroupAsk>, devices?: Device[], words = ENGLISH) => groupAskLine(group({ name: "", ask: { ...ASK, id: "a1", state: "waiting", expiresAt: UNTIL, ...ask } as GroupAsk }), NOW, devices, words);
+    const from = { groupId: "g2", name: ODD };
+    const ipad = { mac: "m1", name: "$t(area.key)", hostname: null } as Device;
+    expect([now({ deviceMac: "m1" }, [ipad]), now({ deviceMac: "m1" }, []), now({ deviceMac: "m1", from }, [])]).toEqual(["Asked to unblock $t(area.key)", "Asked to unblock one device", `${ODD} asked to unblock one device`]);
+    expect(outsideMarks(now({ deviceMac: "m1" }, [], MARKED)!)).toBe("");
   });
 
   it("joins names as the language does", () => {

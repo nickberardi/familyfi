@@ -27,7 +27,7 @@ export function deviceStatus(device: Device, group: Group, rules: Rule[], timezo
   const badge = badgeOf(own.group, own.rules, timezone, now);
   const rest = badgeOf(group, rules, timezone, now);
   const excused = own.rules.some((rule) => liftedAlone(rule.id, own.rules, group, rules, now));
-  return { badge, detail, change: badge ? change : "none", note: noteOf(group, badge, rest, ownBlock(device, now) !== null, excused) };
+  return { badge, detail, change: badge ? change : "none", note: noteOf(group, badge, rest, ownBlock(device, now) !== null, excused, words) };
 }
 
 /** The group card's badge as a device has it. */
@@ -44,20 +44,25 @@ function liftedAlone(ruleId: string | undefined, ownRules: Rule[], group: Group,
 }
 
 /** The grey line: the device's state (`badge`) beside the rest of its group's (`rest`). `excused`: it has a lift of its own. */
-function noteOf(group: Group, badge: DeviceStatus["badge"], rest: DeviceStatus["badge"], blockedAlone: boolean, excused: boolean): string {
-  const whose = possessive(group.name);
-  if (group.deviceCount === 1) return `Follows ${whose} rules`;
-  if (badge === "blocked") return blockedAlone && rest !== "blocked" ? `Only this device. The rest of ${whose} devices aren’t blocked` : `Blocked with the rest of ${whose} devices`;
-  if (rest === "blocked") return `The rest of ${whose} devices are still blocked`;
-  if (badge === "unblocked" && rest === "unblocked") return `Unblocked with the rest of ${whose} devices`;
-  if (badge === "limited") return `Limited with the rest of ${whose} devices`;
-  if (excused) return `Only this device. The rest of ${whose} devices still follow every rule`;
-  return `Not blocked. Follows ${whose} rules`;
+function noteOf(group: Group, badge: DeviceStatus["badge"], rest: DeviceStatus["badge"], blockedAlone: boolean, excused: boolean, { t }: Words): string {
+  const { name } = group;
+  const s = endsInS(name);
+  if (group.deviceCount === 1) return t(s ? "groups.deviceNoteFollowsEndingInS" : "groups.deviceNoteFollows", { name });
+  if (badge === "blocked") {
+    return blockedAlone && rest !== "blocked"
+      ? t(s ? "groups.deviceNoteBlockedAloneEndingInS" : "groups.deviceNoteBlockedAlone", { name })
+      : t(s ? "groups.deviceNoteBlockedTogetherEndingInS" : "groups.deviceNoteBlockedTogether", { name });
+  }
+  if (rest === "blocked") return t(s ? "groups.deviceNoteRestBlockedEndingInS" : "groups.deviceNoteRestBlocked", { name });
+  if (badge === "unblocked" && rest === "unblocked") return t(s ? "groups.deviceNoteUnblockedTogetherEndingInS" : "groups.deviceNoteUnblockedTogether", { name });
+  if (badge === "limited") return t(s ? "groups.deviceNoteLimitedTogetherEndingInS" : "groups.deviceNoteLimitedTogether", { name });
+  if (excused) return t(s ? "groups.deviceNoteExcusedEndingInS" : "groups.deviceNoteExcused", { name });
+  return t(s ? "groups.deviceNoteNotBlockedEndingInS" : "groups.deviceNoteNotBlocked", { name });
 }
 
-/** "Cassie’s", and "Games’" for a name ending in s. */
-export function possessive(name: string): string {
-  return /s$/i.test(name) ? `${name}’` : `${name}’s`;
+/** Whether a name ends in s, as "Games" does: English writes "Games’ devices", so a sentence about what is theirs has an entry for each. */
+export function endsInS(name: string): boolean {
+  return /s$/i.test(name);
 }
 
 /**

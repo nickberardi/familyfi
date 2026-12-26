@@ -95,7 +95,8 @@ function DeviceModal({ mac }: { mac: string }) {
         size="form"
         onClose={() => {
           // Escape closes the device's open dropdown (`CardMenuButton`), and only the next one the modal.
-          if (!document.querySelector(`[role="dialog"] [data-testid="device-block-${device?.mac}"] [aria-expanded="true"]`)) close();
+          const open = `[role="dialog"] [data-testid="device-block-${device?.mac}"] [aria-expanded="true"]`; // not shown: a selector
+          if (!document.querySelector(open)) close();
         }}
         footer={
           <button type="button" autoFocus onClick={close} className={PRIMARY_BUTTON}>

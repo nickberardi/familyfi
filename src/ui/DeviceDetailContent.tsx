@@ -145,7 +145,7 @@ function Internet({
   return (
     <View
       role="region"
-      aria-label="Internet"
+      aria-label={words.t("devices.detailInternet")}
       style={[styles.internet, compact ? null : [styles.internetCard, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]]}
     >
       <View style={large ? styles.internetStacked : styles.internetRow}>

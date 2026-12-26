@@ -1,5 +1,5 @@
 import type { Words } from "@/i18n/words";
-import { groupRulePause, groupUnblock, rulesToUnblock, type BlockingRule, type GroupLiftState } from "./group-actions";
+import { groupRulePause, groupUnblock, rulesToUnblock, type GroupLiftState } from "./group-actions";
 import {
   groupRuleSheetBody,
   groupRuleSheetTitle,
@@ -41,10 +41,10 @@ export type GroupPauseSheetTarget = Exclude<GroupSheetTarget, { kind: "ask" }>;
 
 /**
  * What one device's choices need besides its group's (`deviceSheet`, which also writes the body): its
- * group's pause while its Unblock would lift that without ending it (`groupBlock`); and its own unblock,
- * which More time extends.
+ * group's pause while its Unblock would lift that without ending it (`groupBlock`, with the note that
+ * says when it ends: "when Cassie’s block ends"); and its own unblock, which More time extends.
  */
-export type DeviceSheetParts = { groupBlock: Pick<BlockingRule, "name" | "until"> | null; unblock: GroupLiftState | null };
+export type DeviceSheetParts = { groupBlock: { note: string; until: string | null } | null; unblock: GroupLiftState | null };
 
 /**
  * A group sheet as every client shows it: its title and body, the choices from the group's rules
@@ -80,12 +80,13 @@ export function groupSheet(
   } else if (target.kind === "unblock") {
     const unblock = device ? device.unblock : groupUnblock(group, rules, now);
     const lifted = rulesToUnblock(group, rules, timezone, now);
-    const blocking = device?.groupBlock ? [...lifted, device.groupBlock].sort((a, b) => lasts(b.until) - lasts(a.until)) : lifted;
+    const groupBlock = device?.groupBlock;
+    const blocking = groupBlock ? [...lifted, { name: "", until: groupBlock.until }].sort((a, b) => lasts(b.until) - lasts(a.until)) : lifted;
     sheet = {
       title: unblockSheetTitle(group, mode, words),
-      body: unblockSheetBody(group, blocking, mode, words),
+      body: unblockSheetBody(group, lifted, mode, words),
       options: unblockSheetOptions(unblock, blocking, mode, timezone, now, words).map((option) =>
-        device && option.request.kind === "current" ? withRequest(option, { ...option.request, ends: blocking[0]!.until ?? undefined }) : option,
+        device && option.request.kind === "current" ? withRequest(option, { ...option.request, ends: blocking[0]!.until ?? undefined }, groupBlock?.until && !lifted.length ? groupBlock.note : undefined) : option,
       ),
       custom: (custom, at = now) => unblockSheetCustom(unblock, custom, mode, timezone, at, words),
     };
