@@ -30,7 +30,7 @@ function reading(value: number | null, format: (value: number) => string): strin
 
 /** A number with a set count of decimals, as the language writes it: "12.4". */
 function decimals(value: number, places: number, words: Words): string {
-  return value.toLocaleString(dateLocale(words), { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false });
+  return Number(value.toFixed(places)).toLocaleString(dateLocale(words), { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false });
 }
 
 export function formatUptime(seconds: number | null, { t }: Words): string {
