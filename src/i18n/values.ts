@@ -785,6 +785,15 @@ export type EntryValues = {
   "connect.next": Nothing;
   "connect.tvConfirmTitle": Nothing;
   "connect.tvConfirm": { code: Shown };
+  "connect.tvCheck": { number: Shown };
+  "connect.tvCheckSub": Nothing;
+  "connect.tvCheckNumber": Nothing;
+  "connect.tvCheckNumberRead": { digits: Shown };
+  "connect.tvCheckCode": { code: Shown };
+  "connect.tvCheckNote": Nothing;
+  "connect.tvCheckNo": Nothing;
+  "connect.tvCheckYes": { name: Shown };
+  "connect.tvCheckAfterNo": Nothing;
   "connect.tvCodeInvalid": Nothing;
   "connect.pairedHere": { count: number };
   "connect.pairedHereAllMe": { count: number };

@@ -250,6 +250,17 @@ describe("the connect text", () => {
     expect(addressConflict(route(), wordsWith({ addressConflict: "{{choice}}!", wayMyDomain: "Eigene" }))).toBe("Eigene!");
   });
 
+  it("asks for the TV's check number, read digit by digit, and names the TV as it was typed", () => {
+    const tv = tvPairCopy(ENGLISH);
+    expect(tv.checkTitle("4821")).toBe("Does the TV show 4821?");
+    expect(tv.checkNumberRead("4821")).toBe("Check number 4 8 2 1");
+    expect(tv.checkNumberRead("0070")).toBe("Check number 0 0 7 0");
+    expect(tv.checkCode("K7M-2XP")).toBe("Code K7M-2XP");
+    for (const name of ODD) expect(tv.yes(name)).toBe(`Yes, pair ${name}`);
+    // The number is always the TV's own, wherever a language puts it.
+    expect(tvPairCopy(wordsWith({ tvCheck: "Zeigt der Fernseher {{number}} an?" })).checkTitle("4821")).toBe("Zeigt der Fernseher 4821 an?");
+  });
+
   it("counts none, one and several", () => {
     const paired = (pairedCount: number) => removeRouteConfirm(route(), { published: false, pairedCount }, ENGLISH).message;
     expect([0, 1, 2].map(paired)).toEqual(["Devices aren't using it now.", "Devices aren't using it now. 1 device first paired through it.", "Devices aren't using it now. 2 devices first paired through it."]);
