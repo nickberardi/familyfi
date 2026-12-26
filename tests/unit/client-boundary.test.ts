@@ -5,7 +5,8 @@
  * modules — and shipping it to the browser. This walks the import graph from every
  * `"use client"` file, every `src/lib` module (documented as client-safe) and every shared
  * `src/ui` component, and fails
- * with the full chain when it reaches server code or a Node-only package.
+ * with the full chain when it reaches server code, a Node-only package, or the files that hold
+ * every English sentence or every language: the page is sent only the text it reads.
  *
  * Next's `server-only` marker would do this at build time, but it throws in Vitest, which
  * imports `src/server` outside Next's bundler.
@@ -18,6 +19,12 @@ import { describe, expect, it } from "vitest";
 import { importSpecifiers, repoRoot, resolveLocal, srcRoot, walk } from "../helpers/imports";
 
 const serverRoot = path.join(srcRoot, "server") + path.sep;
+
+/** What brings every area's text. ESLint refuses these in shared code; here no route to them is left. */
+const TEXT_FILES = new Map([
+  [path.join(srcRoot, "i18n/english.ts"), "every English sentence"],
+  [path.join(srcRoot, "i18n/tables.ts"), "every language's text"],
+]);
 
 /** Packages that only run on the server: the database, the HTTP agent, native hashing. */
 const SERVER_PACKAGES = ["@prisma/client", "@prisma/adapter-pg", "pg", "undici", "@node-rs/argon2", "@electric-sql/pglite"];
@@ -63,6 +70,11 @@ function boundaryViolations(roots: string[]): string[] {
           violations.push(`${[...chain(file), rel(target)].join(" → ")} (server code)`);
           continue;
         }
+        const text = TEXT_FILES.get(target);
+        if (text) {
+          violations.push(`${[...chain(file), rel(target)].join(" → ")} (${text})`);
+          continue;
+        }
         if (!isCode(target) || parent.has(target)) continue;
         parent.set(target, file);
         queue.push(target);
@@ -86,9 +98,10 @@ describe("client boundary", () => {
     expect(clientFiles.length).toBeGreaterThan(0);
     expect(libFiles.length).toBeGreaterThan(0);
     expect(uiFiles.length).toBeGreaterThan(0);
+    for (const file of TEXT_FILES.keys()) expect(sourceFiles).toContain(file);
   });
 
-  it("never lets a Client Component, src/lib, src/ui or a native module reach server code, even through other modules", () => {
+  it("never lets a Client Component, src/lib, src/ui or a native module reach server code or every language's text, even through other modules", () => {
     expect(nativeFiles.length).toBeGreaterThan(0);
     expect(boundaryViolations([...clientFiles, ...libFiles, ...uiFiles, ...nativeFiles])).toEqual([]);
   });

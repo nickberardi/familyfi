@@ -28,7 +28,7 @@ function webFiles(): string[] {
   return [...found];
 }
 
-/** The entries `source` names, as `area.key`; a key it builds counts by its start (`countries.${code}`). */
+/** The entries `source` names, as `area.key`; a key it builds counts by its start (`countries.${code}`). It can't see an area joined from a variable, such as `"phone." + name` or `${area}.title`. */
 function keysIn(source: string): { area: string; key: string }[] {
   return [...source.matchAll(/["'`]([a-z]+)\.([A-Za-z]\w*)?(?=(["'`]|\$\{))/g)].flatMap(([, area, start = "", end]) => {
     const entries = Object.keys(ENGLISH_TABLE[area as keyof typeof ENGLISH_TABLE] ?? {});
