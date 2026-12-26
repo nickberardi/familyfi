@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createWords, ENGLISH } from "@/i18n/words";
+import { createWords, ENGLISH, type Words } from "@/i18n/words";
 import { assignDevicesCopy, deviceName, networkLabel } from "@/lib/device-assign";
 import { deviceDetail } from "@/lib/device-detail";
 import {
@@ -11,6 +11,7 @@ import {
   deviceJoinedLine,
   deviceRemoveCopy,
   devicesCopy,
+  deviceSuggestions,
   familyfiCandidates,
   familyfiComputerCopy,
   filterDevices,
@@ -82,6 +83,10 @@ describe("devices in words", () => {
     expect(names(ENGLISH, "unassigned")).toHaveLength(2);
     expect(names(swedish, "fri")).toHaveLength(2);
     expect(names(swedish, "unassigned")).toHaveLength(0);
+    const loose = [device({ name: "Emma Zebra" }), device({ name: "Emma Östen", mac: "02:00:00:00:00:02" })];
+    const suggested = (words: Words) => deviceSuggestions(loose, [{ id: "g", name: "Emma", kind: "family" }], words).map((item) => item.devices.map((each) => each.name));
+    expect(suggested(ENGLISH)).toEqual([["Emma Östen", "Emma Zebra"]]);
+    expect(suggested(swedish)).toEqual([["Emma Zebra", "Emma Östen"]]);
     expect(familyfiCandidates(list, NOW, swedish).map((item) => item.hostname)).toEqual(familyfiCandidates(list, NOW).map((item) => item.hostname).reverse());
   });
 

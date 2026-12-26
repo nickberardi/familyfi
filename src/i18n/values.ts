@@ -193,8 +193,8 @@ export type EntryValues = {
   "groups.factRuleOff": Nothing;
   "groups.factBreak": { time: Shown };
   "groups.factBreakBy": { time: Shown; name: Shown };
-  "groups.factRulesBlocked": { rules: Shown };
-  "groups.factRulesBlockedUntil": { rules: Shown; time: Shown };
+  "groups.factRulesBlocked": { count: number; rules: Shown };
+  "groups.factRulesBlockedUntil": { count: number; rules: Shown; time: Shown };
   "groups.factUnblockedUntil": { time: Shown };
   "groups.factUnblockedUntilBy": { time: Shown; name: Shown };
   "groups.factUnblocked": Nothing;
@@ -410,9 +410,9 @@ export type EntryValues = {
   "groups.pageThings": Nothing;
   "groups.pageThingsSummary": Nothing;
   "groups.pageAllOnline": Nothing;
-  "groups.pageBlocked": { names: Shown };
-  "groups.pageInWindow": { names: Shown };
-  "groups.pageLimited": { names: Shown };
+  "groups.pageBlocked": { count: number; names: Shown };
+  "groups.pageInWindow": { count: number; names: Shown };
+  "groups.pageLimited": { count: number; names: Shown };
   "groups.cardShowLess": Nothing;
   "groups.cardDetails": Nothing;
   "groups.cardDetailsFor": { name: Shown };

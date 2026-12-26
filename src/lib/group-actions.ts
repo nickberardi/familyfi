@@ -266,12 +266,13 @@ function fullStatus(group: Group, rules: Rule[], timezone: string, now: Date, wo
   if (blocking.length) {
     const last = blocking[0]!.until;
     // The Block button default goes by its own name, as its sheets and the dropdown say it.
-    const names = listText([...new Set(blocking.map((rule) => (rule.ruleId === button?.id ? button.name : rule.name)))], words);
+    const names = [...new Set(blocking.map((rule) => (rule.ruleId === button?.id ? button.name : rule.name)))];
+    const listed = { count: names.length, rules: listText(names, words) };
     // A rule other than the default blocking part of the group reads Limited: it still has the
     // internet, and is not Blocked (only the Block button's state is).
     return online(
       "rule",
-      last ? t("groups.factRulesBlockedUntil", { rules: names, time: clock(last) }) : t("groups.factRulesBlocked", { rules: names }),
+      last ? t("groups.factRulesBlockedUntil", { ...listed, time: clock(last) }) : t("groups.factRulesBlocked", listed),
       "none",
       badge === "online" ? "limited" : badge,
     );

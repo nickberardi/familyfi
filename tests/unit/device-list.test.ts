@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   deviceBulkCopy,
   DEVICE_FILTERS,
@@ -106,7 +107,7 @@ describe("putting many devices in a group", () => {
       loose("02:00:00:00:00:09", "José-iPad"),
       loose("02:00:00:00:00:0a", "Ren-PC"),
     ];
-    const suggestions = deviceSuggestions(list, family);
+    const suggestions = deviceSuggestions(list, family, ENGLISH);
     expect(suggestions.map((item) => [item.group.id, item.devices.map((entry) => entry.mac.slice(-2))])).toEqual([
       // Newest first.
       ["emma", ["02", "01", "03"]],
@@ -124,7 +125,7 @@ describe("putting many devices in a group", () => {
       loose("02:00:00:00:00:04", "Emma-phone", { name: "Kitchen iPad" }),
       loose("02:00:00:00:00:05", null, { name: "Leo’s Switch" }),
     ];
-    expect(deviceSuggestions(list, family).map((item) => [item.group.id, item.devices.map((entry) => entry.mac.slice(-2))])).toEqual([["leo", ["05"]]]);
+    expect(deviceSuggestions(list, family, ENGLISH).map((item) => [item.group.id, item.devices.map((entry) => entry.mac.slice(-2))])).toEqual([["leo", ["05"]]]);
   });
 
   it("lists Unassigned newest first, and every other filter by name", () => {
