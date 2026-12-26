@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useWords } from "@/i18n/WordsProvider";
 import { SECONDARY_BUTTON } from "@/components/ui/buttons";
 
 function readCsrf(): string {
@@ -11,6 +12,7 @@ function readCsrf(): string {
 
 export function SignOutButton() {
   const router = useRouter();
+  const { t } = useWords();
   const [pending, setPending] = useState(false);
 
   async function signOut() {
@@ -30,7 +32,7 @@ export function SignOutButton() {
       disabled={pending}
       className={`self-start ${SECONDARY_BUTTON}`}
     >
-      {pending ? "Signing out…" : "Sign out"}
+      {pending ? t("shell.signingOut") : t("shell.signOut")}
     </button>
   );
 }

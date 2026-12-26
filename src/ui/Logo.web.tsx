@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * The FamilyFi mark, in code.
  *
@@ -25,7 +27,8 @@
 
 import Image from "next/image";
 
-import { CHECK_SHIELD, LOGO_SIZES, TAGLINE, WEB_LINE, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
+import { useWords } from "@/i18n/WordsProvider";
+import { CHECK_SHIELD, LOGO_SIZES, WEB_LINE, WORDMARK_PAD, type LogoSize } from "@/lib/logo";
 import shieldCheckDeep from "../../public/brand/shield-check-deep.png";
 import shieldCheckLight from "../../public/brand/shield-check-light.png";
 import shieldFamily from "../../public/brand/shield-family.png";
@@ -46,7 +49,7 @@ export function Shield({ size = 28 }: { size?: number }) {
   return (
     <Image
       src={shieldFamily}
-      alt="FamilyFi"
+      alt="FamilyFi" // not shown: the product's name
       height={size}
       width={width}
       priority
@@ -80,9 +83,9 @@ export function Wordmark({ size = 21, onDeep = false }: { size?: number; onDeep?
         color: onDeep ? "var(--ff-brand-on-deep)" : "var(--ff-ink)",
       }}
     >
-      Family
+      Family{/* not shown: the wordmark */}
       <span style={{ color: "var(--ff-brand-cyan)" }}>
-        F
+        F{/* not shown: the wordmark */}
         <span className="relative inline-block align-baseline leading-none">
           {"ı"}
           <Image
@@ -123,6 +126,7 @@ export function Tagline({
   onDeep?: boolean;
   rules?: boolean;
 }) {
+  const { t } = useWords();
   const rule = (
     <span
       className="block flex-none"
@@ -142,7 +146,7 @@ export function Tagline({
       }}
     >
       {rules ? rule : null}
-      <span>{TAGLINE}</span>
+      <span>{t("shell.tagline")}</span>
       {rules ? rule : null}
     </div>
   );

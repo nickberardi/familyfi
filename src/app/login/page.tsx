@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { SignInForm } from "@/components/SignInForm";
 import { Logo } from "@/components/ui/Logo";
 import { appVersionLabel } from "@/lib/version";
-import { DEMO_SIGN_IN_NOTE } from "@/lib/demo";
+import { RECOVERY_USERNAME } from "@/lib/constants";
 import { isHomeAddress } from "@/lib/setup";
 import { DEV_ADMIN } from "@/server/dev-household";
 import { demoModeEnabled, recoveryPassword } from "@/server/env";
+import { serverWords } from "@/server/language";
 import { householdHasGateway } from "@/server/setup-entry";
+import { Marked, VALUE } from "@/ui/Marked";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,8 @@ export default async function LoginPage() {
   // Without a password the form stays empty, so sign-in reports the problem as it does elsewhere.
   const demoPassword = demo ? demoSignInPassword() : "";
   const demoLogin = demoPassword ? { username: DEV_ADMIN.username, password: demoPassword } : undefined;
+  const { t } = await serverWords();
+  const bold = (text: string) => <span className="font-semibold text-[var(--ff-ink)]">{text}</span>;
   return (
     <main className="flex min-h-screen items-center justify-center px-6 py-10">
       <div className="flex w-full max-w-[400px] flex-col gap-5">
@@ -35,23 +39,24 @@ export default async function LoginPage() {
           <Logo variant="stacked" size="md" />
         </h1>
         <p className="text-center text-[14px] leading-5 text-[var(--ff-muted)]">
-          Sign in to manage the household.
+          {t("shell.signInLede")}
         </p>
         <SignInForm demoLogin={demoLogin} />
         {demoLogin ? (
           <p className="text-[14px] leading-5 text-[var(--ff-muted)]">
-            Username <span className="font-semibold text-[var(--ff-ink)]">{demoLogin.username}</span>, password{" "}
-            <span className="font-mono [overflow-wrap:anywhere] font-semibold text-[var(--ff-ink)]">{demoLogin.password}</span>. {DEMO_SIGN_IN_NOTE}
+            <Marked
+              text={t("shell.signInDemo", { username: demoLogin.username, password: VALUE })}
+              mark={bold}
+              value={<span className="font-mono [overflow-wrap:anywhere] font-semibold text-[var(--ff-ink)]">{demoLogin.password}</span>}
+            />
           </p>
         ) : (
           <p className="text-[14px] leading-5 text-[var(--ff-muted)]">
-            Use username <span className="font-semibold text-[var(--ff-ink)]">admin</span> with the
-            recovery password from the FamilyFi server log, or a personal adult account. Only adults
-            marked as admins can sign in.
+            <Marked text={t("shell.signInHelp", { username: RECOVERY_USERNAME })} mark={bold} />
           </p>
         )}
         <p className="text-[14px] leading-5 text-[var(--ff-muted)]">
-          {appVersionLabel()} · sessions last 30 days on this browser
+          {appVersionLabel()} · {t("shell.signInSessions")}
         </p>
       </div>
     </main>
