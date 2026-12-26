@@ -39,8 +39,9 @@ function valueTypes(root) {
 /** What is wrong with the file under `root`, a line each. */
 export function valueProblems(root) {
   const file = path.join(root, VALUES);
-  const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
-  return current === valueTypes(root) ? [] : [`${VALUES}: out of date with the English text; run pnpm run i18n`];
+  // Git on Windows may have given the file its own line endings.
+  const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n") : null;
+  return current === valueTypes(root) ? [] : [`${VALUES}: out of date with the English text; run pnpm run i18n, or node scripts/i18n/values.mjs with nothing installed`];
 }
 
 export function writeValues(root = ROOT) {

@@ -714,5 +714,11 @@
   "resolverPaused": "Pausiert, frühere Ergebnisse gelöscht",
   "resolverNoDays": "Keine Tage ausgewählt, es wird nicht geprüft",
   "checkViaDoh": "eigener DoH-Endpunkt",
-  "checkViaDhcp": "UniFi-DHCP"
+  "checkViaDhcp": "UniFi-DHCP",
+  "translationsTitle": "Übersetzungen verbessern",
+  "translationsIntro": "Die Übersetzungen von FamilyFi sind mit KI geschrieben. Wenn sich etwas in deiner Sprache oder Region falsch liest, kann dein eigener KI-Agent eine Korrektur senden.",
+  "translationsStepCopy": "Kopiere diesen Prompt in einen KI-Agenten wie Claude Code oder Codex.",
+  "translationsStepTell": "Sag ihm, was sich falsch liest und wie es heißen soll.",
+  "translationsStepSend": "Prüfe die Korrektur und lass sie erst dann vom Agenten senden. Du brauchst ein GitHub-Konto.",
+  "translationsReport": "Kein KI-Agent? [Auf GitHub melden]"
 }

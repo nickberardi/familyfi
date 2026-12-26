@@ -1715,6 +1715,12 @@
         "display"
       ]
     },
+    "tests/unit/translation-help.test.ts": {
+      "categories": [
+        "settings",
+        "display"
+      ]
+    },
     "tests/unit/words-settings.test.ts": {
       "categories": [
         "display"

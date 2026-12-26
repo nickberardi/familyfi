@@ -3466,6 +3466,12 @@ export type EntryValues = {
   "settings.resolverNoDays": Nothing;
   "settings.checkViaDoh": Nothing;
   "settings.checkViaDhcp": Nothing;
+  "settings.translationsTitle": Nothing;
+  "settings.translationsIntro": Nothing;
+  "settings.translationsStepCopy": Nothing;
+  "settings.translationsStepTell": Nothing;
+  "settings.translationsStepSend": Nothing;
+  "settings.translationsReport": Nothing;
   "setup.ledeSignIn": Nothing;
   "setup.ledeGateway": Nothing;
   "setup.ledeNetworks": Nothing;

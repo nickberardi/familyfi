@@ -25,6 +25,7 @@ scripts/
 │                      (`node scripts/i18n/countries.mjs de`), from Node's own list
 ├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`),
 │                      or on text left in an app's moved files (`--root`, `--moved`);
+│                      `--text` checks src/i18n alone and needs nothing installed;
 │                      `pnpm run i18n:accept <language> <key>...` records that those translations are
 │                      current (name the keys; with none it accepts them all)
 ├── doh-probe.mjs      ask a DNS-over-HTTPS endpoint which transports it actually serves

@@ -209,7 +209,9 @@ describe("native string files", () => {
       return [new Set(strings.flatMap((entry) => Object.keys(entry.localizations))), android.length];
     };
     expect(languages(false)).toEqual([new Set(["en"]), 1]);
-    expect(languages(true)).toEqual([new Set(["en", "de"]), 2]);
+    // Every language, and any region a speaker has corrected.
+    expect(Object.keys(FILES)).toEqual(expect.arrayContaining(["en", "de"]));
+    expect(languages(true)).toEqual([new Set(Object.keys(FILES)), Object.keys(FILES).length]);
   });
 
   it("matches the committed files", () => {

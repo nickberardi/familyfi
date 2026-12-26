@@ -167,7 +167,8 @@ describe("tables", () => {
       expect(tableFor(locale)).toEqual(english);
     // Areas the draft has not begun stay English.
     expect(tableFor("de")).toEqual({ ...english, ...german });
-    expect(tableFor("de-AT")).toEqual({ ...english, ...german });
+    // A region with no text of its own, whichever regions have some by now.
+    expect(tableFor("de-AT", undefined, { en: english, de: german })).toEqual({ ...english, ...german });
   });
 
   it("holds only the areas asked for", () => {
