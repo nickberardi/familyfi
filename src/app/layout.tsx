@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { DemoAnalytics } from "@/components/DemoAnalytics";
 import { DemoBanner } from "@/components/DemoBanner";
 import { ConfirmHost } from "@/components/ui/ConfirmHost";
 import { ReactNativeWebStyles } from "@/components/ReactNativeWebStyles";
+import { tableFor } from "@/i18n/tables";
+import { WordsProvider } from "@/i18n/WordsProvider";
+import { localeFor } from "@/server/language";
 /*
  * Phosphor Regular, the product's one icon set, imported from the package rather
  * than the CDN the design sketched it against: a household gateway should not make
@@ -41,18 +45,21 @@ export const viewport: Viewport = {
   themeColor: "#f5f5f7",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = localeFor((await headers()).get("accept-language"));
   return (
-    <html lang="en" className={`${inter.variable} ${jetBrainsMono.variable}`}>
+    <html lang={locale} className={`${inter.variable} ${jetBrainsMono.variable}`}>
       <body>
-        <DemoBanner />
-        <ReactNativeWebStyles>{children}</ReactNativeWebStyles>
-        <ConfirmHost />
-        <DemoAnalytics />
+        <WordsProvider locale={locale} table={tableFor(locale)}>
+          <DemoBanner />
+          <ReactNativeWebStyles>{children}</ReactNativeWebStyles>
+          <ConfirmHost />
+          <DemoAnalytics />
+        </WordsProvider>
       </body>
     </html>
   );

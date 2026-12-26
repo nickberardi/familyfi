@@ -1,4 +1,4 @@
-import { bedtimeEndDays, minutesFromHhmm, nextClockOnDays, zonedFormat } from "./clock";
+import { bedtimeEndDays, minutesFromHhmm, nextClockOnDays, zonedParts } from "./clock";
 
 /*
  * Recurring rule windows, and a group's internet state and day timeline built from them.
@@ -141,23 +141,14 @@ export function internetState(group: InternetGroup, windows: InternetWindow[], n
   return { state: "online", next: next ? { window: windowTitle(next.window), at: next.at.toISOString() } : null };
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-const LOCAL_PARTS: Intl.DateTimeFormatOptions = { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-
-function localParts(now: Date, timeZone: string): { weekday: number; minutes: number } {
-  const parts = zonedFormat(LOCAL_PARTS, timeZone).formatToParts(now);
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
-  return { weekday: WEEKDAYS.indexOf(get("weekday")), minutes: Number(get("hour")) * 60 + Number(get("minute")) };
-}
-
 /** The household's day of the week at `now`, 0 = Sunday. */
 export function localWeekday(now: Date, timeZone: string): number {
-  return localParts(now, timeZone).weekday;
+  return zonedParts(now, timeZone).weekday;
 }
 
 function localMinutes(now: Date, timeZone: string): number {
-  return localParts(now, timeZone).minutes;
+  const { hour, minute } = zonedParts(now, timeZone);
+  return hour * 60 + minute;
 }
 
 function isActiveUntil(state: { active: boolean; until: string | null }, now: Date): boolean {

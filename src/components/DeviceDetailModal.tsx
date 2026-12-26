@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAppData } from "@/components/AppDataProvider";
@@ -39,6 +40,7 @@ function subscribeNarrow(onChange: () => void) {
 const isNarrow = () => window.matchMedia(NARROW).matches;
 
 function DeviceModal({ mac }: { mac: string }) {
+  const words = useWords();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -83,7 +85,7 @@ function DeviceModal({ mac }: { mac: string }) {
   const timezone = household?.timezone ?? "UTC";
   const { block, sheet, failed } = useDeviceBlock(timezone);
   const networks = unifi?.networks ?? [];
-  const title = device ? deviceDetail(device, group, networks, timezone, now).name : DEVICES_COPY.title;
+  const title = device ? deviceDetail(device, group, networks, timezone, now, words).name : DEVICES_COPY.title;
 
   return (
     <>

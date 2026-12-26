@@ -1,7 +1,7 @@
-import { minutesText } from "@/lib/alert-copy";
-import { zonedFormat } from "@/lib/clock";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { ASK_FOR_MORE_TIME, NO_END_TIME, type GroupDay } from "@/lib/child-day";
-import { formatHhmm } from "@/lib/display";
+import { formatShortClock } from "@/lib/clock";
+import { minutesText } from "@/lib/lengths";
 import { nextWindowStart, windowEndsAt } from "@/lib/rule-windows";
 import { ASK_AHEAD_MINUTES } from "@/lib/rules";
 
@@ -149,6 +149,7 @@ export function headsUpNotices(
   timeZone: string,
   voice: HeadsUpVoice,
   minutes: number = HEADS_UP_LEAD_MINUTES,
+  words: Words = ENGLISH,
 ): HeadsUpNotice[] {
   if (minutes <= 0) return [];
   const lead = minutes * 60_000;
@@ -156,10 +157,10 @@ export function headsUpNotices(
   for (const block of blocks) {
     const startAt = block.from.getTime() - lead;
     if (startAt > now.getTime()) {
-      notices.push({ id: `start-${block.from.toISOString()}`, at: new Date(startAt), edge: block.from, kind: "start", ...startWords(block, timeZone, voice, minutes) });
+      notices.push({ id: `start-${block.from.toISOString()}`, at: new Date(startAt), edge: block.from, kind: "start", ...startWords(block, timeZone, voice, minutes, words) });
     }
     if (block.to && block.to.getTime() - lead > now.getTime()) {
-      notices.push({ id: `end-${block.to.toISOString()}`, at: new Date(block.to.getTime() - lead), edge: block.to, kind: "end", ...endWords(block, timeZone, voice, minutes) });
+      notices.push({ id: `end-${block.to.toISOString()}`, at: new Date(block.to.getTime() - lead), edge: block.to, kind: "end", ...endWords(block, timeZone, voice, minutes, words) });
     }
   }
   return notices.sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -167,9 +168,9 @@ export function headsUpNotices(
 
 type NoticeWords = { title: string; lateTitle: string; body: string };
 
-function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number): NoticeWords {
+function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number, words: Words): NoticeWords {
   const lead = minutesText(minutes);
-  const at = timeAt(block.from, timeZone);
+  const at = formatShortClock(block.from, timeZone, words);
   const stops = voice === "apps" ? `Your apps are blocked at ${at}.` : `Your internet is blocked at ${at}.`;
   if (block.afterExtraTime) {
     // A pause's break ends as the parent's block, which has no name of its own.
@@ -179,9 +180,9 @@ function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, 
   return { title: `${block.name} starts in ${lead}`, lateTitle: `${block.name} starts at ${at}`, body: `Save your game and finish your messages. ${stops}` };
 }
 
-function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number): NoticeWords {
+function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number, words: Words): NoticeWords {
   const lead = minutesText(minutes);
-  const at = timeAt(block.to!, timeZone);
+  const at = formatShortClock(block.to!, timeZone, words);
   const back = voice === "apps" ? `Your apps are back at ${at}.` : `Your internet is back at ${at}.`;
   if (block.endPause) return { title: `You're unblocked in ${lead}`, lateTitle: `You're unblocked at ${at}`, body: back };
   return { title: `${block.endName} ends in ${lead}`, lateTitle: `${block.endName} ends at ${at}`, body: back };
@@ -226,16 +227,16 @@ export type HeadsUpEntry = {
  * `recurs` (the group has scheduled windows) blocks go on past the plan, so the last entry says the
  * widget is not up to date rather than "Nothing planned".
  */
-export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: string, recurs = false): HeadsUpEntry[] {
+export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: string, recurs = false, words: Words = ENGLISH): HeadsUpEntry[] {
   const entries: (Omit<HeadsUpEntry, "short"> & { short?: string })[] = [];
   let at = now;
   for (const block of blocks) {
     if (block.from.getTime() > at.getTime()) {
       // A parent's block still to come is one on a break: "Blocked" alone would read as now.
-      entries.push({ from: at, blocked: false, title: block.pause ? `${block.name} again` : block.name, line: `Starts at ${timeAt(block.from, timeZone)}`, until: block.from, name: block.name, ask: !block.pause && !block.afterExtraTime, pause: block.pause, unknown: false });
+      entries.push({ from: at, blocked: false, title: block.pause ? `${block.name} again` : block.name, line: `Starts at ${formatShortClock(block.from, timeZone, words)}`, until: block.from, name: block.name, ask: !block.pause && !block.afterExtraTime, pause: block.pause, unknown: false });
     }
     const from = block.from.getTime() > at.getTime() ? block.from : at;
-    const line = block.to ? `Ends at ${timeAt(block.to, timeZone)}` : NO_END_TIME;
+    const line = block.to ? `Ends at ${formatShortClock(block.to, timeZone, words)}` : NO_END_TIME;
     // A pause that ran into Bedtime is told as the pause until it is over, then as Bedtime.
     const switchAt = block.switchAt && block.switchAt.getTime() > from.getTime() ? block.switchAt : null;
     // Its one line names what ends it: the pause is over before then, so "Unblocked in 11 hr" would be wrong.
@@ -263,10 +264,3 @@ function withShort(entry: Omit<HeadsUpEntry, "short"> & { short?: string }): Hea
 
 /** Nothing blocks: the words FamilyFi Me's day uses, never "Open", which a child reads as nothing. */
 const OPEN_TITLE = "Not blocked";
-
-/** "9 PM", "9:30 PM": the household's wall clock at `date`. */
-function timeAt(date: Date, timeZone: string): string {
-  const parts = zonedFormat({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, timeZone).formatToParts(date);
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "00";
-  return formatHhmm(`${get("hour")}:${get("minute")}`);
-}

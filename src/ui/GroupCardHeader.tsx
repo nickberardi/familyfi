@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
 import { deviceStatus } from "@/lib/device-actions";
@@ -46,8 +47,9 @@ export function GroupCardHeader({
   /** The household's, to count the group's devices that differ from it in the note. */
   devices?: Device[];
 }) {
+  const words = useWords();
   const ui = useUI();
-  const status = groupStatusParts(group, rules, timezone, now);
+  const status = groupStatusParts(group, rules, timezone, now, words);
   const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const wide = useWide();
 
@@ -73,7 +75,7 @@ export function GroupCardHeader({
           <StatusBadge badge={status.badge} testID={`group-badge-${group.id}`} />
         </View>
         {status.detail ? <Text style={[body, styles.detail, { color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
-        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now).badge)}</Text> : null}
+        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now).badge, words)}</Text> : null}
       </View>
     </View>
   );

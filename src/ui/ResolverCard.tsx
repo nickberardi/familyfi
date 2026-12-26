@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
@@ -32,6 +33,7 @@ export function ResolverCard({
   enabled?: boolean;
   onChanged: () => void;
 }) {
+  const words = useWords();
   const ui = useUI();
   const [pasting, setPasting] = useState(false);
   const [url, setUrl] = useState("");
@@ -117,7 +119,7 @@ export function ResolverCard({
             <View style={styles.scheduleHead}>
               <View style={styles.grow}>
                 <Text style={[small(14, 20, "ink"), styles.bold]}>{COPY.schedule}</Text>
-                <Text style={[small(14, 20), styles.scheduleLine]}>{resolverScheduleLine(resolver, timezone, new Date())}</Text>
+                <Text style={[small(14, 20), styles.scheduleLine]}>{resolverScheduleLine(resolver, timezone, new Date(), words)}</Text>
               </View>
               <ui.TimeField
                 label={COPY.time}

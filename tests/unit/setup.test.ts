@@ -239,7 +239,7 @@ describe("saving schedules", () => {
     const first = fakeApi((_, index) => ({ rule: { id: `r-${index}` } }), 1);
     const failed = await saveSchedules(first.request, [bedtime], household, {});
     expect(failed.error).toBe("The server said no.");
-    expect(Object.keys(failed.created)).toEqual(["Children’s bedtime"]);
+    expect(Object.keys(failed.created)).toEqual(["childrensBedtime"]);
 
     const second = fakeApi(() => ({ rule: { id: "r-teens" } }));
     const retried = await saveSchedules(second.request, [bedtime], household, failed.created);
@@ -247,14 +247,14 @@ describe("saving schedules", () => {
     expect(retried).toEqual({
       error: null,
       created: {
-        "Children’s bedtime": { id: "r-0", groupIds: ["g-leo", "g-mia"] },
-        "Teens’ bedtime": { id: "r-teens", groupIds: ["g-ava"] },
+        childrensBedtime: { id: "r-0", groupIds: ["g-leo", "g-mia"] },
+        teensBedtime: { id: "r-teens", groupIds: ["g-ava"] },
       },
     });
   });
 
   it("adds whoever joined before the retry to a rule it made, keeping who the rule already covers", async () => {
-    const created = { "Children’s bedtime": { id: "r-kids", groupIds: ["g-tv", "g-leo"] }, "Teens’ bedtime": { id: "r-teens", groupIds: ["g-ava", "g-nick"] } };
+    const created = { childrensBedtime: { id: "r-kids", groupIds: ["g-tv", "g-leo"] }, teensBedtime: { id: "r-teens", groupIds: ["g-ava", "g-nick"] } };
     const { request, calls } = fakeApi(() => ({}));
     await saveSchedules(request, [bedtime], household, created);
     expect(calls).toEqual([{ path: "/api/v1/rules/r-kids", method: "PATCH", body: { groupIds: ["g-tv", "g-leo", "g-mia"] } }]);

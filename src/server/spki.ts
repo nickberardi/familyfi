@@ -83,7 +83,7 @@ export async function computePin(source: { url: string } | { certificate: string
     return "url" in source ? await probeCertificate(source.url) : pinFromCertificate(source.certificate);
   } catch (error) {
     if (error instanceof ProbeError) throw new ApiError(422, "probe_failed", error.message);
-    if (error instanceof Error && /HTTPS origin/.test(error.message)) throw new ApiError(400, "invalid_endpoint", error.message);
+    if (error instanceof Error && "code" in error && error.code === "not_https_origin") throw new ApiError(400, "invalid_endpoint", error.message);
     throw error;
   }
 }

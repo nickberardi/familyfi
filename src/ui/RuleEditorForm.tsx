@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -83,6 +84,7 @@ export function RuleEditorForm({
   edit: Edit;
   onError: (message: string) => void;
 }) {
+  const words = useWords();
   const ui = useUI();
   const filter = draft.kind === "filter";
   const [search, setSearch] = useState("");
@@ -90,7 +92,7 @@ export function RuleEditorForm({
   const service = plan?.offer.name ?? "your filtering service";
   const added = useFilterPlan(plan, draft, saved, edit);
   const categoryWebsites = useCategoryWebsites(request);
-  const state = ruleEditorState(draft, saved, categoryWebsites ?? {});
+  const state = ruleEditorState(draft, saved, categoryWebsites ?? {}, words);
   // A category rule's websites entries come from Categories; when those can't be read, say so rather than show none.
   const websitesUnknown = categoryWebsites === null && state.ruleCategoryCount > 0;
   const text = (size: number, lineHeight: number) => ({ fontFamily: ui.font, fontSize: size, lineHeight });

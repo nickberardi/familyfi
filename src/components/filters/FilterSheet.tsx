@@ -4,6 +4,7 @@
  * and sends is shared with the native app (`src/lib/filter-sheet.ts`); the sheet is the web's own.
  */
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Modal } from "@/components/ui/Modal";
 import type { CategorySheetState } from "@/lib/category-marks";
 import { useState } from "react";
@@ -26,10 +27,11 @@ export function FilterSheet({
   state: FilterSheetState;
   onClose: () => void;
 }) {
+  const words = useWords();
   const { mutate, store } = useAppData();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const copy = filterSheetCopy(group, state);
+  const copy = filterSheetCopy(group, state, undefined, words);
   const upstream = state.kind === "category" ? state.upstream : null;
 
   async function run() {

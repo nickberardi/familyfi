@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
 import { ASKS_CARD_COPY, HOUSE_AREA_COPY, ROUTE_LOOKUP_COPY, HOUSE_RADIUS_DEFAULT_METERS, houseAreaChanged, houseWifiLine, SETTINGS_COPY as COPY, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
@@ -180,6 +181,7 @@ export function HouseAreaCard({
   mutate: Mutate;
   disabled?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   const text = useText();
   const H = HOUSE_AREA_COPY;
@@ -245,7 +247,7 @@ export function HouseAreaCard({
         <View style={[styles.areaRow, styles.wrap]}>
           <View style={styles.timezoneField}>
             <FormField label={H.radius}>
-              <ui.Select label={H.radius} value={String(radius)} options={houseRadiusChoices(radius).map((choice) => ({ value: String(choice.value), label: choice.label }))} onChange={(next) => setRadius(Number(next))} disabled={disabled} variant="field" testID="settings-house-radius" />
+              <ui.Select label={H.radius} value={String(radius)} options={houseRadiusChoices(radius, words).map((choice) => ({ value: String(choice.value), label: choice.label }))} onChange={(next) => setRadius(Number(next))} disabled={disabled} variant="field" testID="settings-house-radius" />
             </FormField>
           </View>
           <View style={styles.areaButtons}>
@@ -261,7 +263,7 @@ export function HouseAreaCard({
       )}
       <View style={[styles.fact, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="settings-house-wifi">
         <Text style={[text(14, 20, "muted"), styles.factKey]}>{H.wifi}</Text>
-        <Text style={[text(14, 20, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames)}</Text>
+        <Text style={[text(14, 20, wifiNames.length ? "ink" : "muted"), styles.grow, wifiNames.length ? styles.wifiNames : null]}>{houseWifiLine(wifiNames, words)}</Text>
       </View>
     </Card>
   );
@@ -358,6 +360,7 @@ export function AsksCard({
 }) {
   const ui = useUI();
   const text = useText();
+  const words = useWords();
   const COPY = ASKS_CARD_COPY;
   return (
     <Card title={COPY.title} sub={COPY.sub} testID="settings-asks">
@@ -366,7 +369,7 @@ export function AsksCard({
           <ui.Select
             label={COPY.timeout}
             value={String(timeout)}
-            options={askWaitChoices("timeout", timeout).map((choice) => ({ value: String(choice.value), label: choice.label }))}
+            options={askWaitChoices("timeout", timeout, words).map((choice) => ({ value: String(choice.value), label: choice.label }))}
             onChange={(next) => void setAskWait(mutate, { askTimeoutMinutes: Number(next) })}
             disabled={disabled}
             variant="field"
@@ -378,7 +381,7 @@ export function AsksCard({
           <ui.Select
             label={COPY.wait}
             value={String(wait)}
-            options={askWaitChoices("wait", wait).map((choice) => ({ value: String(choice.value), label: choice.label }))}
+            options={askWaitChoices("wait", wait, words).map((choice) => ({ value: String(choice.value), label: choice.label }))}
             onChange={(next) => void setAskWait(mutate, { askWaitMinutes: Number(next) })}
             disabled={disabled}
             variant="field"
@@ -391,7 +394,7 @@ export function AsksCard({
               <ui.Select
                 label={COPY.ahead}
                 value={String(ahead)}
-                options={askWaitChoices("ahead", ahead).map((choice) => ({ value: String(choice.value), label: choice.label }))}
+                options={askWaitChoices("ahead", ahead, words).map((choice) => ({ value: String(choice.value), label: choice.label }))}
                 onChange={(next) => void setAskWait(mutate, { askAheadMinutes: Number(next) })}
                 disabled={disabled}
                 variant="field"

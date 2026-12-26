@@ -30,7 +30,7 @@ export function SetupHousehold({ pending }: { pending: PendingEnrollment }) {
           <Text style={styles.label}>{section.title}</Text>
           {section.rows.map((row) => (
             <Row
-              key={row.label}
+              key={row.id}
               row={row}
               revealed={revealed}
               onToggle={() => setRevealed(!revealed)}
@@ -54,7 +54,6 @@ function Row({
   revealed: boolean;
   onToggle: () => void;
 }) {
-  const testID = `identity-${row.label.toLowerCase().replace(/ /g, "-")}`;
   const value = (
     <View style={styles.rowText}>
       <Text style={styles.label}>{row.label}</Text>
@@ -62,7 +61,7 @@ function Row({
         style={row.mono ? styles.mono : styles.value}
         selectable
         accessibilityLabel={row.label}
-        testID={row.label === "Household" ? "setup-household" : testID}
+        testID={row.id === "household" ? "setup-household" : `identity-${row.id}`}
       >
         {row.secret && !revealed ? HIDDEN_KEY : row.value}
       </Text>

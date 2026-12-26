@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { groupRulePause, groupUnblock, rulesToUnblock, type BlockingRule, type GroupLiftState } from "./group-actions";
 import {
   groupRuleSheetBody,
@@ -60,6 +61,7 @@ export function groupSheet(
   now: Date,
   recent: CustomPause | null = null,
   device?: DeviceSheetParts,
+  words: Words = ENGLISH,
 ) {
   const { mode } = target;
   const unblocking = target.kind === "unblock" || (target.kind === "rule" && target.wording === "unblock");
@@ -70,8 +72,8 @@ export function groupSheet(
     sheet = {
       title: pauseSheetTitle(group, mode),
       body: pauseSheetBody(group, mode, deviceNames),
-      options: pauseSheetOptions(group, internetWindowsForGroup(rules, group.id, now), mode, timezone, now),
-      custom: (custom, at = now) => pauseSheetCustom(group, custom, mode, timezone, at),
+      options: pauseSheetOptions(group, internetWindowsForGroup(rules, group.id, now), mode, timezone, now, words),
+      custom: (custom, at = now) => pauseSheetCustom(group, custom, mode, timezone, at, words),
     };
   } else if (target.kind === "unblock") {
     const unblock = device ? device.unblock : groupUnblock(group, rules, now);
@@ -80,10 +82,10 @@ export function groupSheet(
     sheet = {
       title: unblockSheetTitle(group, mode),
       body: unblockSheetBody(group, blocking, mode),
-      options: unblockSheetOptions(unblock, blocking, mode, timezone, now).map((option) =>
+      options: unblockSheetOptions(unblock, blocking, mode, timezone, now, words).map((option) =>
         device && option.request.kind === "current" ? { ...option, request: { ...option.request, ends: blocking[0]!.until ?? undefined } } : option,
       ),
-      custom: (custom, at = now) => unblockSheetCustom(unblock, custom, mode, timezone, at),
+      custom: (custom, at = now) => unblockSheetCustom(unblock, custom, mode, timezone, at, words),
     };
   } else {
     const zone = rules.filter((rule) => target.ruleIds.includes(rule.id));
@@ -92,14 +94,14 @@ export function groupSheet(
     sheet = {
       title: groupRuleSheetTitle(group, target.name, mode, target.wording),
       body: groupRuleSheetBody(group, target.name, mode, target.wording),
-      options: rulePauseSheetOptions({ pause }, zone.flatMap(ruleInternetWindows), mode, timezone, now, target.wording),
-      custom: (custom, at = now) => rulePauseSheetCustom({ pause }, custom, mode, timezone, at),
+      options: rulePauseSheetOptions({ pause }, zone.flatMap(ruleInternetWindows), mode, timezone, now, target.wording, words),
+      custom: (custom, at = now) => rulePauseSheetCustom({ pause }, custom, mode, timezone, at, words),
     };
   }
   if (device) {
     sheet.options = sheet.options.filter((option) => !noEndTime(option));
     // With no end to wait for, Unblock starts with the times every other sheet starts with.
-    if (target.kind === "unblock" && sheet.options.length === 0) sheet.options = timedLiftOptions(null, false, timezone, now);
+    if (target.kind === "unblock" && sheet.options.length === 0) sheet.options = timedLiftOptions(null, false, timezone, now, words);
   }
   return { ...sheet, confirm, choices: withCustomChoices(sheet.options, recent && sheet.custom(recent)) };
 }

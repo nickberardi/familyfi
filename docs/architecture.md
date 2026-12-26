@@ -34,7 +34,8 @@ src/server       env, database, auth, schedule, UniFi, reconciliation
 src/lib          client-safe constants, types, and pure logic (schedule windows)
 src/proxy.ts     sends a page request with no session cookie to /login; every /api/ request passes through to its route's own guard
 src/instrumentation.ts  starts the server's background work once per process (src/server/boot.ts)
-native           Expo native modules both apps link: the pinned transport, the QR scanner, the countdown outside the app and phone alerts (push token, key and the extensions' decryption)
+src/i18n         the text shown, by language and area, and reading it
+native           Expo native modules both apps link: the pinned transport, the QR scanner, the countdown outside the app, phone alerts (push token, key and the extensions' decryption), and the shared words native code reads
 prisma           PostgreSQL schema and migrations
 openapi          versioned HTTP contract
 mcp              the MCP server an agent runs on a computer at home (one file, served to agents by the web app)

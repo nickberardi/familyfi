@@ -4,7 +4,7 @@
  */
 import { byDeviceName, byNewestDevice, deviceName, knownDeviceName } from "./device-assign";
 import { effectivePresence } from "./device-presence";
-import { deviceKindLabel } from "./display";
+import { deviceKind, type DeviceKind } from "./display";
 import { pairedAppMark } from "./paired-app";
 import type { Device, Group } from "./types";
 
@@ -47,7 +47,7 @@ export function filterDevices(devices: Device[], groups: Group[], filter: Device
 }
 
 /** Kinds that never run FamilyFi, left out of the computers offered for it. */
-const NOT_A_COMPUTER = new Set(["TV", "Phone", "Tablet", "Watch", "Speaker", "Printer", "Console", "Network"]);
+const NOT_A_COMPUTER: ReadonlySet<DeviceKind> = new Set(["tv", "phone", "tablet", "watch", "speaker", "printer", "console", "network"]);
 
 /**
  * The computers offered as the one FamilyFi runs on: the one chosen now, then each device online now
@@ -56,7 +56,7 @@ const NOT_A_COMPUTER = new Set(["TV", "Phone", "Tablet", "Watch", "Speaker", "Pr
 export function familyfiCandidates(devices: Device[], now: Date): Device[] {
   const online = devices.filter((device) => {
     const presence = effectivePresence(device, now);
-    return (presence === "online" || presence === "stale_online") && !NOT_A_COMPUTER.has(deviceKindLabel(knownDeviceName(device)));
+    return (presence === "online" || presence === "stale_online") && !NOT_A_COMPUTER.has(deviceKind(knownDeviceName(device)));
   });
   const current = devices.find((device) => device.runsFamilyFi);
   return [...(current ? [current] : []), ...online.filter((device) => device !== current).sort(byDeviceName)];

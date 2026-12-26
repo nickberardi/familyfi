@@ -1,7 +1,8 @@
-import { lengthText, minutesText, yesLifts } from "@/lib/alert-copy";
+import { ENGLISH, type Words } from "@/i18n/words";
+import { yesLifts } from "@/lib/alert-copy";
 import type { AskData } from "@/lib/alert-kinds";
-import { zonedFormat } from "@/lib/clock";
-import { formatHhmm } from "@/lib/display";
+import { formatShortClock } from "@/lib/clock";
+import { lengthText, minutesText } from "@/lib/lengths";
 
 /**
  * A child's ask, held open on a parent's iPhone (familyfi-mobile's ask alert, docs/design.md "A
@@ -26,8 +27,11 @@ export type AskCard = {
   allow: string | null;
 };
 
-/** The windows with a sign of their own, by name; any other is the clock. FamilyFi Me draws the same signs. */
-export const WINDOW_SIGNS: Record<string, AskCard["sign"]> = { Bedtime: "moon", "Homework time": "book" };
+/** The sign of a window that has its own, by name; null is the clock. FamilyFi Me draws the same signs. */
+export function windowSign(name: string): "moon" | "book" | null {
+  if (name === "Bedtime") return "moon";
+  return name === "Homework time" ? "book" : null;
+}
 
 /** The alert's other two buttons: the answer sheet in the app, and Not now. */
 export const ASK_CARD_ANOTHER = "Another time…";
@@ -42,14 +46,7 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-/** "9 PM", "9:30 PM" on the phone's clock. */
-function clock(date: Date, timeZone: string): string {
-  const parts = zonedFormat({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, timeZone).formatToParts(date);
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "00";
-  return formatHhmm(`${get("hour")}:${get("minute")}`);
-}
-
-export function askCard(data: Partial<AskData>, timeZone: string, now: Date): AskCard {
+export function askCard(data: Partial<AskData>, timeZone: string, now: Date, words: Words = ENGLISH): AskCard {
   const name = text(data.n);
   const who = name ?? "Your child";
   // Inside a sentence.
@@ -72,16 +69,16 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date): As
   }
   const rule = text(data.r);
   const from = typeof data.w === "number" && Number.isFinite(data.w) ? new Date(data.w * 1000) : null;
-  const line = rule && from ? `${rule} ${from.getTime() > now.getTime() ? "starts" : "started"} at ${clock(from, timeZone)}` : (rule ?? "More time");
+  const line = rule && from ? `${rule} ${from.getTime() > now.getTime() ? "starts" : "started"} at ${formatShortClock(from, timeZone, words)}` : (rule ?? "More time");
   // A yes for the length asked counts from the window's start, or from now once it is on, as the
   // answer counts it (askableWindows). The server sends the start only for a window still to come, and
   // with neither start nor end (an older server) the card can't tell.
   const base = from ? Math.max(from.getTime(), now.getTime()) : end !== null ? now.getTime() : null;
   const back = minutes && base !== null ? base + minutes * 60_000 : null;
   // Past the window's end the sheet offers Until it ends instead, as the server caps it: the app answers.
-  const until = back !== null && (end === null || back <= end) ? clock(new Date(back), timeZone) : null;
+  const until = back !== null && (end === null || back <= end) ? formatShortClock(new Date(back), timeZone, words) : null;
   return {
-    sign: (rule && WINDOW_SIGNS[rule]) || "clock",
+    sign: (rule && windowSign(rule)) || "clock",
     line,
     title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for`,
     asked: minutes ? lengthText(minutes) : thing ? null : "more time",

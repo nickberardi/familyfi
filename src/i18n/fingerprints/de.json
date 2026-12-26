@@ -1,0 +1,18 @@
+{
+  "lengths.hours": "963b17c7d8776ab3",
+  "lengths.hoursAndMinutes": "45dcc82d8721c1ac",
+  "lengths.minutes": "2c6e5ec584c6e354",
+  "lengths.moreHours": "fab50971e8cdcca7",
+  "lengths.moreHoursAndMinutes": "7e58018f956b1563",
+  "lengths.moreMinutes": "e41dcc0c5d418a4f",
+  "waits.after": "d5055c89aab178bd",
+  "waits.afterDay": "ccd0f95da4161fdd",
+  "waits.afterHour": "c162d8520937710d",
+  "waits.before": "9fcac51cbc7b46e3",
+  "waits.for": "1bb3914a6f89876c",
+  "waits.forDay": "555ad8233ae3efdc",
+  "waits.forHour": "4077ba8e2fce925f",
+  "waits.never": "8bdfcb15cb8ad7c2",
+  "waits.off": "880aa346757fa1dc",
+  "waits.rightAway": "0670a885799b5537"
+}

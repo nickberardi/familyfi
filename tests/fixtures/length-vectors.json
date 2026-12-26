@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "vectors": [
+    { "language": "en", "fn": "minutesText", "minutes": 1, "expected": "1 minute" },
+    { "language": "en", "fn": "minutesText", "minutes": 30, "expected": "30 minutes" },
+    { "language": "en", "fn": "minutesText", "minutes": 60, "expected": "1 hour" },
+    { "language": "en", "fn": "minutesText", "minutes": 61, "expected": "1 hour 1 minute" },
+    { "language": "en", "fn": "minutesText", "minutes": 90, "expected": "1 hour 30 minutes" },
+    { "language": "en", "fn": "minutesText", "minutes": 120, "expected": "2 hours" },
+    { "language": "en", "fn": "lengthText", "minutes": 1, "expected": "1 more minute" },
+    { "language": "en", "fn": "lengthText", "minutes": 30, "expected": "30 more minutes" },
+    { "language": "en", "fn": "lengthText", "minutes": 60, "expected": "1 more hour" },
+    { "language": "en", "fn": "lengthText", "minutes": 61, "expected": "1 hour 1 minute more" },
+    { "language": "en", "fn": "lengthText", "minutes": 90, "expected": "1 hour 30 minutes more" },
+    { "language": "en", "fn": "lengthText", "minutes": 120, "expected": "2 more hours" },
+    { "language": "de", "fn": "minutesText", "minutes": 1, "expected": "1 Minute" },
+    { "language": "de", "fn": "minutesText", "minutes": 30, "expected": "30 Minuten" },
+    { "language": "de", "fn": "minutesText", "minutes": 60, "expected": "1 Stunde" },
+    { "language": "de", "fn": "minutesText", "minutes": 61, "expected": "1 Stunde 1 Minute" },
+    { "language": "de", "fn": "minutesText", "minutes": 90, "expected": "1 Stunde 30 Minuten" },
+    { "language": "de", "fn": "minutesText", "minutes": 120, "expected": "2 Stunden" },
+    { "language": "de", "fn": "lengthText", "minutes": 1, "expected": "1 weitere Minute" },
+    { "language": "de", "fn": "lengthText", "minutes": 30, "expected": "30 weitere Minuten" },
+    { "language": "de", "fn": "lengthText", "minutes": 60, "expected": "1 weitere Stunde" },
+    { "language": "de", "fn": "lengthText", "minutes": 61, "expected": "1 Stunde 1 Minute mehr" },
+    { "language": "de", "fn": "lengthText", "minutes": 90, "expected": "1 Stunde 30 Minuten mehr" },
+    { "language": "de", "fn": "lengthText", "minutes": 120, "expected": "2 weitere Stunden" }
+  ]
+}

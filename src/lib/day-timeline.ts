@@ -1,3 +1,4 @@
+import { ENGLISH, type Words } from "@/i18n/words";
 import { formatHhmm } from "./display";
 
 /**
@@ -70,14 +71,14 @@ export function timelinePercent(minutes: number): `${string}%` {
   return `${((minutes / 1440) * 100).toFixed(3)}%`;
 }
 
-function clock(minutes: number): string {
+function clock(minutes: number, words: Words): string {
   const whole = minutes % 1440;
-  return formatHhmm(`${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`);
+  return formatHhmm(`${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`, words);
 }
 
 /** "9:30 PM–6:45 AM" for a band. */
-export function bandTimes(band: Pick<TimelineBand, "from" | "to" | "times">): string {
-  return band.times ?? `${clock(band.from)}–${clock(band.to)}`;
+export function bandTimes(band: Pick<TimelineBand, "from" | "to" | "times">, words: Words = ENGLISH): string {
+  return band.times ?? `${clock(band.from, words)}–${clock(band.to, words)}`;
 }
 
 /** Drawing order: allowances and pauses last, over the windows they change. */
@@ -86,7 +87,7 @@ export function timelineRank(band: Pick<TimelineBand, "kind">): number {
 }
 
 /** One legend entry per window, joining its evening and morning pieces. */
-export function timelineLegend(bands: TimelineBand[]): { kind: TimelineBand["kind"]; tone?: number; label: string; source: string; times: string }[] {
+export function timelineLegend(bands: TimelineBand[], words: Words = ENGLISH): { kind: TimelineBand["kind"]; tone?: number; label: string; source: string; times: string }[] {
   const items: { kind: TimelineBand["kind"]; tone?: number; label: string; source: string; times: string }[] = [];
   for (const band of bands) {
     if (band.kind === "faded") continue;
@@ -96,7 +97,7 @@ export function timelineLegend(bands: TimelineBand[]): { kind: TimelineBand["kin
     // Last night's tail and tonight's start of one window read as one span.
     const tail = same.find((other) => other.from === 0 && other.to < 1440);
     const evening = same.find((other) => other.to === 1440 && other.from > 0);
-    const times = tail && evening ? `${clock(evening.from)}–${clock(tail.to)}` : same.map(bandTimes).join(", ");
+    const times = tail && evening ? `${clock(evening.from, words)}–${clock(tail.to, words)}` : same.map((band) => bandTimes(band, words)).join(", ");
     items.push({ kind: band.kind, tone: band.tone, label: band.label, source: band.source, times });
   }
   return items;

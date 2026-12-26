@@ -1,5 +1,6 @@
 package expo.modules.familyfialerts
 
+import android.content.res.Resources
 import android.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -17,6 +18,7 @@ import java.util.TimeZone
  * `src/server/alerts/payload.ts` (reading side), `alertText` in `src/lib/alert-copy.ts` and
  * `alertDestination` in `src/lib/alert-registration.ts`, the same as the iOS extension's
  * AlertOpener.swift; tests/unit/alerts-contract.test.ts checks its words against familyfi's.
+ * Lengths of time come from familyfi_words.xml, which familyfi's scripts/i18n/render.mjs writes.
  * FamilyFi Me's kinds (`ME_KINDS`) are checked by FamilyFi Me's own tests/unit/alerts-contract.test.ts.
  */
 object AlertOpener {
@@ -44,7 +46,7 @@ object AlertOpener {
   data class Opened(val id: String, val kind: String, val title: String, val body: String, val path: String, val sound: String? = null, val silent: Boolean = false)
 
   /** The alert, or null when it is not for this key, was changed on the way, or is a version or kind this app does not show (`me`: FamilyFi Me's kinds). */
-  fun open(ciphertext: String, key: ByteArray, me: Boolean = false): Opened? {
+  fun open(resources: Resources, ciphertext: String, key: ByteArray, me: Boolean = false): Opened? {
     val envelope = decrypt(ciphertext, key) ?: return null
     val version = envelope.optInt("v", 0)
     if (version < 1 || version > FORMAT) return null
@@ -53,7 +55,7 @@ object AlertOpener {
     if (kind !in (if (me) ME_KINDS else KINDS)) return null
     if (kind in SILENT_KINDS) return Opened(id, kind, "", "", "/", silent = true)
     val data = envelope.optJSONObject("d") ?: JSONObject()
-    val (title, body) = text(kind, data) ?: return null
+    val (title, body) = text(resources, kind, data) ?: return null
     return Opened(id, kind, title, body, destination(kind, data), sound(kind, data))
   }
 
@@ -81,8 +83,8 @@ object AlertOpener {
     JSONObject(String(cipher.doFinal(sealed, 13, sealed.size - 13), Charsets.UTF_8))
   }.getOrNull()
 
-  /** familyfi `alertText`. */
-  fun text(kind: String, data: JSONObject, now: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault()): Pair<String, String>? = when (kind) {
+  /** familyfi `alertText`. `resources` must be set to the text's language, as `wordResources` does, or plurals follow the phone's. */
+  fun text(resources: Resources, kind: String, data: JSONObject, now: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault()): Pair<String, String>? = when (kind) {
     "device.new" -> {
       val n = data.opt("n")
       val count = if (n is Int && n > 0) n else 1
@@ -109,7 +111,7 @@ object AlertOpener {
         val title = if (thing != null) "$who asked to unblock $thing" else "$who asked to be unblocked"
         if (minutes == null) title to answer
         else {
-          val length = minutesText(minutes)
+          val length = minutesText(resources, minutes)
           val whom = thing ?: them
           "$title for $length" to (if (end == null || back < end) "Yes unblocks $whom for $length." else answer)
         }
@@ -117,7 +119,7 @@ object AlertOpener {
         val rule = trimmed(data.opt("r"))
         val asked = if (minutes != null) lengthText(minutes) else "more time"
         val title = if (thing != null) "$who asked for $asked on $thing" else "$who asked for $asked"
-        val length = minutesText(minutes ?: 0)
+        val length = minutesText(resources, minutes ?: 0)
         val body = when {
           minutes == null || rule == null || (end != null && back > end) -> answer
           thing != null -> "Yes lifts all of $rule on $thing for $length."
@@ -215,13 +217,12 @@ object AlertOpener {
   }
 
   /** familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes". */
-  fun minutesText(minutes: Int): String {
+  fun minutesText(resources: Resources, minutes: Int): String {
     val hours = minutes / 60
     val rest = minutes % 60
-    return listOfNotNull(
-      if (hours > 0) "$hours ${if (hours == 1) "hour" else "hours"}" else null,
-      if (rest > 0) "$rest ${if (rest == 1) "minute" else "minutes"}" else null,
-    ).joinToString(" ")
+    val h = if (hours > 0) resources.getQuantityString(R.plurals.familyfi_lengths_hours, hours, hours) else ""
+    val m = if (rest > 0) resources.getQuantityString(R.plurals.familyfi_lengths_minutes, rest, rest) else ""
+    return if (h.isEmpty() || m.isEmpty()) h + m else resources.getString(R.string.familyfi_lengths_hoursAndMinutes, h, m)
   }
 
   /** familyfi `lengthText`: "30 more minutes", "1 more hour", "1 hour 30 minutes more". */

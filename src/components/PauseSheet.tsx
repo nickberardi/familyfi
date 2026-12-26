@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { groupSheet, type GroupPauseSheetTarget, type GroupSheetTarget } from "@/lib/group-pause-sheet";
 import { askSheetBody, askSheetChoices, askSheetCustom, askSheetTitle, waitingAsk } from "@/lib/group-ask";
 import { answerAsk, applyGroupSheet, applyRulePause } from "@/lib/group-writes";
@@ -57,12 +58,13 @@ function GroupPauseSheet({
   timezone: string;
   onClose: () => void;
 }) {
+  const words = useWords();
   const { store, rules, devices } = useAppData();
   const [recent, remember] = useRecentCustomPause();
-  const sheet = groupSheet(group, rules, devices, target, timezone, new Date(), recent);
+  const sheet = groupSheet(group, rules, devices, target, timezone, new Date(), recent, undefined, words);
 
   async function run(request: PauseSheetRequest) {
-    await applyGroupSheet(store.mutate, group, target, request, timezone);
+    await applyGroupSheet(store.mutate, group, target, request, timezone, undefined, words);
   }
 
   return (
@@ -86,6 +88,7 @@ function GroupPauseSheet({
  * (`askSheetChoices`). An ask answered or closed while the sheet is open closes it.
  */
 function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone: string; onOpen: (target: GroupSheetTarget) => void; onClose: () => void }) {
+  const words = useWords();
   const { store, rules, devices, household } = useAppData();
   const now = new Date();
   const ask = waitingAsk(group, now);
@@ -100,12 +103,12 @@ function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone
   return (
     <PauseSheetView
       title={askSheetTitle(group, ask, devices)}
-      body={askSheetBody(ask, rules, timezone, now, household?.askAheadMinutes)}
+      body={askSheetBody(ask, rules, timezone, now, household?.askAheadMinutes, words)}
       confirm="Allow"
-      choices={askSheetChoices(ask, rules, timezone, now, household?.askWaitMinutes, group, household?.askAheadMinutes)}
+      choices={askSheetChoices(ask, rules, timezone, now, household?.askWaitMinutes, group, household?.askAheadMinutes, words)}
       recent={null}
       // Resolved when it is tapped, so a sheet left open never sends an end already passed.
-      custom={(choice) => askSheetCustom(choice, ask, rules, timezone, new Date(), household?.askAheadMinutes)}
+      custom={(choice) => askSheetCustom(choice, ask, rules, timezone, new Date(), household?.askAheadMinutes, words)}
       onPick={(option) =>
         answerAsk(
           store.mutate,
@@ -118,6 +121,7 @@ function AskSheet({ group, timezone, onOpen, onClose }: { group: Group; timezone
             next.current = target;
           },
           timezone,
+          words,
         ).then(() => undefined)
       }
       onCustom={() => undefined}
@@ -138,15 +142,16 @@ export function RulePauseSheet({
   timezone: string;
   onClose: () => void;
 }) {
+  const words = useWords();
   const { store } = useAppData();
   const [recent, remember] = useRecentCustomPause();
   const now = new Date();
-  const options = rulePauseSheetOptions(rule, ruleInternetWindows(rule), mode, timezone, now);
+  const options = rulePauseSheetOptions(rule, ruleInternetWindows(rule), mode, timezone, now, undefined, words);
   // Resolved when it is tapped, so a sheet left open never sends an end already passed.
-  const custom = (choice: CustomPause) => rulePauseSheetCustom(rule, choice, mode, timezone, new Date());
+  const custom = (choice: CustomPause) => rulePauseSheetCustom(rule, choice, mode, timezone, new Date(), words);
 
   async function run(request: PauseSheetRequest) {
-    await applyRulePause(store.mutate, rule, request, timezone);
+    await applyRulePause(store.mutate, rule, request, timezone, undefined, words);
   }
 
   return (
@@ -217,10 +222,11 @@ export function PauseSheetView<R>({
   onCustom: (choice: CustomPause) => void;
   onClose: () => void;
 }) {
+  const words = useWords();
   const [open, setOpen] = useState<PauseSheetPicker["picker"] | null>(null);
   // The last custom choice is worked out again at the tap, like the picker's.
   const resolve = (option: SheetOption<R>) =>
-    (recent && option.label === customPauseLabel(recent) && custom(recent)) || option;
+    (recent && option.label === customPauseLabel(recent, words) && custom(recent)) || option;
   return (
     <Modal labelledBy="pause-sheet-title" size="confirm" onClose={onClose}>
       <div className="px-[18px] pt-[18px] pb-3">

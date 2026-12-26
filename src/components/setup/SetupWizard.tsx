@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppData } from "@/components/AppDataProvider";
@@ -51,6 +52,7 @@ const ROW_FIELD = FIELD.replace("mt-1 ", "");
  * household has no gateway yet, and null after.
  */
 export function SetupWizard({ initialStep = 0, password }: { initialStep?: number; password: string | null }) {
+  const words = useWords();
   const router = useRouter();
   const { unifi, groups, rules, accounts, error: loadError, reload } = useAppData();
   const [step, setStep] = useState(initialStep);
@@ -585,7 +587,7 @@ export function SetupWizard({ initialStep = 0, password }: { initialStep?: numbe
                   <span className="flex flex-1 flex-col gap-0.5">
                     <span className="text-[14px] font-semibold text-[var(--ff-ink)]">{item.name}</span>
                     <span className={BODY}>
-                      {suggestionTimes(item)} · {item.what}
+                      {suggestionTimes(item, words)} · {item.what}
                     </span>
                     <span className={BODY}>{suggestionAppliesTo(item, people)}</span>
                   </span>

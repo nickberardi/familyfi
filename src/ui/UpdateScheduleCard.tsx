@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -30,6 +31,7 @@ export function UpdateScheduleCard({
   onChanged: () => void;
   section?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorNotice | null>(null);
@@ -75,7 +77,7 @@ export function UpdateScheduleCard({
       </View>
       <View style={styles.body}>
         <Text style={text(14, 20, "muted")} testID="update-schedule-line">
-          {updateScheduleLine(settings, timezone, new Date())}
+          {updateScheduleLine(settings, timezone, new Date(), words)}
         </Text>
         <View style={styles.row}>
           <ui.DayPicker

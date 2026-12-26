@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useMemo, useState } from "react";
 
 import { privateAddressDevices } from "@/lib/checkup";
@@ -53,6 +54,7 @@ export function useDeviceList({
   now: Date;
   params: { assign?: string | null; private?: string | null; filter?: string | null };
 }) {
+  const words = useWords();
   const ui = useUI();
   const assignGroup = groups.find((group) => group.id === params.assign) ?? null;
   // Only a group that still has no devices is told it needs one; any group's link opens Unassigned.
@@ -116,7 +118,7 @@ export function useDeviceList({
   const enforced = household?.quarantineEnforced === true;
   // Quarantine is also the built-in rule on Rules: while it is paused, the card says until when.
   const quarantineRule = rules.find((rule) => rule.id === QUARANTINE_RULE_ID);
-  const pausedLine = quarantineRule && enforced ? ruleStateLine(quarantineRule, household?.timezone ?? "UTC", now) : null;
+  const pausedLine = quarantineRule && enforced ? ruleStateLine(quarantineRule, household?.timezone ?? "UTC", now, words) : null;
 
   return {
     devices,

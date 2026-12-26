@@ -34,17 +34,17 @@ describe("confirming a household", () => {
       {
         title: "Found in pairing code",
         rows: [
-          { label: "Server address", value: "https://familyfi.home", mono: true },
-          { label: "One-time pairing key", value: "cm1.token", mono: true, secret: true },
+          { id: "server-address", label: "Server address", value: "https://familyfi.home", mono: true },
+          { id: "one-time-pairing-key", label: "One-time pairing key", value: "cm1.token", mono: true, secret: true },
         ],
       },
       {
         title: "Verified household",
         rows: [
-          { label: "Household", value: "A household", mono: false },
-          { label: "Instance", value: "ff_home", mono: true },
-          { label: "Key fingerprint", value: FINGERPRINT, mono: true },
-          { label: "Certificate", value: PIN, mono: true },
+          { id: "household", label: "Household", value: "A household", mono: false },
+          { id: "instance", label: "Instance", value: "ff_home", mono: true },
+          { id: "key-fingerprint", label: "Key fingerprint", value: FINGERPRINT, mono: true },
+          { id: "certificate", label: "Certificate", value: PIN, mono: true },
         ],
       },
     ]);

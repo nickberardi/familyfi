@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { DEVICE_RUNNERS, EXCLUDED, MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
 
 const file = JSON.parse(readFileSync(path.resolve(__dirname, "../fixtures/display-vectors.json"), "utf8")) as VectorFile;
@@ -37,7 +38,7 @@ describe("display vectors", () => {
     const run = RUNNERS[vector.fn];
     expect(run, `no runner for ${vector.fn}`).toBeDefined();
     // A JSON round trip drops undefined fields, as the fixture and any other reader see them.
-    expect(JSON.parse(JSON.stringify(run!(vector.input)))).toEqual(vector.expected);
+    expect(JSON.parse(JSON.stringify(run!(vector.input, ENGLISH)))).toEqual(vector.expected);
   });
 
   // What one device shows. The watches have no device screens, so these are apart from `vectors`,
@@ -51,6 +52,6 @@ describe("display vectors", () => {
   it.each((file.devices ?? []).map((vector) => [`${vector.fn} / ${vector.name}`, vector] as const))("devices: %s", (_, vector) => {
     const run = DEVICE_RUNNERS[vector.fn];
     expect(run, `no runner for ${vector.fn}`).toBeDefined();
-    expect(JSON.parse(JSON.stringify(run!(vector.input)))).toEqual(vector.expected);
+    expect(JSON.parse(JSON.stringify(run!(vector.input, ENGLISH)))).toEqual(vector.expected);
   });
 });

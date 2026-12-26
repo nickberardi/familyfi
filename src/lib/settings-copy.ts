@@ -1,4 +1,5 @@
-import { minutesText } from "./alert-copy";
+import { dateLocale } from "@/i18n/format";
+import { ENGLISH, type Words } from "@/i18n/words";
 import { namesList } from "./checkup";
 import type { HouseArea } from "./house-area";
 import type { Account, Group, UnifiSettings } from "./types";
@@ -208,34 +209,7 @@ export const ASKS_CARD_COPY = {
   aheadNote: "FamilyFi Me tells them this long before a block starts or ends, and they can ask for more time from then.",
 } as const;
 
-/** The waits the asks card offers for an unanswered ask, in minutes (the server takes 5 to 1440). */
-export const ASK_TIMEOUT_CHOICES = [5, 15, 30, 60, 120, 240, 1440] as const;
-/** The waits the asks card offers after Not now, in minutes (the server takes 0 to 1440). */
-export const ASK_WAIT_CHOICES = [0, 15, 30, 60, 120] as const;
-/** How long before a block the heads-up comes, in minutes (the server takes 0, off, to 30). */
-export const ASK_AHEAD_CHOICES = [0, 2, 5, 10, 15] as const;
-
-/**
- * A wait as Settings lists it: "Right away", "For 15 minutes", "For an hour", "For a day". A value
- * set elsewhere that is not a choice is listed too, so the menu shows what is set.
- */
-export function askWaitLabel(minutes: number, kind: "timeout" | "wait" | "ahead"): string {
-  // The heads-up: "Off", "5 minutes before".
-  if (kind === "ahead") return minutes === 0 ? "Off" : `${minutesText(minutes)} before`;
-  if (minutes === 0) return kind === "wait" ? "Right away" : "Never";
-  // The wait reads with its label: "After Not now, they can ask again after 30 minutes".
-  const lead = kind === "wait" ? "After" : "For";
-  if (minutes === 1440) return `${lead} a day`;
-  if (minutes === 60) return `${lead} an hour`;
-  return `${lead} ${minutesText(minutes)}`;
-}
-
-/** Settings' choices for one of the waits, with the value set now among them. */
-export function askWaitChoices(kind: "timeout" | "wait" | "ahead", current: number | undefined): { value: number; label: string }[] {
-  const values: number[] = [...(kind === "timeout" ? ASK_TIMEOUT_CHOICES : kind === "ahead" ? ASK_AHEAD_CHOICES : ASK_WAIT_CHOICES)];
-  if (current !== undefined && !values.includes(current)) values.push(current);
-  return values.sort((a, b) => a - b).map((value) => ({ value, label: askWaitLabel(value, kind) }));
-}
+export { ASK_AHEAD_CHOICES, ASK_TIMEOUT_CHOICES, ASK_WAIT_CHOICES, askWaitChoices, askWaitLabel } from "./wait-copy";
 
 /** The House area card's words: where this house is, for a family with more than one. */
 export const HOUSE_AREA_COPY = {
@@ -264,8 +238,8 @@ export const HOUSE_AREA_COPY = {
 } as const;
 
 /** The house's Wi-Fi names as one line, every name shown: "Home and Home IoT". */
-export function houseWifiLine(names: string[]): string {
-  return names.length ? namesList(names, names.length) : HOUSE_AREA_COPY.noWifi;
+export function houseWifiLine(names: string[], words: Words = ENGLISH): string {
+  return names.length ? namesList(names, names.length, words) : HOUSE_AREA_COPY.noWifi;
 }
 
 /** The sizes offered for a house area, in metres; the server takes 100 to 5,000. */
@@ -274,18 +248,18 @@ export const HOUSE_RADIUS_CHOICES = [100, 200, 300, 500, 1000, 2000, 5000] as co
 export { HOUSE_RADIUS_DEFAULT_METERS } from "./house-radius";
 
 /** A house area's size in both units, so a family in either reads it: "200 m (about 660 ft)". */
-export function houseRadiusLabel(meters: number): string {
+export function houseRadiusLabel(meters: number, words: Words = ENGLISH): string {
   const feet = Math.round((meters * 3.28084) / 10) * 10;
   const metric = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
-  const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString("en-US")} ft`;
+  const imperial = feet >= 5280 ? `${Math.round((feet / 5280) * 10) / 10} mi` : `${feet.toLocaleString(dateLocale(words))} ft`;
   return `${metric} (about ${imperial})`;
 }
 
 /** The size menu: the usual sizes, and a size set elsewhere kept on offer. */
-export function houseRadiusChoices(current: number | null | undefined): { value: number; label: string }[] {
+export function houseRadiusChoices(current: number | null | undefined, words: Words = ENGLISH): { value: number; label: string }[] {
   const sizes: number[] = [...HOUSE_RADIUS_CHOICES];
   if (current && !sizes.includes(current)) sizes.push(current);
-  return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value) }));
+  return sizes.sort((a, b) => a - b).map((value) => ({ value, label: houseRadiusLabel(value, words) }));
 }
 
 // One coordinate: a hemisphere letter before or after the number, or a sign. A letter between two
