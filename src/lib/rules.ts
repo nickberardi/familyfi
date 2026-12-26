@@ -144,15 +144,16 @@ export function curatedLabel({ slot }: Pick<CuratedCategorySlot, "slot">, { t }:
   return t(CURATED_LABELS[slot]);
 }
 
-const BUILT_IN_NAMES: Record<string, PlainKey | undefined> = {
+/** FamilyFi's name for each rule it provides. */
+export const BUILT_IN_NAMES = {
   quarantine: "rules.nameQuarantine",
   dns: "rules.nameLockDns",
   countries: "rules.nameCountries",
-} satisfies Record<BuiltInRule, PlainKey>;
+} as const satisfies Record<BuiltInRule, PlainKey>;
 
 /** What a rule is called: a built-in one by FamilyFi's name for it, any other by the name its household gave it. */
 export function ruleName(rule: Pick<Rule, "name"> & Partial<Pick<Rule, "builtIn">>, { t }: Words): string {
-  const key = rule.builtIn && Object.hasOwn(BUILT_IN_NAMES, rule.builtIn) ? BUILT_IN_NAMES[rule.builtIn] : undefined;
+  const key = rule.builtIn && Object.hasOwn(BUILT_IN_NAMES, rule.builtIn) ? BUILT_IN_NAMES[rule.builtIn as BuiltInRule] : undefined;
   return key ? t(key) : rule.name;
 }
 

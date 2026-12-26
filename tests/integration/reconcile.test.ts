@@ -7,6 +7,7 @@ import { AssignmentState, FamilyRole, GroupKind, Prisma } from "@prisma/client";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { prisma } from "@/server/db";
 import { publicDevice } from "@/server/devices";
+import { savedText } from "@/server/message-error";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { checkupState } from "@/server/checkup";
 import { connectionIdentity } from "@/server/unifi/connection";
@@ -548,8 +549,8 @@ describe("reconciliation against mocked UniFi", () => {
     setReconcileClientForTests(client);
     await runReconcileOnce();
     const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
-    expect(household.connectionError).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
-    expect(household.connectionError).not.toMatch(/\/v1|HTTP/);
+    expect(savedText(household.connectionError, ENGLISH)).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
+    expect(savedText(household.connectionError, ENGLISH)).not.toMatch(/\/v1|HTTP/);
     const run = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } });
     expect(run?.error).toBe(household.connectionError);
     // The Sync card tells this failure as a key UniFi refused, without repeating the stored words beneath.

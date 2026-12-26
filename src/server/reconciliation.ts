@@ -34,7 +34,8 @@ import { unrefTimer } from "./unref-timer";
 import { currentHouseholdId } from "./household-context";
 import { familyfiMac, findFamilyfiComputer, policyNamesMac } from "./familyfi-computer";
 import { syncErrorText } from "./unifi/explain";
-import { messageText } from "@/i18n/message";
+import { messageText, say, saveMessage, type Message } from "@/i18n/message";
+import { errorText, MessageError } from "./message-error";
 import { ENGLISH } from "@/i18n/english";
 
 const INTERVAL_MS = 30_000;
@@ -184,7 +185,7 @@ async function releaseLock(owner: string) {
 }
 
 /** Another owner took the lock while this pass ran: it stops before its next gateway write. */
-export class LockLostError extends Error {}
+export class LockLostError extends MessageError {}
 
 /**
  * Keeps a lock just taken for as long as its work runs, however long the gateway takes. A renewal
@@ -236,7 +237,7 @@ export async function withReconcileLock<T>(
   const lock = holdLock(owner);
   try {
     return await work(() => {
-      if (lock.lost()) throw new LockLostError("A sync took over before the save finished.");
+      if (lock.lost()) throw new LockLostError(say("errors.syncTookOver"));
     });
   } finally {
     await lock.release();
@@ -248,7 +249,7 @@ async function tick(owner: string): Promise<boolean> {
   // Best-effort: the flag is read between gateway writes, so one already in flight still finishes.
   const lock = holdLock(owner);
   const stillHeld = () => {
-    if (lock.lost()) throw new LockLostError("Another sync took over before this one finished.");
+    if (lock.lost()) throw new LockLostError("Another sync took over before this one finished."); // not shown: a handover is no failure
   };
   try {
   const now = new Date();
@@ -324,7 +325,7 @@ async function tick(owner: string): Promise<boolean> {
       mappings.filter((item) => item.macAddress).map((item) => [item.macAddress, item]),
     );
     const external = selectExternalZone(zones);
-    if (!external) throw new Error("No External/WAN firewall zone was found.");
+    if (!external) throw new MessageError(say("errors.syncNoExternalZone"));
     const scope = {
       manageAllNetworks: household.unifiManageAllNetworks,
       managedNetworkIds: household.unifiManagedNetworkIds,
@@ -350,7 +351,7 @@ async function tick(owner: string): Promise<boolean> {
       const existing = known.get(mac);
       const seenOnManagedNetwork = networkInScope(scope, mapped?.networkId ?? null);
       if (!existing && !seenOnManagedNetwork) continue;
-      const connectionType = ["WIRED", "WIRELESS", "VPN", "TELEPORT"].includes(clientRow.type)
+      const connectionType = ["WIRED", "WIRELESS", "VPN", "TELEPORT"].includes(clientRow.type) // not shown: a code or name to match
         ? clientRow.type.toLowerCase()
         : null;
       const connectedAt = clientRow.connectedAt && !Number.isNaN(Date.parse(clientRow.connectedAt))
@@ -458,13 +459,15 @@ async function tick(owner: string): Promise<boolean> {
     const desiredKeys = new Set(desired.map((item) => item.key));
 
     let failed = 0;
-    // Each failure's raw text, kept on its policy for diagnosis; the run reports the first in plain words.
-    const errors: string[] = [];
+    // Each failure as it was raised; the run reports the first in plain words.
+    const errors: (Message | string)[] = [];
     let firstFailure: unknown;
     const noteFailure = (error: unknown) => {
       if (errors.length === 0) firstFailure = error;
-      errors.push(error instanceof Error ? error.message : String(error));
+      errors.push(errorText(error));
     };
+    // Kept on the failed policy for diagnosis, in English: no one is shown it.
+    const lastError = () => messageText(errors.at(-1)!, ENGLISH);
 
     for (const planned of desired) {
       stillHeld();
@@ -488,7 +491,7 @@ async function tick(owner: string): Promise<boolean> {
         if (existing) {
           await prisma().appPolicy.update({
             where: { id: existing.id },
-            data: { lastError: errors[errors.length - 1], desiredFingerprint: fingerprint, desiredRevision: revision, ...driftCleared(existing, fingerprint) },
+            data: { lastError: lastError(), desiredFingerprint: fingerprint, desiredRevision: revision, ...driftCleared(existing, fingerprint) },
           });
         } else {
           await prisma().appPolicy.create({
@@ -501,7 +504,7 @@ async function tick(owner: string): Promise<boolean> {
               ipVersion: IpVersion.dual,
               desiredFingerprint: fingerprint,
               desiredRevision: revision,
-              lastError: errors[errors.length - 1],
+              lastError: lastError(),
             },
           });
         }
@@ -528,7 +531,7 @@ async function tick(owner: string): Promise<boolean> {
         noteFailure(error);
         await prisma().appPolicy.update({
           where: { id: row.id },
-          data: { lastError: errors[errors.length - 1] },
+          data: { lastError: lastError() },
         });
       }
     }
@@ -597,7 +600,7 @@ async function tick(owner: string): Promise<boolean> {
       retainRuleIds.add(LOCK_DNS_RULE_ID);
       // Not applied: the pass is partial, and the next one tries again.
       failed += 1;
-      errors.push("Lock DNS kept as it was: a network's DNS settings could not be read.");
+      errors.push(say("errors.syncLockDnsKept"));
     }
     const desiredRuleKeys = new Set(desiredRules.map((item) => item.key));
 
@@ -616,7 +619,7 @@ async function tick(owner: string): Promise<boolean> {
         if (existing) {
           await prisma().rulePolicy.update({
             where: { id: existing.id },
-            data: { lastError: errors[errors.length - 1], desiredFingerprint: fingerprint, desiredRevision: revision, ...driftCleared(existing, fingerprint) },
+            data: { lastError: lastError(), desiredFingerprint: fingerprint, desiredRevision: revision, ...driftCleared(existing, fingerprint) },
           });
         } else {
           await prisma().rulePolicy.create({
@@ -629,7 +632,7 @@ async function tick(owner: string): Promise<boolean> {
               ipVersion: IpVersion.dual,
               desiredFingerprint: fingerprint,
               desiredRevision: revision,
-              lastError: errors[errors.length - 1],
+              lastError: lastError(),
             },
           });
         }
@@ -654,7 +657,7 @@ async function tick(owner: string): Promise<boolean> {
         noteFailure(error);
         await prisma().rulePolicy.update({
           where: { id: row.id },
-          data: { lastError: errors[errors.length - 1] },
+          data: { lastError: lastError() },
         });
       }
     }
@@ -678,7 +681,7 @@ async function tick(owner: string): Promise<boolean> {
     });
     for (const issue of issues.filter(isWriteFailure)) {
       failed += 1;
-      errors.push(messageText(issue.message, ENGLISH));
+      errors.push(issue.message);
     }
 
     // What this pass found changed on the console shows before its changes settle, so a client
@@ -689,7 +692,7 @@ async function tick(owner: string): Promise<boolean> {
     await recordUpdateFinding().catch((error) => console.warn("The newer-release note could not be recorded:", error));
 
     const status = failed === 0 ? ChangeStatus.applied : ChangeStatus.partial;
-    const runError = errors.length === 0 ? undefined : firstFailure !== undefined ? syncErrorText(firstFailure, cloud) : errors[0];
+    const runError = errors.length === 0 ? undefined : saveMessage(firstFailure !== undefined ? syncErrorText(firstFailure, cloud) : errors[0]!);
     // The pass that took over settles the pending changes against what it wrote.
     stillHeld();
     const settling = await prisma().changeResult.count({ where: { status: ChangeStatus.pending, requestedRevision: { lte: revision } } });
@@ -728,7 +731,7 @@ async function tick(owner: string): Promise<boolean> {
     await checkupAfterSync(household, client, { zones, networks, clients, networkClientIds });
     await recordSyncOutcome(true, now);
   } catch (error) {
-    const message = syncErrorText(error, cloud);
+    const message = saveMessage(syncErrorText(error, cloud));
     // Not the gateway's fault, and the pass that took over settles the pending changes: no run, so
     // Sync never shows a failure that was only a handover.
     if (error instanceof LockLostError || lock.lost()) return true;

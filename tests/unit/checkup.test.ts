@@ -21,6 +21,7 @@ import {
   protectionTitle,
   recommendedRules,
   runChecks,
+  type CheckupRun,
   turnOnRecommended,
   updateFindings,
   type CheckupDevice,
@@ -79,7 +80,7 @@ const inputs = (over: Partial<CheckupInputs> = {}): CheckupInputs => ({
   ...over,
 });
 
-const found = (run: ReturnType<typeof runChecks>, check: string) => run.findings.filter((finding) => finding.check === check);
+const found = (run: CheckupRun, check: string) => run.findings.filter((finding) => finding.check === check);
 
 describe("network checkup", () => {
   it("passes every check on a household with nothing to say", () => {

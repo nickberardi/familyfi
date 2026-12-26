@@ -215,6 +215,25 @@ describe("sync copy", () => {
     expect(syncProblem(sync({ connectionStatus: "error", lastRun: null }), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: null });
   });
 
+  it("goes by the server's code for the failure, whatever language its words are in", () => {
+    const failed = (failure: string | undefined, error: string) => sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "failed", error, ...(failure ? { failure } : {}) } });
+    const german = "UniFi nimmt den Schlüssel nicht mehr an.";
+    for (const [failure, title] of [
+      ["untrusted_certificate", "FamilyFi doesn't trust the gateway"],
+      ["unreachable", "FamilyFi can't reach the gateway"],
+      ["cloud_unreachable", "FamilyFi can't reach the console"],
+      ["gateway_error", "UniFi ran into a problem"],
+      ["timed_out", "UniFi isn't answering"],
+      ["key_rejected", "UniFi refused the API key"],
+    ]) {
+      expect(syncProblem(failed(failure, german), ENGLISH), failure).toMatchObject({ title, detail: null });
+    }
+    // Without one, only the English sentences are known.
+    expect(syncProblem(failed(undefined, german), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: german });
+    // A later server's code gets the general card, with the server's words beneath it.
+    for (const later of ["quota_reached", "constructor"]) expect(syncProblem(failed(later, SYNC_FAILURE.timedOut), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: SYNC_FAILURE.timedOut });
+  });
+
   it("says when sync needs attention, and counts groups waiting for a device", () => {
     expect(syncFailed(sync())).toBe(false);
     expect(syncFailed(sync({ failingCount: 1 }))).toBe(true);

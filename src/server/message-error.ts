@@ -1,5 +1,6 @@
 import { ENGLISH } from "@/i18n/english";
-import { messageText, type Message } from "@/i18n/message";
+import { messageText, readMessage, type Message } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 
 /**
  * An error that says why in text written when it is answered. `text` is that text, for an answer in
@@ -19,4 +20,10 @@ export class MessageError extends Error {
 export function errorText(error: unknown): Message | string {
   if (error instanceof MessageError) return error.text;
   return error instanceof Error ? error.message : String(error);
+}
+
+/** An error from a text column, in the reader's language. One saved as a sentence, or in UniFi's own words, is shown as it is. */
+export function savedText(saved: string | null, words: Words): string | null {
+  const error = readMessage(saved);
+  return error === null ? null : messageText(error, words);
 }

@@ -1,6 +1,9 @@
 import { PolicyOperationIntent, type Household } from "@prisma/client";
-import { leftoverPolicies, type CheckupPolicy, type CheckupPolicyBlocks } from "@/lib/checkup";
+import { say, type Message } from "@/i18n/message";
+import { leftoverPolicies, type CheckupPolicyBlocks, type SavedCheckupPolicy } from "@/lib/checkup";
+import { BUILT_IN_NAMES } from "@/lib/rules";
 import { prisma } from "./db";
+import { builtInRule } from "./rules";
 import type { UnifiClient } from "./unifi/client";
 import { ownershipScope } from "./unifi/connection";
 import { UnifiHttpError } from "./unifi/errors";
@@ -46,19 +49,25 @@ const BLOCKS: Record<string, CheckupPolicyBlocks> = {
 
 /**
  * What each of FamilyFi's recorded policies on the gateway is for, by policy name: the rule's name,
- * Quarantine, or the group's name. A leftover with one of these names is an old copy.
+ * Quarantine, or the group's name. A leftover with one of these names is an old copy. FamilyFi's own
+ * words are a message, and a name the family typed is text: a built-in rule is known by its id, so a
+ * rule they named "Quarantine" themselves keeps its name.
  */
-export async function recordedPurposes(scope: OwnershipScope & { siteId: string }, gatewayPolicies: FirewallPolicy[]): Promise<Map<string, string>> {
+export async function recordedPurposes(scope: OwnershipScope & { siteId: string }, gatewayPolicies: FirewallPolicy[]): Promise<Map<string, Message | string>> {
   const where = { connectionIdentity: scope.connectionIdentity, siteId: scope.siteId };
   const [appPolicies, rulePolicies] = await Promise.all([
     prisma().appPolicy.findMany({ where, select: { unifiPolicyId: true, ownerScope: true, group: { select: { name: true } } } }),
-    prisma().rulePolicy.findMany({ where, select: { unifiPolicyId: true, rule: { select: { name: true } } } }),
+    prisma().rulePolicy.findMany({ where, select: { unifiPolicyId: true, rule: { select: { id: true, name: true } } } }),
   ]);
-  const purpose = new Map<string | null, string>([
-    ...appPolicies.map((row) => [row.unifiPolicyId, row.ownerScope === "quarantine" ? "Quarantine" : (row.group?.name ?? "a group")] as const),
-    ...rulePolicies.map((row) => [row.unifiPolicyId, row.rule.name] as const),
+  const ruleName = (rule: { id: string; name: string }) => {
+    const builtIn = builtInRule(rule);
+    return builtIn ? say(BUILT_IN_NAMES[builtIn]) : rule.name;
+  };
+  const purpose = new Map<string | null, Message | string>([
+    ...appPolicies.map((row) => [row.unifiPolicyId, row.ownerScope === "quarantine" ? say(BUILT_IN_NAMES.quarantine) : (row.group?.name ?? say("errors.leftoverOfGroup"))] as const),
+    ...rulePolicies.map((row) => [row.unifiPolicyId, ruleName(row.rule)] as const),
   ]);
-  const byName = new Map<string, string>();
+  const byName = new Map<string, Message | string>();
   for (const policy of gatewayPolicies) {
     const label = purpose.get(policy.id);
     if (label) byName.set(policy.name, label);
@@ -67,7 +76,7 @@ export async function recordedPurposes(scope: OwnershipScope & { siteId: string 
 }
 
 /** A policy as Checkup describes it; `copyOf` names what FamilyFi's own policy of the same name is for. */
-export function checkupPolicy(policy: FirewallPolicy, zones: FirewallZone[], copyOf?: string): CheckupPolicy {
+export function checkupPolicy(policy: FirewallPolicy, zones: FirewallZone[], copyOf?: Message | string): SavedCheckupPolicy {
   const filter = policy.destination?.trafficFilter;
   const internet = !filter && policy.destination?.zoneId === selectExternalZone(zones)?.id;
   const macs = policy.source?.trafficFilter?.macAddressFilter?.macAddresses;
@@ -75,7 +84,7 @@ export function checkupPolicy(policy: FirewallPolicy, zones: FirewallZone[], cop
     id: policy.id,
     name: policy.name,
     enabled: policy.enabled,
-    blocks: policy.action?.type !== "ALLOW",
+    blocks: policy.action?.type !== "ALLOW", // not shown: a code or name to match
     what: internet ? "internet" : (filter && BLOCKS[filter.type]) || "traffic",
     devices: macs ? macs.length : null,
     scheduled: Boolean(policy.schedule),
