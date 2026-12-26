@@ -125,7 +125,8 @@ describe("routine pushes to a child's phone", () => {
   const routineEvents = (deviceId?: string) =>
     prisma().alertEvent.findMany({
       where: { kind: "routine.changed", ...(deviceId ? { deviceId } : {}) },
-      orderBy: { createdAt: "asc" },
+      // Sends are timed to the whole second, so two in one second go by id, as the sender takes them.
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
 
   async function register(
