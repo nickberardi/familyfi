@@ -128,7 +128,6 @@
   "houseKilometers": "{{value}} km",
   "houseFeet": "{{value}} ft",
   "houseMiles": "{{value}} mi",
-  "lookupTitle": "Finding home",
   "lookupSwitch": "Let devices find this home through FamilyFi's lookup service",
   "lookupBody": "If the address devices use to reach home changes, as a Quick tunnel's does after a restart, they find the new one through FamilyFi's lookup service without pairing again.",
   "lookupDisclosure": "What leaves your home",

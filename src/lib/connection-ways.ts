@@ -103,7 +103,7 @@ export function connectionScreenCopy({ t }: Words) {
     signedInAs: t("connect.signedInAs"),
     key: t("connect.familyfiKey"),
     /** As Settings › Household names the switch (`routeLookupCopy`). */
-    findingHome: t("settings.lookupTitle"),
+    findingHome: t("connect.lookupTitle"),
     /** The More or About row's detail while FamilyFi isn't answering. */
     rowOffline: t("connect.rowOffline"),
     inUse: t("connect.inUse"),

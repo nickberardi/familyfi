@@ -581,6 +581,7 @@ export type EntryValues = {
   "connect.wayTailscaleBody": { device: Shown };
   "connect.wayAdvancedBody": Nothing;
   "connect.wayAdvancedAccessBody": { device: Shown };
+  "connect.lookupTitle": Nothing;
   "connect.lookupOffHome": { device: Shown };
   "connect.lookupOffPair": { device: Shown };
   "connect.lookupTurnOn": Nothing;
@@ -2520,7 +2521,6 @@ export type EntryValues = {
   "settings.houseKilometers": { value: Shown };
   "settings.houseFeet": { value: Shown };
   "settings.houseMiles": { value: Shown };
-  "settings.lookupTitle": Nothing;
   "settings.lookupSwitch": Nothing;
   "settings.lookupBody": Nothing;
   "settings.lookupDisclosure": Nothing;

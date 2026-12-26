@@ -76,6 +76,7 @@
   "wayTailscaleBody": "Used when Tailscale is on, on {{device}}.",
   "wayAdvancedBody": "Used away from home, through your own Cloudflare Tunnel.",
   "wayAdvancedAccessBody": "Used away from home, through your own Cloudflare Tunnel. Cloudflare Access checks {{device}}’s token before letting it in.",
+  "lookupTitle": "Finding home",
   "lookupOffHome": "If the address changes, {{device}} picks up the new one on home Wi-Fi.",
   "lookupOffPair": "If the address changes, {{device}} pairs again.",
   "lookupTurnOn": "Turn on Finding home in Settings › Household on the web.",
