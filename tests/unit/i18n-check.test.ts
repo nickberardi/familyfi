@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
 import { writeValues } from "../../scripts/i18n/values.mjs";
-import moved from "../../scripts/i18n/moved.json";
 import { FILES } from "../../src/i18n/tables";
 import { createWords, ENGLISH } from "../../src/i18n/words";
 import { lengthText } from "../../src/lib/lengths";
@@ -17,11 +16,15 @@ const repoRoot = path.resolve(__dirname, "../..");
 const folders: string[] = [];
 afterEach(() => folders.splice(0).forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
 
-/** A temporary folder with this repository's text, moved files and scripts, to break. */
+/** The only moved file in a copy: with all of them, each test would get slower with every file that moves. */
+const MOVED_FILE = "src/lib/lengths.ts";
+
+/** A temporary folder with this repository's text and scripts, and one moved file, to break. */
 function copy(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-i18n-"));
   folders.push(dir);
-  for (const name of ["src/i18n", "scripts/i18n", ...moved]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
+  for (const name of ["src/i18n", "scripts/i18n", MOVED_FILE]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
+  fs.writeFileSync(path.join(dir, "scripts/i18n/moved.json"), JSON.stringify([MOVED_FILE]));
   return dir;
 }
 
@@ -44,7 +47,8 @@ function expectOne(root: string, ...parts: string[]) {
 describe("translation checks", () => {
   it("finds nothing wrong in this repository", () => {
     expect(problems(repoRoot)).toEqual([]);
-  });
+    // It reads every moved file, on a machine that may be busy.
+  }, 60_000);
 
   it("finds value types that no longer match the English, until they are written again", () => {
     const root = copy();

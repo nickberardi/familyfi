@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   internetState,
   isWindowActive,

@@ -49,9 +49,9 @@ export function latestRelease(update: UpdateCheck | null | undefined): string | 
 
 /** Under the newest release: when the server last asked, or that it is asking, or that it could not. */
 export function checkedLine(update: UpdateCheck | null | undefined, now = Date.now()): string {
-  if (update?.status === "error") return update.checkedAt ? `Could not reach GitHub, ${checkedAgo(update.checkedAt, now)}` : "Could not reach GitHub";
+  if (update?.status === "error") return update.checkedAt ? `Could not reach GitHub, ${checkedAgo(update.checkedAt, now, ENGLISH)}` : "Could not reach GitHub";
   if (!update || update.status === "pending" || !update.checkedAt) return UPDATE_COPY.checking;
-  return `Checked ${checkedAgo(update.checkedAt, now)}`;
+  return `Checked ${checkedAgo(update.checkedAt, now, ENGLISH)}`;
 }
 
 /** The install confirmation's title and the Install button's accessible name, which names what is missing without the updater. */

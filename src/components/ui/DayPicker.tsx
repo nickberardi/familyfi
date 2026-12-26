@@ -21,7 +21,7 @@ export function DayPicker({
 }) {
   const words = useWords();
   return (
-    <div className="flex min-w-0 flex-wrap gap-1" role="group" aria-label="Days">
+    <div className="flex min-w-0 flex-wrap gap-1" role="group" aria-label={words.t("rules.windowDays")}>
       {DAYS.map((day) => {
         const name = weekdayName(day, "long", words);
         const on = days.includes(day);

@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { fromLockDnsRule, LOCK_DNS_COPY as COPY, lockDnsOpenLabel, lockDnsWrites, type LockDnsDraft } from "@/lib/lock-dns";
+import { fromLockDnsRule, lockDnsCopy, lockDnsOpenLabel, lockDnsWrites, type LockDnsDraft } from "@/lib/lock-dns";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
 
@@ -38,9 +39,11 @@ export function LockDnsForm({
   error?: string;
   disabled?: boolean;
 }) {
+  const words = useWords();
+  const copy = lockDnsCopy(words);
   const ui = useUI();
   const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
-  const writes = lockDnsWrites(fromLockDnsRule(rule), draft);
+  const writes = lockDnsWrites(fromLockDnsRule(rule), draft, words);
   return (
     <View style={styles.form}>
       {error ? (
@@ -48,16 +51,16 @@ export function LockDnsForm({
           {error}
         </Alert>
       ) : null}
-      <EditorSection title={COPY.status.title} note={COPY.status.note}>
+      <EditorSection title={copy.status.title} note={copy.status.note}>
         <View style={styles.toggleRow}>
-          <Text style={[body, styles.grow, styles.itemTitle, { color: ui.color("ink") }]}>{COPY.status.label}</Text>
-          <ui.Toggle label={COPY.status.label} on={draft.enabled} onToggle={() => edit((current) => ({ ...current, enabled: !current.enabled }))} disabled={disabled} testID="lock-dns-enabled" />
+          <Text style={[body, styles.grow, styles.itemTitle, { color: ui.color("ink") }]}>{copy.status.label}</Text>
+          <ui.Toggle label={copy.status.label} on={draft.enabled} onToggle={() => edit((current) => ({ ...current, enabled: !current.enabled }))} disabled={disabled} testID="lock-dns-enabled" />
         </View>
       </EditorSection>
 
-      <EditorSection title={COPY.blocks.title} note={COPY.blocks.note}>
+      <EditorSection title={copy.blocks.title} note={copy.blocks.note}>
         <View role="list" style={styles.items}>
-          {COPY.blocks.items.map((item) => (
+          {copy.blocks.items.map((item) => (
             <View key={item.title} role="listitem" style={styles.item}>
               <View style={styles.icon}>
                 <ui.Icon name="shield-check" size={18} color={ui.color("accent")} />
@@ -70,22 +73,22 @@ export function LockDnsForm({
           ))}
         </View>
         <Alert tone="warning" testID="lock-dns-caution">
-          {COPY.blocks.caution}
+          {copy.blocks.caution}
         </Alert>
       </EditorSection>
 
-      <RuleAppliesTo draft={draft} groups={groups} networks={networks} edit={edit} note={COPY.appliesTo.note} disabled={disabled} testID="lock-dns">
-        {draft.scope === "group" ? <Text style={body}>{COPY.appliesTo.things}</Text> : null}
+      <RuleAppliesTo draft={draft} groups={groups} networks={networks} edit={edit} note={copy.appliesTo.note} disabled={disabled} testID="lock-dns">
+        {draft.scope === "group" ? <Text style={body}>{copy.appliesTo.things}</Text> : null}
       </RuleAppliesTo>
 
-      <EditorSection title={COPY.privateRelay.title} badge={COPY.privateRelay.badge} note={COPY.privateRelay.note}>
+      <EditorSection title={copy.privateRelay.title} badge={copy.privateRelay.badge} note={copy.privateRelay.note}>
         <View style={styles.toggleRow}>
           <View style={styles.grow}>
-            <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{COPY.privateRelay.label}</Text>
-            <Text style={body}>{COPY.privateRelay.body}</Text>
+            <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{copy.privateRelay.label}</Text>
+            <Text style={body}>{copy.privateRelay.body}</Text>
           </View>
           <ui.Toggle
-            label={COPY.privateRelay.label}
+            label={copy.privateRelay.label}
             on={draft.blockPrivateRelay}
             onToggle={() => edit((current) => ({ ...current, blockPrivateRelay: !current.blockPrivateRelay }))}
             disabled={disabled}
@@ -94,7 +97,7 @@ export function LockDnsForm({
         </View>
       </EditorSection>
 
-      <EditorSection title={COPY.open.title} note={COPY.open.note}>
+      <EditorSection title={copy.open.title} note={copy.open.note}>
         {rule.openDns?.length ? (
           <View role="list" style={styles.items} testID="lock-dns-open">
             {rule.openDns.map((entry, index) => (
@@ -103,20 +106,20 @@ export function LockDnsForm({
                   <ui.Icon name="check-circle" size={18} color={ui.color("ink-2")} />
                 </View>
                 <View style={styles.grow}>
-                  <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{lockDnsOpenLabel(entry)}</Text>
+                  <Text style={[body, styles.itemTitle, { color: ui.color("ink") }]}>{lockDnsOpenLabel(entry, words)}</Text>
                   {entry.host ? <Text style={body}>{entry.host}</Text> : null}
-                  {entry.addresses.length ? <Text style={[body, { fontFamily: MONO }]}>{entry.addresses.join(", ")}</Text> : <Text style={body}>{COPY.open.notLookedUp}</Text>}
+                  {entry.addresses.length ? <Text style={[body, { fontFamily: MONO }]}>{entry.addresses.join(", ")}</Text> : <Text style={body}>{copy.open.notLookedUp}</Text>}
                 </View>
               </View>
             ))}
           </View>
         ) : (
-          <Text style={body}>{COPY.open.none}</Text>
+          <Text style={body}>{copy.open.none}</Text>
         )}
       </EditorSection>
 
-      <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
-        {writes.length ? <RuleWritesList writes={writes} /> : <Text style={body}>{COPY.writes.none}</Text>}
+      <EditorSection title={copy.writes.title} note={copy.writes.note}>
+        {writes.length ? <RuleWritesList writes={writes} /> : <Text style={body}>{copy.writes.none}</Text>}
       </EditorSection>
     </View>
   );

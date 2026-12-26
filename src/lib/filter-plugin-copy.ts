@@ -2,7 +2,8 @@
  * Words for Settings → Content filtering and its switch page: which filtering service runs the
  * household's filter rules, and what switching to the other one does to each rule.
  */
-import { RULE_EDITOR_COPY } from "@/lib/rule-editor";
+import { ENGLISH } from "@/i18n/words";
+import { ruleEditorCopy } from "@/lib/rule-editor";
 
 export type FilterPluginName = "unifi" | "cybersecure";
 
@@ -68,7 +69,7 @@ export const FILTER_SWITCH_COPY = {
   carriesOver: "Carries over.",
   notOffered: (service: string, names: string) => `${names}: not offered by ${service}. Kept on the rule, not filtered.`,
   filtersNothing: (service: string) => `Filters nothing on ${service} until you change it.`,
-  changes: `${RULE_EDITOR_COPY.writes.title}:`,
+  changes: `${ruleEditorCopy(ENGLISH).writes.title}:`,
   switching: "Switching…",
   done: (name: string) => `${name} now runs your filter rules.`,
   loadFailed: "FamilyFi couldn’t check your rules.",

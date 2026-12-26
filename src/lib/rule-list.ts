@@ -3,13 +3,14 @@
  * Every rule takes the same grey mark; its glyph says what the rule blocks, and its switch says
  * whether it is on.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { devicesCopy } from "./device-list";
 import { daysLabel, windowTimes } from "./display";
 import type { IconName } from "./icons";
 import { ruleStateLine } from "./rule-actions";
 import { ruleActivelyBlocking } from "./upstream";
 import {
+  ruleName,
   CURATED_CATEGORY_SLOTS,
   CURATED_SLOT_ICONS,
   ruleBlocks,
@@ -70,18 +71,19 @@ export function ruleAppliesTo(
   rule: Pick<Rule, "scope" | "groupIds" | "networkIds"> & Partial<Pick<Rule, "builtIn">>,
   groups: Pick<Group, "id" | "name">[],
   networks: Network[],
+  { t }: Words,
 ): string[] {
-  if (rule.builtIn === "quarantine") return [RULES_COPY.unassigned];
+  if (rule.builtIn === "quarantine") return [t("rules.unassigned")];
   // Block countries switched on with no groups covers every group.
-  if (rule.builtIn === "countries" && rule.scope === "group" && (rule.groupIds ?? []).length === 0) return [RULES_COPY.everyGroup];
+  if (rule.builtIn === "countries" && rule.scope === "group" && (rule.groupIds ?? []).length === 0) return [t("rules.everyGroup")];
   return rule.scope === "network"
-    ? (rule.networkIds ?? []).map((id) => networks.find((network) => network.id === id)?.name ?? "Network")
-    : (rule.groupIds ?? []).map((id) => groups.find((group) => group.id === id)?.name ?? "Deleted group");
+    ? (rule.networkIds ?? []).map((id) => networks.find((network) => network.id === id)?.name ?? t("rules.someNetwork"))
+    : (rule.groupIds ?? []).map((id) => groups.find((group) => group.id === id)?.name ?? t("rules.deletedGroup"));
 }
 
 /** When a rule blocks, a line per window: "Always", or each window's times and days, named when there are several. */
-export function ruleWhenLines(rule: Pick<Rule, "mode" | "windows">, words: Words = ENGLISH): { key: string; times: string; days?: string }[] {
-  if (rule.mode === "always") return [{ key: "always", times: "Always" }];
+export function ruleWhenLines(rule: Pick<Rule, "mode" | "windows">, words: Words): { key: string; times: string; days?: string }[] {
+  if (rule.mode === "always") return [{ key: "always", times: words.t("rules.always") }];
   return (rule.windows ?? []).map((window) => ({
     key: window.id,
     times: `${(rule.windows ?? []).length > 1 && window.name ? `${window.name} · ` : ""}${windowTimes(window.start, window.end, words)}`,
@@ -103,9 +105,10 @@ export function ruleStatus(
   rule: Pick<Rule, "enabled" | "mode" | "windows" | "pause" | "scope" | "groupIds" | "groupPauses">,
   timezone: string,
   now: Date,
-  words: Words = ENGLISH,
+  words: Words,
 ): { line: string; tone: "muted" | "paused" | "danger" | "on" } {
-  if (!rule.enabled) return { line: "Off · Not enforced", tone: "muted" };
+  const { t } = words;
+  if (!rule.enabled) return { line: t("rules.statusOff"), tone: "muted" };
   const paused = ruleStateLine(rule, timezone, now, words);
   if (paused) return { line: paused, tone: "paused" };
   // Lifted for each group it covers, one by one, the rule blocks no one even inside a window.
@@ -117,18 +120,18 @@ export function ruleStatus(
       : [];
   if (lifts.length && lifts.every(Boolean)) {
     const kinds = new Set(lifts.map((item) => item!.pause.kind));
-    const verb = kinds.size > 1 ? "Paused or allowed" : kinds.has("allow") ? "Allowed" : "Paused";
-    return { line: `${verb} for every group`, tone: "paused" };
+    return { line: t(kinds.size > 1 ? "rules.statusLiftedAll" : kinds.has("allow") ? "rules.statusAllowedAll" : "rules.statusPausedAll"), tone: "paused" };
   }
   if (ruleActivelyBlocking(rule, timezone, now)) {
-    return { line: "On · Blocking now", tone: "danger" };
+    return { line: t("rules.statusBlocking"), tone: "danger" };
   }
   const [first] = ruleWhenLines(rule, words);
-  return { line: `On · ${first ? `${first.times}${first.days ? ` · ${first.days}` : ""}` : "No windows"}`, tone: "on" };
+  if (!first) return { line: t("rules.statusNoWindows"), tone: "on" };
+  return { line: [t("rules.on"), first.times, first.days].filter(Boolean).join(" · "), tone: "on" };
 }
 
 /** The words on a rule's switch: Quarantine says Enforced, as it does on Devices; every other rule On. */
-export function ruleToggleLabels(rule: Partial<Pick<Rule, "builtIn">>, words: Words = ENGLISH): { onLabel?: string; offLabel?: string } {
+export function ruleToggleLabels(rule: Partial<Pick<Rule, "builtIn">>, words: Words): { onLabel?: string; offLabel?: string } {
   return rule.builtIn === "quarantine" ? { onLabel: devicesCopy(words).quarantineOn, offLabel: devicesCopy(words).quarantineOff } : {};
 }
 
@@ -153,37 +156,33 @@ export function ruleBarBands(rule: {
   return rule.mode === "always" ? [{ from: 0, to: 1440 }] : (rule.windows ?? []).flatMap(windowSegments);
 }
 
-/** The 24-hour bar's labels, evenly spaced. */
-export const RULE_BAR_TICKS = ["12 AM", "6 AM", "Noon", "6 PM", "12 AM"] as const;
-
 /** What turning a rule on or off says. */
-export function ruleToggleNotice(rule: Pick<Rule, "name" | "enabled">): string {
-  return `${rule.name} turned ${rule.enabled ? "off" : "on"}. FamilyFi writes it to the gateway next.`;
+export function ruleToggleNotice(rule: Pick<Rule, "name" | "enabled"> & Partial<Pick<Rule, "builtIn">>, words: Words): string {
+  return words.t(rule.enabled ? "rules.noticeTurnedOff" : "rules.noticeTurnedOn", { rule: ruleName(rule, words) });
 }
 
-export const RULES_COPY = {
-  title: "Rules",
-  subtitle: "What is blocked, when, and for whom",
-  newRule: "New rule",
-  /** Beside a built-in rule's name on its card: FamilyFi made it, and it cannot be deleted. */
-  builtIn: "Built-in",
-  scopeLabel: "Show rules for",
-  all: "All",
-  when: "When",
-  appliesTo: "Applies to",
-  unassigned: "Unassigned devices",
-  everyGroup: "Every group",
-  edit: "Edit",
-  footnote:
-    "Each window is a separate entry on your gateway. Sync shows whether your gateway has your changes.",
-} as const;
+export function rulesCopy({ t }: Words) {
+  return {
+    title: t("rules.listTitle"),
+    subtitle: t("rules.listSubtitle"),
+    newRule: t("rules.newRule"),
+    /** Beside a built-in rule's name on its card: FamilyFi made it, and it cannot be deleted. */
+    builtIn: t("rules.builtInTag"),
+    scopeLabel: t("rules.scopeLabel"),
+    all: t("rules.scopeAll"),
+    when: t("rules.when"),
+    appliesTo: t("rules.appliesTo"),
+    edit: t("rules.edit"),
+    footnote: t("rules.footnote"),
+  };
+}
 
 /** A group with no rules: it stays online and unfiltered. */
-export function noRulesFor(group: Pick<Group, "name" | "kind">): string {
-  return `No rules for ${group.name} yet. ${group.kind === "things" ? "Its devices" : "Their devices"} stay online and unfiltered.`;
+export function noRulesFor({ name, kind }: Pick<Group, "name" | "kind">, { t }: Words): string {
+  return t(kind === "things" ? "rules.noRulesThings" : "rules.noRulesPerson", { name });
 }
 
 /** The groups no rule covers, in a sentence. */
-export function unruledLine(names: string[]): string {
-  return `No rules: ${names.join(", ")}. They stay online and unfiltered.`;
+export function unruledLine(names: string[], { t }: Words): string {
+  return t("rules.unruled", { names: names.join(", "), count: names.length });
 }

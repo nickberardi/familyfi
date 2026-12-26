@@ -40,14 +40,14 @@ export function FilterSheet({
     setError("");
     try {
       // The store reloads once the change lands. A write it refused stays open, saying why.
-      const result = await applyFilterAction(mutate, group, state, copy.action);
+      const result = await applyFilterAction(mutate, group, state, copy.action, words);
       if (result === undefined) {
-        setError(store.getState().error || "Could not change the rule.");
+        setError(store.getState().error || words.t("rules.sheetFailed"));
         return;
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change the rule.");
+      setError(err instanceof Error ? err.message : words.t("rules.sheetFailed"));
     } finally {
       setBusy(false);
     }
@@ -57,7 +57,7 @@ export function FilterSheet({
     <Modal labelledBy="filter-sheet-title" size="confirm" onClose={onClose}>
       <FilterSheetContent copy={copy} error={error} details={upstream?.networks?.length ? <NetworkCheckDetails check={upstream} /> : undefined} />
       {copy.choices.map((choice) => {
-        const href = filterChoiceHref(group, state, copy.action, choice);
+        const href = filterChoiceHref(group, state, copy.action, choice, words);
         return href ? (
           <ChoiceLinkRow key={choice.id} label={choice.label} note={choice.note} href={href} onNavigate={onClose} testID={`filter-sheet-${choice.id}`} />
         ) : (

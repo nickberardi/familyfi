@@ -138,7 +138,7 @@ export default function CheckupPage() {
           onToggle={(rule) =>
             void (async () => {
               if (rule.builtIn === "quarantine" && !rule.enabled && !(await quarantineAgreed())) return;
-              await toggleRuleEnabled(store.mutate, rule);
+              await toggleRuleEnabled(store.mutate, rule, words);
             })()
           }
           onTurnOnAll={() =>

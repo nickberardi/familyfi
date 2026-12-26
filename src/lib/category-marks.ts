@@ -7,10 +7,12 @@
  * neither borrows the accent. Green is a measured all-clear and grey is "we have not looked" —
  * never the same thing.
  */
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import type { IconName } from "./icons";
 import {
   CURATED_CATEGORY_SLOTS,
+  curatedLabel,
   categoryRuleForSlot,
   categoryRulesForSlot,
   parentFacingRuleLabel,
@@ -66,6 +68,7 @@ export function categorySlotStates(
   upstreamCategories: UpstreamCategoryRow[],
   timezone: string,
   now: Date = new Date(),
+  words: Words,
 ): CategorySlotState[] {
   const seededSlot = (row: UpstreamCategoryRow) =>
     row.source === "seed" ? CURATED_CATEGORY_SLOTS.find((slot) => slot.slot === row.slug) : undefined;
@@ -87,12 +90,13 @@ export function categorySlotStates(
       : undefined;
     const rule = blocker ?? (slot ? categoryRuleForSlot(rules, group.id, slot.categoryId) : undefined);
     const blocking = blocker !== undefined;
+    const label = slot ? curatedLabel(slot, words) : upstream!.label;
     return {
       key: slot?.slot ?? upstream!.slug,
-      label: slot?.label ?? upstream!.label,
+      label,
       slot,
       icon: upstream ? upstreamCategoryIcon(upstream.slug, upstream.source) : undefined,
-      monogram: upstream?.monogram ?? slot!.label.slice(0, 3).toUpperCase(),
+      monogram: upstream?.monogram ?? label.slice(0, 3).toUpperCase(),
       domains: upstream ? upstream.domains.filter((domain) => !domain.removed).map((domain) => domain.domain) : [],
       rule,
       check,
@@ -126,8 +130,8 @@ export type CategorySheetState =
     };
 
 /** The sheet an app rule's mark opens: the app it blocks, and whether the rule blocks the group now. */
-export function appSheet(group: Pick<Group, "id">, rule: Rule, catalogNames: Map<string, string>, timezone: string, now: Date = new Date()): CategorySheetState {
-  return { kind: "app", name: parentFacingRuleLabel(rule, catalogNames), rule, activelyBlocking: ruleBlockingGroupNow(rule, group.id, timezone, now) };
+export function appSheet(group: Pick<Group, "id">, rule: Rule, catalogNames: Map<string, string>, timezone: string, now: Date = new Date(), words: Words): CategorySheetState {
+  return { kind: "app", name: parentFacingRuleLabel(rule, catalogNames, words), rule, activelyBlocking: ruleBlockingGroupNow(rule, group.id, timezone, now) };
 }
 
 /** The sheet a category's mark opens. */
@@ -190,11 +194,11 @@ export function fitCardMarks(marks: CardMarks, room: number): CardMarks {
 export type CardMarks = ReturnType<typeof cardMarks>;
 
 /** The "More" mark's words. */
-export function moreMarkLabels(more: boolean, total: number, hidden: number) {
+export function moreMarkLabels(more: boolean, total: number, hidden: number, { t }: Words) {
   return {
-    accessibilityLabel: more ? "Show fewer categories" : `${hidden} more, show all ${total} categories`,
+    accessibilityLabel: more ? t("rules.marksShowFewer") : t("rules.marksShowAll", { hidden, count: total }),
     badge: more ? "–" : `+${hidden}`,
-    word: more ? "Fewer" : "More",
+    word: t(more ? "rules.marksFewer" : "rules.marksMore"),
   };
 }
 

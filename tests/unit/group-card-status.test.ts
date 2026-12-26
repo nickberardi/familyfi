@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGLISH } from "@/i18n/words";
 import { blockSwitch } from "@/lib/block-switch";
 import { limitedGroupIds } from "@/lib/group-actions";
@@ -59,6 +59,10 @@ const video = rule({ id: "r-video", name: "Video", kind: "filter", filterValues:
 const paused = { suspension: { active: true, until: null, by: null }, access: "paused" as const };
 
 describe("groupCardStatus", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("works out what is blocked without writing a sentence", () => {
     const english = vi.spyOn(ENGLISH, "t");
     const marked = vi.spyOn(MARKED, "t");
@@ -70,7 +74,6 @@ describe("groupCardStatus", () => {
     // Everything a card says is in the language given.
     expect(groupCardStatus(group(), [downtime], TZ, EVENING, MARKED)).toMatchObject({ blocked: true, internet: true });
     expect(english).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
   });
 
   it("says Online, with no Unblock, while nothing blocks the group", () => {

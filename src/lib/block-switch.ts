@@ -10,7 +10,7 @@ import {
   rulesBlockingGroup,
   rulesToUnblock,
 } from "./group-actions";
-import { groupLift, groupScopedRules, rulePaused, type Rule } from "./rules";
+import { groupLift, groupScopedRules, ruleName, rulePaused, type Rule } from "./rules";
 import type { Group } from "./types";
 
 /**
@@ -192,7 +192,7 @@ export function resumeAnswer(
   if (target.ruleId !== undefined && !rule)
     return { writes: [], say: t("groups.resumeNoRule") };
   if (rule?.builtIn)
-    return { writes: [], say: t("groups.resumeBuiltIn", { rule: rule.name }) };
+    return { writes: [], say: t("groups.resumeBuiltIn", { rule: ruleName(rule, words) }) };
   if (rule && !rule.enabled)
     return { writes: [], say: t("groups.resumeRuleOff", { rule: rule.name }) };
   if (

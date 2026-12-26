@@ -5,7 +5,7 @@ import { formatClock, nextClockOnDays, relativeDayLabel } from "./display";
 import type { BlockingRule, GroupLiftState } from "./group-actions";
 import { minutesText } from "./lengths";
 import { isWindowActive, nextWindowStart, windowEndsAt, windowTitle, type InternetWindow } from "./rule-windows";
-import type { Rule } from "./rules";
+import { ruleName, type Rule } from "./rules";
 import type { Group } from "./types";
 
 export type PauseSheetMode = "pause" | "extend";
@@ -137,8 +137,8 @@ export function pauseSheetCustom(group: Pick<Group, "suspension">, custom: Custo
  * copy says the rule stops blocking rather than that internet goes off.
  */
 
-export function rulePauseSheetTitle(rule: Pick<Rule, "name">, mode: PauseSheetMode, { t }: Words): string {
-  return mode === "extend" ? t("groups.ruleSheetTitleMore", { rule: rule.name }) : t("groups.ruleSheetTitle", { rule: rule.name });
+export function rulePauseSheetTitle(rule: Pick<Rule, "name"> & Partial<Pick<Rule, "builtIn">>, mode: PauseSheetMode, words: Words): string {
+  return words.t(mode === "extend" ? "groups.ruleSheetTitleMore" : "groups.ruleSheetTitle", { rule: ruleName(rule, words) });
 }
 
 export function rulePauseSheetBody(rule: Pick<Rule, "groupIds" | "scope"> & Partial<Pick<Rule, "builtIn">>, mode: PauseSheetMode, { t }: Words): string {

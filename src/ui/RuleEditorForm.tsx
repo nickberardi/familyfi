@@ -1,6 +1,5 @@
 "use client";
 
-import { ENGLISH } from "@/i18n/words";
 import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,10 +8,10 @@ import type { ApiRequest } from "@/lib/api-client";
 import { BLOCKED_WEBSITES, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { FAMILYFI_POLICY_PREFIX, MAX_POLICY_NAME } from "@/lib/policy-names";
 import {
-  KIND_NOTE,
   categoryWithWebsitesNote,
-  RULE_EDITOR_COPY as COPY,
-  RULE_KINDS,
+  kindNote,
+  ruleEditorCopy,
+  ruleKinds,
   addDomain,
   addWindow,
   applyFilterNeeds,
@@ -33,7 +32,7 @@ import {
   windowTitle,
   type EditorDraft,
 } from "@/lib/rule-editor";
-import type { RuleWrite } from "@/lib/rule-writes";
+import { ruleWriteVerb, type RuleWrite } from "@/lib/rule-writes";
 import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type FilterItem, type Rule, type RulePlan } from "@/lib/rules";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
@@ -86,6 +85,7 @@ export function RuleEditorForm({
   onError: (message: string) => void;
 }) {
   const words = useWords();
+  const copy = ruleEditorCopy(words);
   const ui = useUI();
   const filter = draft.kind === "filter";
   const [search, setSearch] = useState("");
@@ -108,13 +108,13 @@ export function RuleEditorForm({
         </Alert>
       ) : null}
 
-      <EditorSection title={COPY.name.title} note={COPY.name.note}>
-        <RuleNameField label={COPY.name.label}>
+      <EditorSection title={copy.name.title} note={copy.name.note}>
+        <RuleNameField label={copy.name.label}>
           <ui.TextField
-            label={COPY.name.label}
+            label={copy.name.label}
             value={draft.name}
             onChange={(name) => set({ name })}
-            placeholder={COPY.name.placeholder}
+            placeholder={copy.name.placeholder}
             maxLength={MAX_RULE_NAME}
             disabled={disabled}
             testID="rule-name"
@@ -123,37 +123,37 @@ export function RuleEditorForm({
         <PolicyNames counted={!filter} names={state.policyNames} websiteDomains={state.websiteDomains} websiteCategories={state.websiteCategories} websitesUnknown={websitesUnknown} generated={draft.useGeneratedName} onToggle={() => set({ useGeneratedName: !draft.useGeneratedName })} disabled={disabled} />
       </EditorSection>
 
-      <EditorSection title={COPY.blocks.title} note={filter ? COPY.filter.note(service) : state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories) : KIND_NOTE[draft.kind]}>
+      <EditorSection title={copy.blocks.title} note={filter ? copy.filter.note(service) : state.websites ? categoryWithWebsitesNote(state.websiteDomains, state.ruleCategoryCount, state.websiteCategories, words) : kindNote(draft.kind, words)}>
         <ui.Segmented
-          name={COPY.blocks.title}
+          name={copy.blocks.title}
           value={draft.kind}
-          segments={RULE_KINDS.map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
+          segments={ruleKinds(words).map((item) => ({ ...item, disabled: Boolean(saved) && item.value !== draft.kind }))}
           onChange={(kind) => edit((current) => changeKind(current, kind as EditorDraft["kind"]))}
           disabled={disabled}
           testID="rule-kind"
         />
-        {saved ? <Text style={note}>{COPY.blocks.savedKind}</Text> : null}
+        {saved ? <Text style={note}>{copy.blocks.savedKind}</Text> : null}
         {filter && plan ? (
           <FilterItems plan={plan} draft={draft} added={added} edit={edit} onError={onError} search={search} onSearch={setSearch} disabled={disabled} />
         ) : null}
       </EditorSection>
 
-      <EditorSection title={COPY.when.title} note={filter ? COPY.when.filterNote : state.websites ? COPY.when.websitesNote(state.ruleCategoryCount === 1) : COPY.when.note}>
+      <EditorSection title={copy.when.title} note={filter ? copy.when.filterNote : state.websites ? copy.when.websitesNote(state.ruleCategoryCount === 1) : copy.when.note}>
         <ui.Segmented
-          name={COPY.when.title}
+          name={copy.when.title}
           value={draft.mode}
           segments={[
-            { value: "always", label: COPY.when.always },
-            { value: "scheduled", label: COPY.when.scheduled },
+            { value: "always", label: copy.when.always },
+            { value: "scheduled", label: copy.when.scheduled },
           ]}
           onChange={(mode) => edit((current) => changeMode(current, mode as EditorDraft["mode"]))}
           disabled={disabled}
           fit
           testID="rule-mode"
         />
-        {filter && plan && plan.offer.schedules.length > 0 ? <Text style={note}>{COPY.filter.schedules(service)}</Text> : null}
+        {filter && plan && plan.offer.schedules.length > 0 ? <Text style={note}>{copy.filter.schedules(service)}</Text> : null}
         {!state.scheduled ? (
-          <Text style={note}>{filter ? COPY.when.filterAlwaysNote : state.websites ? COPY.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.alwaysNote}</Text>
+          <Text style={note}>{filter ? copy.when.filterAlwaysNote : state.websites ? copy.when.alwaysWebsitesNote(state.ruleCategoryCount === 1) : copy.when.alwaysNote}</Text>
         ) : (
           <>
             <RuleBar rule={{ kind: draft.kind, mode: "scheduled", windows: state.windows }} />
@@ -163,32 +163,32 @@ export function RuleEditorForm({
                 return (
                   <View key={window.key} style={[styles.removed, { backgroundColor: ui.color("field-soft") }]}>
                     <Text style={[text(14, 20), styles.grow, { color: ui.color("ink") }]}>
-                      <Text style={styles.struck}>{window.name || "Window"}</Text> · {COPY.when.removed}
+                      <Text style={styles.struck}>{window.name || words.t("rules.windowUnnamed")}</Text> · {copy.when.removed}
                     </Text>
-                    <TextButton label={COPY.when.undo} onPress={() => edit((current) => undoRemoveWindow(current, window.key))} disabled={disabled} />
+                    <TextButton label={copy.when.undo} onPress={() => edit((current) => undoRemoveWindow(current, window.key))} disabled={disabled} />
                   </View>
                 );
               }
-              const times = windowTimeLabels(draft.kind);
+              const times = windowTimeLabels(draft.kind, words);
               return (
-                <RuleWindowFrame key={window.key} legend={windowTitle(window, index)} testID={`rule-window-${index}`}>
+                <RuleWindowFrame key={window.key} legend={windowTitle(window, index, words)} testID={`rule-window-${index}`}>
                   <View style={styles.windowHead}>
                     <View style={styles.grow}>
                       <ui.TextField
-                        label={`Window ${index + 1} name`}
+                        label={words.t("rules.windowName", { number: index + 1 })}
                         value={window.name}
                         onChange={(name) => edit((current) => updateWindow(current, window.key, { name }))}
-                        placeholder={`Window ${index + 1} name`}
+                        placeholder={words.t("rules.windowName", { number: index + 1 })}
                         maxLength={MAX_WINDOW_NAME}
                         disabled={disabled}
                         testID={`rule-window-${index}-name`}
                       />
                     </View>
-                    {saved && !window.id ? <Text style={[text(14, 20), { color: ui.color("on") }]}>{COPY.when.newWindow}</Text> : null}
+                    {saved && !window.id ? <Text style={[text(14, 20), { color: ui.color("on") }]}>{copy.when.newWindow}</Text> : null}
                     {state.windows.length > 1 ? (
                       <Pressable
                         role="button"
-                        aria-label={`Remove ${window.name || `window ${index + 1}`}`}
+                        aria-label={window.name ? words.t("rules.remove", { name: window.name }) : words.t("rules.windowRemoveNumber", { number: index + 1 })}
                         aria-disabled={disabled}
                         disabled={disabled}
                         onPress={() => edit((current) => removeWindow(current, window.key))}
@@ -221,18 +221,18 @@ export function RuleEditorForm({
                       testID={`rule-window-${index}-day`}
                     />
                   </View>
-                  {state.windows.length === 1 ? <Text style={note}>{COPY.when.lastWindow}</Text> : null}
+                  {state.windows.length === 1 ? <Text style={note}>{copy.when.lastWindow}</Text> : null}
                 </RuleWindowFrame>
               );
             })}
             {state.overlaps.length ? (
               <Alert tone="warning" role="status">
-                {`${state.overlaps.join(" ")} ${COPY.when.overlap}`}
+                {`${state.overlaps.join(" ")} ${copy.when.overlap}`}
               </Alert>
             ) : null}
             <View style={styles.addRow}>
-              <TextButton label={COPY.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              {filter ? null : <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? COPY.when.addWebsitesNote(state.ruleCategoryCount === 1) : COPY.when.addNote}</Text>}
+              <TextButton label={copy.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
+              {filter ? null : <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? copy.when.addWebsitesNote(state.ruleCategoryCount === 1) : copy.when.addNote}</Text>}
             </View>
           </>
         )}
@@ -247,7 +247,7 @@ export function RuleEditorForm({
         disabled={disabled}
         testID="rule"
       >
-        {draft.kind === "internet" ? <Text style={note}>{COPY.appliesTo.internetNote}</Text> : null}
+        {draft.kind === "internet" ? <Text style={note}>{copy.appliesTo.internetNote}</Text> : null}
         {outsideDns ? (
           <Text role="note" style={[text(14, 20), styles.note, { backgroundColor: ui.color("field-soft"), color: ui.color("ink-2") }]} testID="rule-outside-dns">
             {outsideDns}
@@ -256,17 +256,17 @@ export function RuleEditorForm({
       </RuleAppliesTo>
 
       {!filter ? (
-        <EditorSection title={COPY.writes.title} note={COPY.writes.note}>
+        <EditorSection title={copy.writes.title} note={copy.writes.note}>
           <RuleWritesList writes={state.writes} />
         </EditorSection>
       ) : (
-        <EditorSection title={COPY.filter.setUp.title} note={COPY.filter.setUp.note(service)}>
+        <EditorSection title={copy.filter.setUp.title} note={copy.filter.setUp.note(service)}>
           {plan && plan.entries.length > 0 ? (
-            <RuleWritesList writes={filterWrites(plan, new Map(groups.map((group) => [group.id, group.name])))} />
+            <RuleWritesList writes={filterWrites(plan, new Map(groups.map((group) => [group.id, group.name])), words)} />
           ) : plan && plan.problems.length === 0 ? (
-            <Text style={note}>{COPY.filter.setUp.none(service)}</Text>
+            <Text style={note}>{copy.filter.setUp.none(service)}</Text>
           ) : plan === null ? (
-            <Text style={note}>{COPY.filter.setUp.unknown(service)}</Text>
+            <Text style={note}>{copy.filter.setUp.unknown(service)}</Text>
           ) : null}
         </EditorSection>
       )}
@@ -333,6 +333,8 @@ function FilterItems({
   onSearch: (search: string) => void;
   disabled: boolean;
 }) {
+  const words = useWords();
+  const copy = ruleEditorCopy(words);
   const ui = useUI();
   const body = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") };
   const title = [body, styles.itemTitle, { color: ui.color("ink") }];
@@ -361,35 +363,35 @@ function FilterItems({
       {kept.length > 0 ? (
         <Alert
           tone="warning"
-          title={COPY.filter.notOffered.title(service)}
+          title={copy.filter.notOffered.title(service)}
           testID="rule-filter-not-offered"
           action={
             disabled
               ? undefined
               : {
-                  label: COPY.filter.notOffered.remove(kept.length),
+                  label: copy.filter.notOffered.remove(kept.length),
                   onPress: () =>
                     edit((current) => ({ ...current, filterValues: Object.fromEntries(Object.entries(current.filterValues).filter(([id]) => !kept.some((item) => item.id === id))) })),
                 }
           }
         >
-          {COPY.filter.notOffered.note(namesList(kept.map((item) => item.name), kept.length, ENGLISH), kept.length)}
+          {copy.filter.notOffered.note(namesList(kept.map((item) => item.name), kept.length, words), kept.length)}
         </Alert>
       ) : null}
       {switches.length + categories.length > 0 ? (
         <View style={box} testID="rule-filter-parental">
           <View>
-            <Text style={title}>{COPY.filter.parental.title}</Text>
-            <Text style={body}>{COPY.filter.parental.note}</Text>
+            <Text style={title}>{copy.filter.parental.title}</Text>
+            <Text style={body}>{copy.filter.parental.note}</Text>
           </View>
           {switches.map(switchRow)}
           {categories.length > 0 ? (
             <View style={styles.filterBox}>
               <View>
-                <Text style={title}>{COPY.filter.categories.title}</Text>
-                <Text style={body}>{COPY.filter.categories.note}</Text>
+                <Text style={title}>{copy.filter.categories.title}</Text>
+                <Text style={body}>{copy.filter.categories.note}</Text>
               </View>
-              <ChipGroup label={COPY.filter.categories.title}>
+              <ChipGroup label={copy.filter.categories.title}>
                 {categories.map((item) => (
                   <Chip key={item.id} on={on(item.id)} onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
                     {item.name}
@@ -403,19 +405,19 @@ function FilterItems({
       {privacy.length > 0 ? (
         <View style={box} testID="rule-filter-privacy">
           <View>
-            <Text style={title}>{COPY.filter.privacy.title}</Text>
-            <Text style={body}>{COPY.filter.privacy.note}</Text>
+            <Text style={title}>{copy.filter.privacy.title}</Text>
+            <Text style={body}>{copy.filter.privacy.note}</Text>
           </View>
           {privacy.map(switchRow)}
         </View>
       ) : null}
       <View style={box} testID="rule-filter-more">
         <View>
-          <Text style={title}>{COPY.filter.more.title}</Text>
-          <Text style={body}>{COPY.filter.more.note(service)}</Text>
+          <Text style={title}>{copy.filter.more.title}</Text>
+          <Text style={body}>{copy.filter.more.note(service)}</Text>
         </View>
         {more.some((item) => on(item.id)) ? (
-          <ChipGroup label={COPY.filter.more.title}>
+          <ChipGroup label={copy.filter.more.title}>
             {more
               .filter((item) => on(item.id))
               .map((item) => (
@@ -425,9 +427,9 @@ function FilterItems({
               ))}
           </ChipGroup>
         ) : null}
-        <ui.TextField label={COPY.filter.more.search} value={search} onChange={onSearch} placeholder={COPY.filter.more.search} disabled={disabled} search testID="rule-filter-search" />
+        <ui.TextField label={copy.filter.more.search} value={search} onChange={onSearch} placeholder={copy.filter.more.search} disabled={disabled} search testID="rule-filter-search" />
         {search.trim() && matches.length > 0 ? (
-          <ChipGroup label={COPY.filter.more.search}>
+          <ChipGroup label={copy.filter.more.search}>
             {matches.map((item) => (
               <Chip key={item.id} on={false} onPress={() => toggle(item.id)} disabled={disabled} testID={`rule-filter-${item.id}`}>
                 {item.name}
@@ -435,14 +437,14 @@ function FilterItems({
             ))}
           </ChipGroup>
         ) : search.trim() && plan.search === search.trim() ? (
-          <Text style={body}>{COPY.filter.more.none(service)}</Text>
+          <Text style={body}>{copy.filter.more.none(service)}</Text>
         ) : null}
       </View>
       {websites ? (
         <View style={box} testID="rule-filter-websites">
           <View>
-            <Text style={title}>{COPY.filter.websites.title}</Text>
-            <Text style={body}>{COPY.filter.websites.note}</Text>
+            <Text style={title}>{copy.filter.websites.title}</Text>
+            <Text style={body}>{copy.filter.websites.note}</Text>
           </View>
           <DomainPicker draft={draft} edit={edit} onError={onError} disabled={disabled} />
           {websiteSwitches.map(switchRow)}
@@ -464,10 +466,10 @@ function FilterItems({
         </View>
         {reason && added?.itemId === item.id ? (
           <>
-            <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{COPY.filter.turnedOnFor(reason.name)}</Text>
+            <Text style={[body, { fontWeight: "600", color: ui.color("accent") }]}>{copy.filter.turnedOnFor(reason.name)}</Text>
             <Text style={body}>
               {added.message}
-              {instead.length > 0 ? " " + COPY.filter.instead(instead) : ""}
+              {instead.length > 0 ? " " + copy.filter.instead(instead) : ""}
             </Text>
           </>
         ) : null}
@@ -530,12 +532,13 @@ function PolicyNames({
   /** False for a Filter rule, whose entries the service decides: nothing here counts them. */
   counted: boolean;
   generated: boolean; onToggle: () => void; disabled: boolean }) {
+  const copy = ruleEditorCopy(useWords());
   const ui = useUI();
   // The websites entries follow the window entries, one each, so they don't count as windows.
   const many = names.length > (websiteDomains.length > 0 ? 2 : 1);
-  const heading = !counted ? (names.length > 1 ? COPY.policyNames.filter : COPY.policyNames.one) :
-    websiteDomains.length > 0 ? (many ? COPY.policyNames.websitesMany : COPY.policyNames.websitesOne) : many ? COPY.policyNames.many : COPY.policyNames.one;
-  const note = [...(counted ? [many ? COPY.policyNames.manyNote : COPY.policyNames.oneNote] : []), ...(websiteDomains.length > 0 ? [COPY.policyNames.websitesNote(websiteCategories, websiteDomains)] : []), ...(websitesUnknown ? [COPY.policyNames.websitesUnknown] : [])].join(" ");
+  const heading = !counted ? (names.length > 1 ? copy.policyNames.filter : copy.policyNames.one) :
+    websiteDomains.length > 0 ? (many ? copy.policyNames.websitesMany : copy.policyNames.websitesOne) : many ? copy.policyNames.many : copy.policyNames.one;
+  const note = [...(counted ? [many ? copy.policyNames.manyNote : copy.policyNames.oneNote] : []), ...(websiteDomains.length > 0 ? [copy.policyNames.websitesNote(websiteCategories, websiteDomains)] : []), ...(websitesUnknown ? [copy.policyNames.websitesUnknown] : [])].join(" ");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 20 };
   // At large text sizes the length goes under the name, which would otherwise wrap a few letters a line.
   const stacked = useLargeText();
@@ -545,7 +548,7 @@ function PolicyNames({
         <Text style={[styles.grow, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("ink") }]}>
           {heading}
         </Text>
-        <TextButton label={generated ? COPY.policyNames.useRuleName : COPY.policyNames.useGenerated} onPress={onToggle} disabled={disabled} />
+        <TextButton label={generated ? copy.policyNames.useRuleName : copy.policyNames.useGenerated} onPress={onToggle} disabled={disabled} />
       </View>
       <View role="list" style={styles.policyList}>
         {names.map((name, index) => (
@@ -571,16 +574,18 @@ function PolicyNames({
 
 /** The websites a filter rule always blocks: each one picked, and a field to add another. */
 function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; edit: Edit; onError: (message: string) => void; disabled: boolean }) {
+  const words = useWords();
+  const copy = ruleEditorCopy(words);
   const ui = useUI();
   const [domain, setDomain] = useState("");
   const mono = { fontFamily: MONO, fontSize: 14, lineHeight: 20 };
   function add() {
-    const added = addDomain(draft, domain);
+    const added = addDomain(draft, domain, words);
     if (added.error) {
       onError(added.error);
       return;
     }
-    edit((current) => addDomain(current, domain).draft);
+    edit((current) => addDomain(current, domain, words).draft);
     setDomain("");
   }
   return (
@@ -591,7 +596,7 @@ function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; 
             <Text style={[mono, { color: ui.color("ink") }]}>{item}</Text>
             <Pressable
               role="button"
-              aria-label={`Remove ${item}`}
+              aria-label={words.t("rules.remove", { name: item })}
               aria-disabled={disabled}
               disabled={disabled}
               onPress={() => edit((current) => removeDomain(current, item))}
@@ -601,10 +606,10 @@ function DomainPicker({ draft, edit, onError, disabled }: { draft: EditorDraft; 
           </View>
         ))}
         <View style={styles.domainField}>
-          <ui.TextField label={COPY.domains.label} value={domain} onChange={setDomain} onSubmit={add} placeholder={COPY.domains.placeholder} mono disabled={disabled} testID="rule-domain-add" />
+          <ui.TextField label={copy.domains.label} value={domain} onChange={setDomain} onSubmit={add} placeholder={copy.domains.placeholder} mono disabled={disabled} testID="rule-domain-add" />
         </View>
       </View>
-      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }}>{COPY.domains.note}</Text>
+      <Text style={{ fontFamily: ui.font, fontSize: 14, lineHeight: 20, color: ui.color("ink-2") }}>{copy.domains.note}</Text>
     </View>
   );
 }
@@ -618,6 +623,7 @@ const VERB_STYLE: Record<RuleWrite["verb"], { fill: string; ink: string }> = {
 
 /** What saving writes to UniFi, policy by policy. */
 export function RuleWritesList({ writes }: { writes: RuleWrite[] }) {
+  const words = useWords();
   const ui = useUI();
   return (
     <View role="list" testID="rule-writes">
@@ -628,7 +634,7 @@ export function RuleWritesList({ writes }: { writes: RuleWrite[] }) {
           style={[styles.write, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}
         >
           <Text style={[styles.verb, { fontFamily: ui.font, backgroundColor: ui.color(VERB_STYLE[write.verb].fill), color: ui.color(VERB_STYLE[write.verb].ink) }]}>
-            {write.verb}
+            {ruleWriteVerb(write.verb, words)}
           </Text>
           <View style={styles.grow}>
             <Text

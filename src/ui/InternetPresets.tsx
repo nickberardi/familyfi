@@ -27,7 +27,7 @@ export function InternetPresets({
 }) {
   const words = useWords();
   const ui = useUI();
-  const presets = internetRulePresets(group);
+  const presets = internetRulePresets(group, words);
   if (!presets.length) return null;
   const accent = ui.color("accent");
   const label = { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600" as const, color: accent };
@@ -36,12 +36,12 @@ export function InternetPresets({
     <View style={styles.presets}>
       {presets.map((preset) => (
         <Pressable
-          key={preset.name}
+          key={preset.id}
           role="button"
           aria-disabled={disabled}
           disabled={disabled}
           onPress={() => void addInternetPreset(mutate, group, preset, words)}
-          testID={`internet-preset-${preset.name}-${group.id}`}
+          testID={`internet-preset-${preset.id}-${group.id}`}
           style={({ pressed }) => [chip, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: PRESS_OPACITY }]}
         >
           <ui.Icon name="plus" size={12} color={accent} />

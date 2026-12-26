@@ -330,7 +330,7 @@ describe("encrypted DNS services", () => {
     }
     for (const host of encryptedDnsHosts()) expect(normalizeDomain(host)).toBe(host);
     expect(encryptedDnsAddresses("ipv4")).toContain("8.8.8.8");
-    expect(encryptedDnsSummary()).toBe(`Cloudflare, Google, Quad9, OpenDNS, NextDNS, AdGuard and ${ENCRYPTED_DNS_SERVICES.length - 6} more`);
+    expect(encryptedDnsSummary(undefined, ENGLISH)).toBe(`Cloudflare, Google, Quad9, OpenDNS, NextDNS, AdGuard and ${ENCRYPTED_DNS_SERVICES.length - 6} more`);
   });
 });
 
@@ -388,7 +388,7 @@ describe("Lock DNS on the clients", () => {
 
   it("says an allowance lets a group use any DNS server, never that it unblocks it", () => {
     const allowed = { ...lockDns, groupPauses: [{ groupId: "kid", pause: { active: true, until: null, kind: "allow" as const, by: null } }] };
-    expect(ruleGroupStateLines(allowed, { kid: "Emma" }, "America/New_York", now)).toEqual(["Allowed for Emma until resumed"]);
+    expect(ruleGroupStateLines(allowed, { kid: "Emma" }, "America/New_York", now, ENGLISH)).toEqual(["Allowed for Emma until resumed"]);
     expect(rulePauseSheetBody(lockDns, "pause", ENGLISH)).toBe("The groups it covers can use any DNS server until it ends. Their rules and pauses stay as they are.");
     expect(rulePauseSheetBody({ ...lockDns, scope: "network" }, "pause", ENGLISH)).toBe(
       "Everything on its networks can use any DNS server until it ends. Other rules, and any pause on a group, stay as they are.",
@@ -397,38 +397,38 @@ describe("Lock DNS on the clients", () => {
 
   it("reads as a rule with a shield", () => {
     expect(ruleMarkSpec(lockDns)).toEqual({ icon: "shield-check" });
-    expect(ruleBlocksLabel(lockDns, new Map())).toBe("Other DNS servers · everything else stays on");
+    expect(ruleBlocksLabel(lockDns, new Map(), ENGLISH)).toBe("Other DNS servers · everything else stays on");
   });
 
   it("shows what saving what it applies to writes", () => {
     const groups = (...groupIds: string[]) => ({ enabled: true, scope: "group" as const, groupIds, networkIds: [], blockPrivateRelay: false });
     const networks = (...networkIds: string[]) => ({ enabled: true, scope: "network" as const, groupIds: [], networkIds, blockPrivateRelay: false });
-    expect(lockDnsWrites(groups(), groups())).toEqual([]);
-    expect(lockDnsWrites(groups(), groups("kid")).map((write) => write.verb)).toEqual(["NEW", "NEW", "NEW", "NEW"]);
-    expect(lockDnsWrites(groups("kid"), groups("kid")).map((write) => write.verb)).toEqual(["KEEP", "KEEP", "KEEP", "KEEP"]);
-    expect(lockDnsWrites(groups("kid"), groups("kid", "teen")).map((write) => write.detail)).toEqual(Array(4).fill("Applies to changed"));
-    expect(lockDnsWrites(groups("kid"), networks("lan")).map((write) => write.verb)).toEqual(["CHANGE", "CHANGE", "CHANGE", "CHANGE"]);
-    expect(lockDnsWrites(groups("kid"), groups()).map((write) => write.verb)).toEqual(["DELETE", "DELETE", "DELETE", "DELETE"]);
-    expect(lockDnsWrites(groups("kid"), networks()).map((write) => write.verb)).toEqual(["KEEP", "KEEP", "KEEP", "KEEP"]);
-    expect(lockDnsWrites(groups(), networks("lan")).map((write) => write.name)).toEqual(lockDnsParts(false).map((part) => lockDnsPolicyName(part)));
+    expect(lockDnsWrites(groups(), groups(), ENGLISH)).toEqual([]);
+    expect(lockDnsWrites(groups(), groups("kid"), ENGLISH).map((write) => write.verb)).toEqual(["NEW", "NEW", "NEW", "NEW"]);
+    expect(lockDnsWrites(groups("kid"), groups("kid"), ENGLISH).map((write) => write.verb)).toEqual(["KEEP", "KEEP", "KEEP", "KEEP"]);
+    expect(lockDnsWrites(groups("kid"), groups("kid", "teen"), ENGLISH).map((write) => write.detail)).toEqual(Array(4).fill("Applies to changed"));
+    expect(lockDnsWrites(groups("kid"), networks("lan"), ENGLISH).map((write) => write.verb)).toEqual(["CHANGE", "CHANGE", "CHANGE", "CHANGE"]);
+    expect(lockDnsWrites(groups("kid"), groups(), ENGLISH).map((write) => write.verb)).toEqual(["DELETE", "DELETE", "DELETE", "DELETE"]);
+    expect(lockDnsWrites(groups("kid"), networks(), ENGLISH).map((write) => write.verb)).toEqual(["KEEP", "KEEP", "KEEP", "KEEP"]);
+    expect(lockDnsWrites(groups(), networks("lan"), ENGLISH).map((write) => write.name)).toEqual(lockDnsParts(false).map((part) => lockDnsPolicyName(part)));
   });
 
   it("shows Private Relay's policy coming and going with its switch", () => {
     const kid = { enabled: true, scope: "group" as const, groupIds: ["kid"], networkIds: [], blockPrivateRelay: false };
     const relay = { ...kid, blockPrivateRelay: true };
-    const writes = (saved: typeof kid, draft: typeof kid) => lockDnsWrites(saved, draft).map((write) => `${write.verb} ${write.name}`);
+    const writes = (saved: typeof kid, draft: typeof kid) => lockDnsWrites(saved, draft, ENGLISH).map((write) => `${write.verb} ${write.name}`);
     expect(writes(kid, relay)).toEqual([...lockDnsParts(false).map((part) => `KEEP ${lockDnsPolicyName(part)}`), "NEW FamilyFi Lock DNS Private Relay"]);
     expect(writes(relay, kid).at(-1)).toBe("DELETE FamilyFi Lock DNS Private Relay");
     expect(writes(relay, { ...relay, groupIds: ["kid", "teen"] }).at(-1)).toBe("CHANGE FamilyFi Lock DNS Private Relay");
     // Switched on while it applies to nothing, it writes nothing.
     expect(writes({ ...kid, groupIds: [] }, { ...relay, groupIds: [] })).toEqual([]);
     expect(lockDnsDirty(kid, relay)).toBe(true);
-    expect(lockDnsSummary(kid)).toBe("On · other DNS servers and encrypted DNS");
-    expect(lockDnsSummary({ ...kid, enabled: false })).toBe("Off · other DNS servers and encrypted DNS");
+    expect(lockDnsSummary(kid, ENGLISH)).toBe("On · other DNS servers and encrypted DNS");
+    expect(lockDnsSummary({ ...kid, enabled: false }, ENGLISH)).toBe("Off · other DNS servers and encrypted DNS");
     // Its switch is part of what saving sends, as Block countries' is.
     expect(lockDnsDirty({ ...kid, enabled: true }, { ...kid, enabled: false })).toBe(true);
     // Turning it off keeps its policies, turned off: the preview says so rather than KEEP.
-    expect(lockDnsWrites({ ...kid, enabled: true }, { ...kid, enabled: false }).map((write) => [write.verb, write.detail])).toEqual(
+    expect(lockDnsWrites({ ...kid, enabled: true }, { ...kid, enabled: false }, ENGLISH).map((write) => [write.verb, write.detail])).toEqual(
       Array(4).fill(["CHANGE", "Turned off"]),
     );
   });
@@ -448,9 +448,9 @@ describe("Lock DNS on the clients", () => {
   });
 
   it("names who each DNS it leaves open belongs to", () => {
-    expect(lockDnsOpenLabel({ source: "household", name: null })).toBe("Household resolver");
-    expect(lockDnsOpenLabel({ source: "group", name: "Emma" })).toBe("Emma’s resolver");
-    expect(lockDnsOpenLabel({ source: "network", name: "IoT" })).toBe("Handed out by IoT");
+    expect(lockDnsOpenLabel({ source: "household", name: null }, ENGLISH)).toBe("Household resolver");
+    expect(lockDnsOpenLabel({ source: "group", name: "Emma" }, ENGLISH)).toBe("Emma’s resolver");
+    expect(lockDnsOpenLabel({ source: "network", name: "IoT" }, ENGLISH)).toBe("Handed out by IoT");
   });
 
   it("knows when what it applies to differs from the saved rule", () => {
@@ -461,7 +461,7 @@ describe("Lock DNS on the clients", () => {
     expect(lockDnsDirty(saved, { ...saved, networkIds: ["lan"] })).toBe(false);
     expect(lockDnsDirty(saved, { ...saved, scope: "network", networkIds: ["lan"] })).toBe(true);
     // No group is allowed; whole networks need at least one, as for any rule.
-    expect(validateLockDnsDraft({ ...saved, groupIds: [] })).toBeNull();
-    expect(validateLockDnsDraft({ ...saved, scope: "network" })).toBe("Pick at least one network.");
+    expect(validateLockDnsDraft({ ...saved, groupIds: [] }, ENGLISH)).toBeNull();
+    expect(validateLockDnsDraft({ ...saved, scope: "network" }, ENGLISH)).toBe("Pick at least one network.");
   });
 });

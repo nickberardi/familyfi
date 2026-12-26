@@ -69,24 +69,24 @@ describe("the Rules list", () => {
     const rules = [quarantine, rule({ id: "r1" })];
     expect(rulesListView(rules, groups, null).list.map((item) => item.id)).toEqual(["quarantine", "r1"]);
     expect(rulesListView(rules, groups, "g1").list.map((item) => item.id)).toEqual(["r1"]);
-    expect(ruleAppliesTo(quarantine, groups, [])).toEqual(["Unassigned devices"]);
+    expect(ruleAppliesTo(quarantine, groups, [], ENGLISH)).toEqual(["Unassigned devices"]);
   });
 
   it("names who a rule covers, groups or networks, even when one is gone", () => {
-    expect(ruleAppliesTo(rule({ groupIds: ["g1", "gone"] }), groups, [])).toEqual(["A child", "Deleted group"]);
-    expect(ruleAppliesTo(rule({ scope: "network", networkIds: ["n1", "n2"] }), groups, [{ id: "n1", name: "Kids" }])).toEqual(["Kids", "Network"]);
+    expect(ruleAppliesTo(rule({ groupIds: ["g1", "gone"] }), groups, [], ENGLISH)).toEqual(["A child", "Deleted group"]);
+    expect(ruleAppliesTo(rule({ scope: "network", networkIds: ["n1", "n2"] }), groups, [{ id: "n1", name: "Kids" }], ENGLISH)).toEqual(["Kids", "Network"]);
     // Block countries with no group covers every group, but on whole networks it names them.
-    expect(ruleAppliesTo(rule({ builtIn: "countries", groupIds: [] }), groups, [])).toEqual(["Every group"]);
-    expect(ruleAppliesTo(rule({ builtIn: "countries", scope: "network", groupIds: [], networkIds: ["n1"] }), groups, [{ id: "n1", name: "Kids" }])).toEqual(["Kids"]);
+    expect(ruleAppliesTo(rule({ builtIn: "countries", groupIds: [] }), groups, [], ENGLISH)).toEqual(["Every group"]);
+    expect(ruleAppliesTo(rule({ builtIn: "countries", scope: "network", groupIds: [], networkIds: ["n1"] }), groups, [{ id: "n1", name: "Kids" }], ENGLISH)).toEqual(["Kids"]);
   });
 
   it("says when a rule blocks, naming windows only when there are several", () => {
-    expect(ruleWhenLines(rule({ mode: "always", windows: [] }))).toEqual([{ key: "always", times: "Always" }]);
-    const [only] = ruleWhenLines(rule({}));
+    expect(ruleWhenLines(rule({ mode: "always", windows: [] }), ENGLISH)).toEqual([{ key: "always", times: "Always" }]);
+    const [only] = ruleWhenLines(rule({}), ENGLISH);
     expect(only!.times).not.toContain("Bedtime");
     expect(only!.days).toBeTruthy();
     const two = ruleWhenLines(
-      rule({ windows: [{ id: "w1", name: "Bedtime", days: [0], start: "21:00", end: "07:00" }, { id: "w2", name: "", days: [1], start: "15:00", end: "18:00" }] }),
+      rule({ windows: [{ id: "w1", name: "Bedtime", days: [0], start: "21:00", end: "07:00" }, { id: "w2", name: "", days: [1], start: "15:00", end: "18:00" }] }), ENGLISH,
     );
     expect(two[0]!.times.startsWith("Bedtime · ")).toBe(true);
     expect(two[1]!.key).toBe("w2");
@@ -111,9 +111,9 @@ describe("the Rules list", () => {
   });
 
   it("says Quarantine is Enforced, as Devices does, and every other rule On", () => {
-    expect(ruleToggleLabels({ builtIn: "quarantine" })).toEqual({ onLabel: "Enforced", offLabel: "Off" });
-    expect(ruleToggleLabels({ builtIn: "dns" })).toEqual({});
-    expect(ruleToggleLabels({})).toEqual({});
+    expect(ruleToggleLabels({ builtIn: "quarantine" }, ENGLISH)).toEqual({ onLabel: "Enforced", offLabel: "Off" });
+    expect(ruleToggleLabels({ builtIn: "dns" }, ENGLISH)).toEqual({});
+    expect(ruleToggleLabels({}, ENGLISH)).toEqual({});
   });
 
   it("bars the whole day for an always rule, and splits a window that crosses midnight", () => {
@@ -125,9 +125,9 @@ describe("the Rules list", () => {
   });
 
   it("says a group without rules stays online", () => {
-    expect(noRulesFor(group("g2", "Cameras", "things"))).toBe("No rules for Cameras yet. Its devices stay online and unfiltered.");
-    expect(noRulesFor(group("g1", "A child"))).toContain("Their devices");
-    expect(unruledLine(["A", "B"])).toBe("No rules: A, B. They stay online and unfiltered.");
+    expect(noRulesFor(group("g2", "Cameras", "things"), ENGLISH)).toBe("No rules for Cameras yet. Its devices stay online and unfiltered.");
+    expect(noRulesFor(group("g1", "A child"), ENGLISH)).toContain("Their devices");
+    expect(unruledLine(["A", "B"], ENGLISH)).toBe("No rules: A, B. They stay online and unfiltered.");
   });
 });
 
@@ -148,10 +148,10 @@ function recorder() {
 describe("a rule card's writes", () => {
   it("turns a rule off or on and says so", async () => {
     const { mutate, sent, options } = recorder();
-    await toggleRuleEnabled(mutate, { id: "r1", name: "School nights", enabled: true });
+    await toggleRuleEnabled(mutate, { id: "r1", name: "School nights", enabled: true }, ENGLISH);
     expect(sent).toEqual([{ path: "/api/v1/rules/r1/enable", init: { method: "POST", body: { enabled: false } } }]);
     expect(options[0]?.feedback?.notice).toBe("School nights turned off. FamilyFi writes it to the gateway next.");
-    expect(ruleToggleNotice({ name: "X", enabled: false })).toMatch(/^X turned on\./);
+    expect(ruleToggleNotice({ name: "X", enabled: false }, ENGLISH)).toMatch(/^X turned on\./);
   });
 
   it("resumes a paused rule", async () => {
@@ -183,41 +183,41 @@ describe("a rule's status line", () => {
   const night = new Date("2026-10-08T02:00:00Z");
 
   it("says a rule that is off does nothing", () => {
-    expect(ruleStatus(rule({ enabled: false }), zone, night)).toEqual({ line: "Off · Not enforced", tone: "muted" });
+    expect(ruleStatus(rule({ enabled: false }), zone, night, ENGLISH)).toEqual({ line: "Off · Not enforced", tone: "muted" });
   });
 
   it("says a paused rule's pause, as the card's state line does", () => {
     const until = "2026-10-08T03:30:00Z";
-    expect(ruleStatus(rule({ pause: { active: true, until, by: null } }), zone, night)).toEqual({ line: "Paused until 11:30 PM", tone: "paused" });
-    expect(ruleStatus(rule({ pause: { active: true, until, by: null } }), zone, night).tone).toBe("paused");
+    expect(ruleStatus(rule({ pause: { active: true, until, by: null } }), zone, night, ENGLISH)).toEqual({ line: "Paused until 11:30 PM", tone: "paused" });
+    expect(ruleStatus(rule({ pause: { active: true, until, by: null } }), zone, night, ENGLISH).tone).toBe("paused");
   });
 
   it("says a rule lifted for every group it covers blocks no one, even inside a window", () => {
     const lift = (groupId: string, kind: "pause" | "allow") => ({ groupId, pause: { active: true, until: null, kind, by: null } });
     const both = rule({ groupIds: ["g1", "g2"], groupPauses: [lift("g1", "pause"), lift("g2", "pause")] });
-    expect(ruleStatus(both, zone, night)).toEqual({ line: "Paused for every group", tone: "paused" });
-    expect(ruleStatus(rule({ groupPauses: [lift("g1", "allow")] }), zone, night).line).toBe("Allowed for every group");
-    expect(ruleStatus(rule({ groupIds: ["g1", "g2"], groupPauses: [lift("g1", "pause"), lift("g2", "allow")] }), zone, night).line).toBe(
+    expect(ruleStatus(both, zone, night, ENGLISH)).toEqual({ line: "Paused for every group", tone: "paused" });
+    expect(ruleStatus(rule({ groupPauses: [lift("g1", "allow")] }), zone, night, ENGLISH).line).toBe("Allowed for every group");
+    expect(ruleStatus(rule({ groupIds: ["g1", "g2"], groupPauses: [lift("g1", "pause"), lift("g2", "allow")] }), zone, night, ENGLISH).line).toBe(
       "Paused or allowed for every group",
     );
     // Lifted for one group of two, it still blocks the other.
-    expect(ruleStatus(rule({ groupIds: ["g1", "g2"], groupPauses: [lift("g1", "pause")] }), zone, night)).toEqual({ line: "On · Blocking now", tone: "danger" });
+    expect(ruleStatus(rule({ groupIds: ["g1", "g2"], groupPauses: [lift("g1", "pause")] }), zone, night, ENGLISH)).toEqual({ line: "On · Blocking now", tone: "danger" });
     // A network rule covers no groups to lift.
-    expect(ruleStatus(rule({ scope: "network", groupIds: [], networkIds: ["n1"] }), zone, night).tone).toBe("danger");
+    expect(ruleStatus(rule({ scope: "network", groupIds: [], networkIds: ["n1"] }), zone, night, ENGLISH).tone).toBe("danger");
   });
 
   it("says when a rule is blocking now, and otherwise when it blocks", () => {
-    expect(ruleStatus(rule({}), zone, night)).toEqual({ line: "On · Blocking now", tone: "danger" });
-    expect(ruleStatus(rule({ mode: "always", windows: [] }), zone, morning)).toEqual({ line: "On · Blocking now", tone: "danger" });
-    const later = ruleStatus(rule({}), zone, morning);
+    expect(ruleStatus(rule({}), zone, night, ENGLISH)).toEqual({ line: "On · Blocking now", tone: "danger" });
+    expect(ruleStatus(rule({ mode: "always", windows: [] }), zone, morning, ENGLISH)).toEqual({ line: "On · Blocking now", tone: "danger" });
+    const later = ruleStatus(rule({}), zone, morning, ENGLISH);
     expect(later.tone).toBe("on");
-    expect(later.line).toBe(`On · ${ruleWhenLines(rule({}))[0]!.times} · ${ruleWhenLines(rule({}))[0]!.days}`);
+    expect(later.line).toBe(`On · ${ruleWhenLines(rule({}), ENGLISH)[0]!.times} · ${ruleWhenLines(rule({}), ENGLISH)[0]!.days}`);
   });
 
   it("says a scheduled rule with no windows has none, and leaves out days a window does not name", () => {
-    expect(ruleStatus(rule({ windows: [] }), zone, morning)).toEqual({ line: "On · No windows", tone: "on" });
+    expect(ruleStatus(rule({ windows: [] }), zone, morning, ENGLISH)).toEqual({ line: "On · No windows", tone: "on" });
     const unnamed = rule({ windows: [{ id: "w1", name: "", days: [], start: "21:00", end: "07:00" }] });
-    expect(ruleStatus(unnamed, zone, morning).line).toBe(`On · ${ruleWhenLines(unnamed)[0]!.times}`);
+    expect(ruleStatus(unnamed, zone, morning, ENGLISH).line).toBe(`On · ${ruleWhenLines(unnamed, ENGLISH)[0]!.times}`);
   });
 });
 

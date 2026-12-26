@@ -212,7 +212,7 @@ describe(`the oldest client the server serves (x-min-app ${MIN_APP_API_VERSION})
       old.groupActions.rulesBlockingGroup(group, state.rules, timezone, now);
       old.rules.groupScopedRules(state.rules, group.id);
       old.rules.appRulesForGroup(state.rules, group.id);
-      const slots = old.marks.categorySlotStates(group, state.rules, categories, timezone, now);
+      const slots = old.marks.categorySlotStates(group, state.rules, categories, timezone, now, ENGLISH);
       for (const open of [false, true]) old.marks.cardMarks(slots, { open, more: true });
       for (const slot of slots) old.marks.categorySheet(slot);
     }
@@ -221,13 +221,13 @@ describe(`the oldest client the server serves (x-min-app ${MIN_APP_API_VERSION})
     old.ruleList.rulesListView(state.rules, state.groups, null);
     for (const group of state.groups) old.ruleList.rulesListView(state.rules, state.groups, group.id);
     for (const rule of state.rules) {
-      old.ruleList.ruleStatus(rule, timezone, now);
-      old.ruleList.ruleWhenLines(rule);
+      old.ruleList.ruleStatus(rule, timezone, now, ENGLISH);
+      old.ruleList.ruleWhenLines(rule, ENGLISH);
       old.ruleList.ruleCardDimmed(rule, now);
       old.ruleList.ruleMarkSpec(rule);
       old.ruleList.ruleBarBands(rule);
-      old.rules.ruleBlocksLabel(rule, names);
-      old.rules.parentFacingRuleLabel(rule, names);
+      old.rules.ruleBlocksLabel(rule, names, ENGLISH);
+      old.rules.parentFacingRuleLabel(rule, names, ENGLISH);
     }
 
     // Checkup: its sections, summary and every finding's copy.

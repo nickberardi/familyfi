@@ -276,7 +276,7 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
                   {rule.entries.length > 0 ? (
                     <div className="mt-2">
                       <p className={LINE}>{SWITCH.changes}</p>
-                      <RuleWritesList writes={filterWrites(rule, groupNames)} />
+                      <RuleWritesList writes={filterWrites(rule, groupNames, ENGLISH)} />
                     </div>
                   ) : null}
                 </div>
