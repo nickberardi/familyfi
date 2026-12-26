@@ -1,8 +1,9 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
-import { FAMILYFI_COMPUTER_COPY, deviceGroupLabel, deviceGroupOptions } from "@/lib/device-list";
+import { deviceGroupLabel, deviceGroupOptions, familyfiComputerCopy } from "@/lib/device-list";
 import { assignDevice } from "@/lib/group-writes";
 import { pairedAppCopy, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { HouseholdStore } from "@/lib/household-store";
@@ -27,13 +28,15 @@ export function DeviceAssignControl({
   mutate: HouseholdStore["mutate"];
   disabled?: boolean;
 }) {
+  const words = useWords();
   const ui = useUI();
   if (device.runsFamilyFi) {
+    const copy = familyfiComputerCopy(words);
     return (
-      <View accessible accessibilityLabel={FAMILYFI_COMPUTER_COPY.ownerLabel} style={styles.owner} testID={`device-group-${device.mac}`}>
+      <View accessible accessibilityLabel={copy.ownerLabel} style={styles.owner} testID={`device-group-${device.mac}`}>
         <ui.Icon name="lock-simple" size={15} color={ui.color("locked")} />
         <Text numberOfLines={1} style={[styles.ownerText, { fontFamily: ui.font, color: ui.color("ink") }]}>
-          {FAMILYFI_COMPUTER_COPY.owner}
+          {copy.owner}
         </Text>
       </View>
     );
@@ -51,9 +54,9 @@ export function DeviceAssignControl({
   }
   return (
     <ui.Select
-      label={deviceGroupLabel(device)}
+      label={deviceGroupLabel(device, words)}
       value={device.groupId ?? ""}
-      options={deviceGroupOptions(groups)}
+      options={deviceGroupOptions(groups, words)}
       onChange={(next) => void assignDevice(mutate, device, next || null)}
       disabled={disabled}
       testID={`device-group-${device.mac}`}

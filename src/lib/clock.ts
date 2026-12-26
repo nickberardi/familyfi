@@ -4,7 +4,7 @@
  * logic and the rule windows, which both import it rather than each other.
  */
 import { dateLocale } from "@/i18n/format";
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 
 const formatters = new WeakMap<Intl.DateTimeFormatOptions, Map<string, Intl.DateTimeFormat>>();
 
@@ -15,7 +15,7 @@ const formatters = new WeakMap<Intl.DateTimeFormatOptions, Map<string, Intl.Date
  * refresh. `options` must be a module constant: formatters are kept per options object, then per
  * language, clock and time zone.
  */
-export function zonedFormat(options: Intl.DateTimeFormatOptions, timeZone: string, words: Words = ENGLISH): Intl.DateTimeFormat {
+export function zonedFormat(options: Intl.DateTimeFormatOptions, timeZone: string, words: Words): Intl.DateTimeFormat {
   const locale = dateLocale(words);
   return cachedFormat(options, `${locale}|${words.hour12}|${timeZone}`, () => new Intl.DateTimeFormat(locale, { ...options, ...clockOptions(options, locale, words), timeZone }));
 }
@@ -69,7 +69,7 @@ function clockText(hour: number, minute: number, twelve: string, words: Words): 
 }
 
 /** "3:00 PM" or "15:00", for a time of day. */
-export function formatHourMinute(hour: number, minute: number, words: Words = ENGLISH): string {
+export function formatHourMinute(hour: number, minute: number, words: Words): string {
   return clockText(hour, minute, `${hour % 12 || 12}:${padded(minute)}`, words);
 }
 
@@ -78,13 +78,13 @@ export function formatHourMinute(hour: number, minute: number, words: Words = EN
  * space before AM/PM, and every platform must give the same bytes, so the shared display vectors
  * match and labels compare equal across clients.
  */
-export function formatClock(date: Date, timezone: string, words: Words = ENGLISH): string {
+export function formatClock(date: Date, timezone: string, words: Words): string {
   const { hour, minute } = zonedParts(date, timezone);
   return formatHourMinute(hour, minute, words);
 }
 
 /** "3 PM", "3:30 PM" or "15:00", for a rule's "15:00". */
-export function formatHhmm(value: string, words: Words = ENGLISH): string {
+export function formatHhmm(value: string, words: Words): string {
   const minutes = minutesFromHhmm(value);
   if (minutes === null) return value;
   const hour = Math.floor(minutes / 60);
@@ -93,7 +93,7 @@ export function formatHhmm(value: string, words: Words = ENGLISH): string {
 }
 
 /** "3 PM", "3:30 PM" or "15:00", for the zone's clock at `date`. */
-export function formatShortClock(date: Date, timeZone: string, words: Words = ENGLISH): string {
+export function formatShortClock(date: Date, timeZone: string, words: Words): string {
   const { hour, minute } = zonedParts(date, timeZone);
   return formatHhmm(`${padded(hour)}:${padded(minute)}`, words);
 }

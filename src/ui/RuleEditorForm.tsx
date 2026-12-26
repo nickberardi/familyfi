@@ -1,5 +1,6 @@
 "use client";
 
+import { ENGLISH } from "@/i18n/words";
 import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -372,7 +373,7 @@ function FilterItems({
                 }
           }
         >
-          {COPY.filter.notOffered.note(namesList(kept.map((item) => item.name), kept.length), kept.length)}
+          {COPY.filter.notOffered.note(namesList(kept.map((item) => item.name), kept.length, ENGLISH), kept.length)}
         </Alert>
       ) : null}
       {switches.length + categories.length > 0 ? (

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ENGLISH } from "@/i18n/words";
 import { api } from "@/lib/api";
 import { namesList } from "@/lib/checkup";
 import { FILTER_PLUGIN_COPY as COPY, FILTER_PLUGIN_NAMES, FILTER_SWITCH_COPY as SWITCH, type FilterPluginName } from "@/lib/filter-plugin-copy";
@@ -262,7 +263,7 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
                   <h3 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{rules.find((each) => each.id === rule.ruleId)?.name ?? rule.ruleId}</h3>
                   {rule.notOffered.length === 0 && rule.problems.length === 0 ? <p className={LINE}>{SWITCH.carriesOver}</p> : null}
                   {rule.notOffered.length > 0 ? (
-                    <p className={LINE}>{SWITCH.notOffered(name, namesList(rule.notOffered.map((item) => item.name), rule.notOffered.length))}</p>
+                    <p className={LINE}>{SWITCH.notOffered(name, namesList(rule.notOffered.map((item) => item.name), rule.notOffered.length, ENGLISH))}</p>
                   ) : null}
                   {nothing ? <p className="text-[14px] leading-5 text-[var(--ff-ink)]">{SWITCH.filtersNothing(name)}</p> : null}
                   {rule.problems.length > 0 ? (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ENGLISH } from "@/i18n/words";
 import { applyDeviceSheet, deviceSheet, runDeviceHeaderAction } from "@/lib/device-block-writes";
 import type { AskSheetOption } from "@/lib/group-ask";
 import type { GroupPauseSheetTarget } from "@/lib/group-pause-sheet";
@@ -70,7 +71,7 @@ const social: GroupPauseSheetTarget = { kind: "rule", ruleIds: ["r-social"], nam
 
 async function choose(target: GroupPauseSheetTarget, request: PauseSheetRequest, device = ipad(), group = cassie) {
   const store = recorder();
-  await applyDeviceSheet(store.mutate, device, group, target, request, TZ, NOW);
+  await applyDeviceSheet(store.mutate, device, group, target, request, TZ, NOW, ENGLISH);
   return store;
 }
 
@@ -101,7 +102,7 @@ describe("a choice on one device's sheet", () => {
     for (const [device, of, name] of [[ipad(), cassie, "Cassie’s iPad"], [nintendo, games, "Nintendo Switch"]] as const) {
       for (const [until, body] of [[THREE, {}], [null, { until: "2026-12-24T19:30:00.000Z" }]] as const) {
         const group = { ...of, suspension: { active: true, until, by: nick } };
-        const [first] = deviceSheet(device, group, [], unblock, TZ, NOW).options;
+        const [first] = deviceSheet(device, group, [], unblock, TZ, NOW, undefined, ENGLISH).options;
         const store = await choose(unblock, first!.request, device, group);
         expect(store.sent).toEqual([{ path: `${AT}/unblock`, method: "POST", body }]);
         // From a block with no end the first choice is 30 minutes, which it sends.
@@ -115,10 +116,10 @@ describe("a choice on one device's sheet", () => {
     const lift = { kind: "pauseFor", minutes: 60 } as const;
     expect((await choose(target, lift)).notice()).toBe("Kid apps unblocked for Cassie’s iPad until 3:00 PM.");
     const group = recorder();
-    await applyGroupSheet(group.mutate, cassie, target, lift, TZ, NOW);
+    await applyGroupSheet(group.mutate, cassie, target, lift, TZ, NOW, ENGLISH);
     expect(group.notice()).toBe("Kid apps unblocked for Cassie until 3:00 PM.");
     const button = recorder();
-    await runDeviceHeaderAction(button.mutate, ipad(row("r-kids", "pause")), "resumeRule", "r-kids", "kid apps", NOW);
+    await runDeviceHeaderAction(button.mutate, ipad(row("r-kids", "pause")), "resumeRule", "r-kids", "kid apps", NOW, ENGLISH);
     expect(button.notice()).toBe("Kid apps blocked again for Cassie’s iPad.");
   });
 
@@ -157,9 +158,9 @@ describe("a choice on one device's sheet", () => {
 describe("one device's button, at once", () => {
   it("ends its own block, its unblock or one rule's, with one request to that device", async () => {
     const store = recorder();
-    await runDeviceHeaderAction(store.mutate, ipad(), "unblockNow");
-    await runDeviceHeaderAction(store.mutate, ipad(), "resume");
-    await runDeviceHeaderAction(store.mutate, ipad(), "resumeRule", "r-social");
+    await runDeviceHeaderAction(store.mutate, ipad(), "unblockNow", undefined, undefined, undefined, ENGLISH);
+    await runDeviceHeaderAction(store.mutate, ipad(), "resume", undefined, undefined, undefined, ENGLISH);
+    await runDeviceHeaderAction(store.mutate, ipad(), "resumeRule", "r-social", undefined, undefined, ENGLISH);
     expect(store.sent).toEqual([
       { path: `${AT}/unblock`, method: "POST", body: {} },
       { path: `${AT}/resume`, method: "POST", body: { of: "unblock" } },
@@ -170,13 +171,13 @@ describe("one device's button, at once", () => {
 
   it("sends nothing to put back a rule it wasn't given", async () => {
     const store = recorder();
-    await runDeviceHeaderAction(store.mutate, ipad(), "resumeRule");
+    await runDeviceHeaderAction(store.mutate, ipad(), "resumeRule", undefined, undefined, undefined, ENGLISH);
     expect(store.sent).toEqual([]);
   });
 
   it("says which rule blocks it again, and Undo lifts it until when it was lifted", async () => {
     const store = recorder();
-    await runDeviceHeaderAction(store.mutate, ipad(row("r-social", "pause", FOUR)), "resumeRule", "r-social", "Social", NOW);
+    await runDeviceHeaderAction(store.mutate, ipad(row("r-social", "pause", FOUR)), "resumeRule", "r-social", "Social", NOW, ENGLISH);
     expect(store.notice()).toBe("Social blocked again for Cassie’s iPad.");
     expect(await store.undo()).toEqual([{ path: `${AT}/unblock`, method: "POST", body: { ruleId: "r-social", until: FOUR } }]);
   });
@@ -190,7 +191,7 @@ describe("a yes to a child's ask about one device", () => {
     const asking = { ...cassie, ask };
     const kindle = { ...ipad(row("internet", "block")), mac: "02:00:00:00:00:02" };
     const store = recorder({ groups: [asking], devices: [kindle] });
-    await answerAsk(store.mutate, asking, ask, option, undefined, NOW);
+    await answerAsk(store.mutate, asking, ask, option, undefined, NOW, undefined, undefined, ENGLISH);
     expect(store.sent).toEqual([{ path: "/api/v1/groups/g1/asks/ask-1/answer", method: "POST", body: { answer: "yes" } }]);
     // The line goes at once, and the group's other devices keep what they have.
     expect(store.shown().groups[0]!.ask?.state).toBe("yes");
@@ -214,31 +215,31 @@ describe.each(["family", "things"] as const)("a %s group's own actions, over wha
   };
 
   it.each<[string, (mutate: Mutate) => unknown]>([
-    ["Block", (mutate) => applyGroupPause(mutate, group, { kind: "pauseUntil", until: null }, TZ, NOW)],
-    ["Block from its sheet", (mutate) => applyGroupSheet(mutate, group, block, { kind: "pauseFor", minutes: 30 }, TZ, NOW)],
-    ["Unblock until the block ends", (mutate) => applyGroupSheet(mutate, group, unblock, { kind: "current" }, TZ, NOW)],
-    ["Unblock until a time", (mutate) => applyGroupSheet(mutate, group, unblock, { kind: "pauseUntil", until: FOUR }, TZ, NOW)],
+    ["Block", (mutate) => applyGroupPause(mutate, group, { kind: "pauseUntil", until: null }, TZ, NOW, ENGLISH)],
+    ["Block from its sheet", (mutate) => applyGroupSheet(mutate, group, block, { kind: "pauseFor", minutes: 30 }, TZ, NOW, ENGLISH)],
+    ["Unblock until the block ends", (mutate) => applyGroupSheet(mutate, group, unblock, { kind: "current" }, TZ, NOW, ENGLISH)],
+    ["Unblock until a time", (mutate) => applyGroupSheet(mutate, group, unblock, { kind: "pauseUntil", until: FOUR }, TZ, NOW, ENGLISH)],
     ["Unblock at once", (mutate) => runGroupHeaderAction(mutate, group, "unblockNow")],
     ["Resume", (mutate) => runGroupHeaderAction(mutate, group, "resume")],
-    ["a yes to unblock", (mutate) => answerAsk(mutate, group, ask, answer({ kind: "asked" }), undefined, NOW)],
-    ["a yes to unblock for a while", (mutate) => answerAsk(mutate, group, ask, answer({ kind: "unblockFor", run: "unblockNow", minutes: 30 }), undefined, NOW)],
-    ["More time on its block", (mutate) => applyGroupPause(mutate, group, { kind: "extend", minutes: 30 }, TZ, NOW)],
-    ["More time on its unblock", (mutate) => applyGroupSheet(mutate, group, { ...unblock, mode: "extend" }, { kind: "extend", minutes: 30 }, TZ, NOW)],
-    ["More time on one rule", (mutate) => applyGroupSheet(mutate, group, { ...social, mode: "extend" }, { kind: "extend", minutes: 30 }, TZ, NOW)],
-    ["Unblock <rule>", (mutate) => applyGroupSheet(mutate, group, social, { kind: "pauseFor", minutes: 30 }, TZ, NOW)],
-    ["Block <rule> again", (mutate) => resumeGroupRules(mutate, group, ["r-social"], { name: "Social", until: null })],
-    ["a rule area's Resume", (mutate) => resumeGroupRules(mutate, group, ["r-social"])],
-    ["a yes to time off a rule", (mutate) => answerAsk(mutate, group, ruleAsk, answer({ kind: "asked" }), "Social", NOW)],
-    ["a yes to its Block button rule for a while", (mutate) => answerAsk(mutate, group, ask, answer(pauseRule), undefined, NOW)],
+    ["a yes to unblock", (mutate) => answerAsk(mutate, group, ask, answer({ kind: "asked" }), undefined, NOW, undefined, undefined, ENGLISH)],
+    ["a yes to unblock for a while", (mutate) => answerAsk(mutate, group, ask, answer({ kind: "unblockFor", run: "unblockNow", minutes: 30 }), undefined, NOW, undefined, undefined, ENGLISH)],
+    ["More time on its block", (mutate) => applyGroupPause(mutate, group, { kind: "extend", minutes: 30 }, TZ, NOW, ENGLISH)],
+    ["More time on its unblock", (mutate) => applyGroupSheet(mutate, group, { ...unblock, mode: "extend" }, { kind: "extend", minutes: 30 }, TZ, NOW, ENGLISH)],
+    ["More time on one rule", (mutate) => applyGroupSheet(mutate, group, { ...social, mode: "extend" }, { kind: "extend", minutes: 30 }, TZ, NOW, ENGLISH)],
+    ["Unblock <rule>", (mutate) => applyGroupSheet(mutate, group, social, { kind: "pauseFor", minutes: 30 }, TZ, NOW, ENGLISH)],
+    ["Block <rule> again", (mutate) => resumeGroupRules(mutate, group, ["r-social"], { name: "Social", until: null }, ENGLISH)],
+    ["a rule area's Resume", (mutate) => resumeGroupRules(mutate, group, ["r-social"], undefined, ENGLISH)],
+    ["a yes to time off a rule", (mutate) => answerAsk(mutate, group, ruleAsk, answer({ kind: "asked" }), "Social", NOW, undefined, undefined, ENGLISH)],
+    ["a yes to its Block button rule for a while", (mutate) => answerAsk(mutate, group, ask, answer(pauseRule), undefined, NOW, undefined, undefined, ENGLISH)],
   ])("%s drops its devices' own blocks and lifts at once", async (_, act) => {
     // The key goes, as the server leaves it out; another group's device keeps its own.
     expect(await after(act)).toStrictEqual([ipad(), elsewhere]);
   });
 
   it.each<[string, (mutate: Mutate) => unknown]>([
-    ["a rule paused for everyone", (mutate) => applyRulePause(mutate, { id: "r-social", name: "Social" }, { kind: "pauseFor", minutes: 30 }, TZ, NOW)],
+    ["a rule paused for everyone", (mutate) => applyRulePause(mutate, { id: "r-social", name: "Social" }, { kind: "pauseFor", minutes: 30 }, TZ, NOW, ENGLISH)],
     ["a rule switched off", (mutate) => toggleRuleEnabled(mutate, { id: "r-social", name: "Social", enabled: true })],
-    ["Not now", (mutate) => answerAsk(mutate, group, ask, answer({ kind: "decline" }), undefined, NOW)],
+    ["Not now", (mutate) => answerAsk(mutate, group, ask, answer({ kind: "decline" }), undefined, NOW, undefined, undefined, ENGLISH)],
   ])("%s leaves them", async (_, act) => {
     expect(await after(act)).toStrictEqual(lists().devices);
   });

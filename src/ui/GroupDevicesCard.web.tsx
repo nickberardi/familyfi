@@ -4,13 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useWindowDimensions } from "react-native";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { DeviceLink } from "@/components/DeviceLink";
 import { Icon } from "@/components/ui/Icon";
 import { deviceStatus } from "@/lib/device-actions";
 import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import { deviceKindLabel } from "@/lib/display";
 import { groupDetailColor } from "@/lib/group-actions";
-import { GROUP_DETAIL_COPY, rulesNeedDevice } from "@/lib/group-form";
+import { groupDetailCopy, rulesNeedDevice } from "@/lib/group-form";
 import type { Device, Group } from "@/lib/types";
 
 import { blockable, DeviceBlockButton, type DeviceBlock } from "./DeviceBlockButton";
@@ -41,36 +42,38 @@ export function GroupDevicesCard({
   now: Date;
   block?: DeviceBlock;
 }) {
+  const words = useWords();
+  const copy = groupDetailCopy(words);
   const assignHref = `/devices?assign=${group.id}`;
   return (
     // Not clipped, and over the cards after it, since a row's dropdown can hang past its edge.
     <section className="relative z-10 rounded-[12px] border border-[var(--ff-hairline-card)] bg-[var(--ff-card)]">
       <div className="flex items-center gap-2.5 border-b border-[var(--ff-hairline-card)] px-[18px] py-[15px]">
-        <h2 className="flex-1 text-[14px] font-semibold">{GROUP_DETAIL_COPY.devices[group.kind]}</h2>
+        <h2 className="flex-1 text-[14px] font-semibold">{copy.devices[group.kind]}</h2>
         <Link href={assignHref} className="text-[14px] font-semibold text-[var(--ff-accent)]">
-          {GROUP_DETAIL_COPY.assignDevices}
+          {copy.assignDevices}
         </Link>
       </div>
       {members.length === 0 ? (
         <p className="px-[18px] py-4 text-[14px] text-[var(--ff-muted)]">
-          {GROUP_DETAIL_COPY.noDevices}
+          {copy.noDevices}
           {rulesNeedDevice(group) ? (
             <>
               {" "}
-              {GROUP_DETAIL_COPY.rulesNeedDevice.before}{" "}
+              {copy.rulesNeedDevice.before}
               <Link href={assignHref} className="font-semibold text-[var(--ff-accent)]">
-                {GROUP_DETAIL_COPY.rulesNeedDevice.link}
+                {copy.rulesNeedDevice.link}
               </Link>
-              {GROUP_DETAIL_COPY.rulesNeedDevice.after}
+              {copy.rulesNeedDevice.after}
             </>
           ) : null}
         </p>
       ) : (
         <>
           <div className="ff-group-device-grid grid items-center gap-3.5 bg-[var(--ff-field-soft)] px-[18px] py-2.5 text-[14px] font-semibold text-[var(--ff-muted)]">
-            <div>{GROUP_DETAIL_COPY.deviceColumns.device}</div>
-            <div className="hidden min-[1152px]:block">{GROUP_DETAIL_COPY.deviceColumns.address}</div>
-            <div className="hidden min-[1152px]:block">{GROUP_DETAIL_COPY.deviceColumns.hardware}</div>
+            <div>{copy.deviceColumns.device}</div>
+            <div className="hidden min-[1152px]:block">{copy.deviceColumns.address}</div>
+            <div className="hidden min-[1152px]:block">{copy.deviceColumns.hardware}</div>
             <div aria-hidden="true" className="hidden min-[1152px]:block" />
             <div aria-hidden="true" />
           </div>
@@ -89,10 +92,11 @@ export function GroupDevicesCard({
  * rows after it.
  */
 function DeviceRow({ device, group, timezone, now, block }: { device: Device; group: Group; timezone: string; now: Date; block?: DeviceBlock }) {
+  const words = useWords();
   const columns = useWindowDimensions().width >= COLUMNS_FROM;
   const [menuOpen, setMenuOpen] = useState(false);
   const own = block && blockable(device, group) ? block : null;
-  const status = own ? deviceStatus(device, group, own.rules, timezone, now) : null;
+  const status = own ? deviceStatus(device, group, own.rules, timezone, now, words) : null;
   return (
     <div
       data-testid={`device-row-${device.mac}`}
@@ -102,7 +106,7 @@ function DeviceRow({ device, group, timezone, now, block }: { device: Device; gr
         <DeviceMark hostname={knownDeviceName(device)} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px]">
-            <div className="min-w-0 truncate">{deviceName(device)}</div>
+            <div className="min-w-0 truncate">{deviceName(device, words)}</div>
             {status?.badge ? <StatusBadge badge={status.badge} testID={`device-badge-${device.mac}`} /> : null}
           </div>
           {/* Not blocked, a row says nothing: its group's line is above the list, and on the device's page. */}
@@ -112,7 +116,7 @@ function DeviceRow({ device, group, timezone, now, block }: { device: Device; gr
             </div>
           ) : null}
           <div className="truncate text-[14px] text-[var(--ff-muted)]">
-            {deviceKindLabel(knownDeviceName(device))}
+            {deviceKindLabel(knownDeviceName(device), words)}
             {/* The address columns hide when the row stacks, so the MAC tells unnamed devices apart there. */}
             <span className="font-mono min-[1152px]:hidden"> · {device.mac.toUpperCase()}</span>
           </div>

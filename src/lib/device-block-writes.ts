@@ -1,9 +1,10 @@
+import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { possessive } from "./device-actions";
 import { deviceName } from "./device-assign";
 import { asShownGroup, ownBlock, ownLift, ownPauseLift, ownUnblock } from "./device-overrides";
 import { groupSheet, type GroupPauseSheetTarget } from "./group-pause-sheet";
-import { devicePath, pauseUntil, capitalised, untilWords } from "./group-writes";
+import { devicePath, pauseUntil, capitalised, undoAction, untilWords } from "./group-writes";
 import type { HouseholdStore } from "./household-store";
 import { groupRuleSheetBody, type CustomPause, type PauseSheetRequest } from "./pause-sheet";
 import type { Rule } from "./rules";
@@ -31,6 +32,7 @@ export function deviceSheet(
   timezone: string,
   now: Date,
   recent: CustomPause | null = null,
+  words: Words,
 ): ReturnType<typeof groupSheet> {
   const own = asShownGroup(device, group, rules, now);
   const { active, until, resumesAt } = group.suspension;
@@ -38,7 +40,7 @@ export function deviceSheet(
   const onBreak = Boolean(resumesAt && Date.parse(resumesAt) > now.getTime()) && !ownPauseLift(device, now);
   const sheet = groupSheet(
     // The titles name whatever they are given: here, the device.
-    { ...own.group, name: deviceName(device) },
+    { ...own.group, name: deviceName(device, words) },
     own.rules,
     [],
     // For one device a rule is only ever unblocked, never paused.
@@ -50,16 +52,17 @@ export function deviceSheet(
       groupBlock: pausedWithGroup || onBreak ? { name: `${possessive(group.name)} block`, until } : null,
       unblock: ownUnblock(device, now),
     },
+    words,
   );
   const onlyTimes = !sheet.options.some((option) => option.request.kind === "current");
-  return { ...sheet, body: sheetBody(group, target, onlyTimes) };
+  return { ...sheet, body: sheetBody(group, target, onlyTimes, words) };
 }
 
 /**
  * The sheet's body, which says that the rest of the group stays as it is, when there is a rest.
  * `onlyTimes`: Unblock has no first choice that waits for what blocks now, so each choice lifts every rule.
  */
-function sheetBody(group: Group, target: GroupPauseSheetTarget, onlyTimes: boolean): string {
+function sheetBody(group: Group, target: GroupPauseSheetTarget, onlyTimes: boolean, words: Words): string {
   const longer = target.mode === "extend";
   const rest = group.deviceCount === 1 ? "" : ` The rest of ${possessive(group.name)} devices stay as they are.`;
   if (target.kind === "block") {
@@ -72,7 +75,7 @@ function sheetBody(group: Group, target: GroupPauseSheetTarget, onlyTimes: boole
     return `Only this device is unblocked.${rest} ${lifts} for that time, except ones that always block a category, app or website.`;
   }
   // More time for one rule reads as its group's does.
-  if (longer) return groupRuleSheetBody(group, target.name, "extend", "unblock");
+  if (longer) return groupRuleSheetBody(group, target.name, "extend", "unblock", words);
   return `${target.name} stops blocking this device only.${rest}`;
 }
 
@@ -85,9 +88,10 @@ export function applyDeviceSheet(
   request: PauseSheetRequest,
   timezone: string,
   now: Date = new Date(),
+  words: Words,
 ): ReturnType<Mutate> {
   const path = devicePath(device.mac);
-  const name = deviceName(device);
+  const name = deviceName(device, words);
   const groupId = group.id;
 
   if (target.kind === "unblock") {
@@ -98,9 +102,9 @@ export function applyDeviceSheet(
     return mutate((send) => post(send, `${path}/unblock`, to === undefined ? {} : { until: to }), {
       groupId,
       feedback: {
-        notice: `${name} unblocked ${ends === undefined ? "until the block ends" : untilWords(ends, timezone)}.`,
+        notice: `${name} unblocked ${ends === undefined ? "until the block ends" : untilWords(ends, timezone, words)}.`,
         // Undo can bring back its group's block and rules, but not a block of its own the unblock ended.
-        ...(ownBlock(device, now) ? {} : { action: { label: "Undo", run: (send: ApiRequest) => post(send, `${path}/resume`, { of: "unblock" }) } }),
+        ...(ownBlock(device, now) ? {} : { action: undoAction((send) => post(send, `${path}/resume`, { of: "unblock" }), words) }),
       },
     });
   }
@@ -112,11 +116,11 @@ export function applyDeviceSheet(
   const to = pauseUntil(request, now);
   const notice =
     target.kind === "block"
-      ? `All internet blocked for ${name} ${untilWords(to, timezone)}.`
-      : `${capitalised(target.name)} unblocked for ${name} ${untilWords(to, timezone)}.`;
+      ? `All internet blocked for ${name} ${untilWords(to, timezone, words)}.`
+      : `${capitalised(target.name)} unblocked for ${name} ${untilWords(to, timezone, words)}.`;
   return mutate((send) => (target.kind === "block" ? post(send, `${path}/block`, { until: to }) : postEach(send, `${path}/unblock`, target.ruleIds.map((ruleId) => ({ ruleId, until: to })))), {
     groupId,
-    feedback: { notice, action: { label: "Undo", run: (send) => postEach(send, `${path}/resume`, targets) } },
+    feedback: { notice, action: undoAction((send) => postEach(send, `${path}/resume`, targets), words) },
   });
 }
 
@@ -129,9 +133,10 @@ export function runDeviceHeaderAction(
   mutate: Mutate,
   device: Device,
   run: "unblockNow" | "resume" | "resumeRule",
-  ruleId?: string,
-  ruleName?: string,
+  ruleId: string | undefined,
+  ruleName: string | undefined,
   now: Date = new Date(),
+  words: Words,
 ): ReturnType<Mutate> {
   const path = devicePath(device.mac);
   const groupId = device.groupId ?? undefined;
@@ -144,8 +149,8 @@ export function runDeviceHeaderAction(
     ...(ruleName && lift
       ? {
           feedback: {
-            notice: `${capitalised(ruleName)} blocked again for ${deviceName(device)}.`,
-            action: { label: "Undo", run: (send: ApiRequest) => post(send, `${path}/unblock`, { ruleId, until: lift.until }) },
+            notice: `${capitalised(ruleName)} blocked again for ${deviceName(device, words)}.`,
+            action: undoAction((send) => post(send, `${path}/unblock`, { ruleId, until: lift.until }), words),
           },
         }
       : {}),

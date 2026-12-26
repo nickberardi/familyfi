@@ -50,7 +50,7 @@ export function searchCountries(query: string, picked: readonly string[], limit 
 }
 
 /** The picked countries by name, the order the summary uses. */
-export function pickedCountries(draft: Pick<CountriesDraft, "countries">, words: Words = ENGLISH): Country[] {
+export function pickedCountries(draft: Pick<CountriesDraft, "countries">, words: Words): Country[] {
   const byName = compareNames(words);
   return draft.countries.map((code) => ({ code, name: countryName(code) })).sort((a, b) => byName(a.name, b.name));
 }
@@ -66,7 +66,7 @@ export function validateCountriesDraft(draft: CountriesDraft): string | null {
 export function countriesEditorState(draft: CountriesDraft, saved: SavedCountries, groups: Pick<Group, "id">[]) {
   const before = fromCountriesRule(saved, groups);
   return {
-    summary: `${draft.enabled ? "On" : "Off"} · ${countriesSummary(draft.countries)}`,
+    summary: `${draft.enabled ? "On" : "Off"} · ${countriesSummary(draft.countries, undefined, ENGLISH)}`,
     dirty: JSON.stringify(sent(before)) !== JSON.stringify(sent(draft)),
   };
 }
@@ -80,11 +80,11 @@ export function countriesWrites(draft: CountriesDraft, saved: SavedCountries & P
   const before = fromCountriesRule(saved, groups);
   const after = validateCountriesDraft(draft) ? before : draft;
   const name = saved.policyNames?.[0] ?? rulePolicyNames({ id: saved.id ?? "", name: COUNTRIES_EDITOR_COPY.title, useGeneratedName: false, mode: "always", windows: [] })[0]!;
-  const detail = `${after.enabled ? "Blocks" : "Off · blocks"} ${countriesSummary(after.countries)}`;
+  const detail = `${after.enabled ? "Blocks" : "Off · blocks"} ${countriesSummary(after.countries, undefined, ENGLISH)}`;
   if (saved.scope === "group" && !saved.groupIds?.length) return after === draft ? [{ verb: "NEW", name, detail }] : [];
   const why = [
     ...(before.enabled !== after.enabled ? [after.enabled ? "Turned on" : "Turned off"] : []),
-    ...(before.countries.join() !== [...after.countries].sort().join() ? [`Blocks ${countriesSummary(after.countries)}`] : []),
+    ...(before.countries.join() !== [...after.countries].sort().join() ? [`Blocks ${countriesSummary(after.countries, undefined, ENGLISH)}`] : []),
     ...(sameAppliesTo(before, after) ? [] : ["Applies to changed"]),
   ];
   if (why.length) return [{ verb: "CHANGE", name, detail: why.join(" · ") }];

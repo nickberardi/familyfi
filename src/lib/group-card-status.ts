@@ -1,6 +1,6 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { blockSwitch, blockSwitchWrite } from "./block-switch";
-import { blockButtonRule, groupStatus, groupStatusParts, rulesBlockingGroup, type GroupStatusParts } from "./group-actions";
+import { blockButtonRule, groupState, groupStatusParts, rulesBlockingGroup, type GroupStatusParts } from "./group-actions";
 import { groupScopedRules, type Rule } from "./rules";
 import type { Group } from "./types";
 
@@ -34,9 +34,9 @@ export type GroupCardStatus = {
  */
 export type GroupRuleStatus = { id: string; name: string; blocking: boolean; until?: string };
 
-export function groupCardStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words = ENGLISH): GroupCardStatus {
+export function groupCardStatus(group: Group, rules: Rule[], timezone: string, now: Date, words: Words): GroupCardStatus {
   const { badge, detail, change } = groupStatusParts(group, rules, timezone, now, words);
-  const blocked = blockSwitch(group, rules, timezone, now).on;
+  const blocked = blockSwitch(group, rules, timezone, now, words).on;
   return {
     badge,
     ...(detail ? { line: detail } : {}),
@@ -58,7 +58,7 @@ function blockRun(group: Group, rules: Rule[], now: Date): NonNullable<GroupCard
 }
 
 function internetOff(group: Group, rules: Rule[], timezone: string, now: Date): boolean {
-  const { tone } = groupStatus(group, rules, timezone, now);
+  const { tone } = groupState(group, rules, timezone, now);
   return tone === "paused" || tone === "off";
 }
 

@@ -207,7 +207,7 @@ export function RuleCardActions({
 /** A rule's switch: on or off for every group it covers. */
 export function RuleToggle({ rule, disabled = false, onToggle }: { rule: Rule; disabled?: boolean; onToggle: () => void }) {
   const ui = useUI();
-  return <ui.Toggle label={rule.name} on={rule.enabled} onToggle={onToggle} disabled={disabled} {...ruleToggleLabels(rule)} testID={`rule-toggle-${rule.id}`} />;
+  return <ui.Toggle label={rule.name} on={rule.enabled} onToggle={onToggle} disabled={disabled} {...ruleToggleLabels(rule, useWords())} testID={`rule-toggle-${rule.id}`} />;
 }
 
 /**

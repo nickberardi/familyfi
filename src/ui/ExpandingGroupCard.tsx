@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { cardMarks, categorySlotStates, type CatalogNames } from "@/lib/category-marks";
 import { deviceStatus } from "@/lib/device-actions";
 import { cardNoteLine } from "@/lib/display";
-import { GROUP_CARD_COPY } from "@/lib/group-page";
+import { groupCardCopy } from "@/lib/group-page";
 import type { GroupCardRun } from "@/lib/group-writes";
 import type { HouseholdStore } from "@/lib/household-store";
 import { internetRulesForGroup, internetWindowsForGroup, type Rule } from "@/lib/rules";
@@ -18,7 +18,7 @@ import { CardFoot } from "./CardFoot";
 import { groupCardControls } from "./group-card-controls";
 import { GroupCardFrame } from "./GroupCardFrame";
 import { GroupCardMarks } from "./GroupCardMarks";
-import { GROUP_SCHEDULE_COPY, GroupSchedule, ScheduleLink } from "./GroupSchedule";
+import { GroupSchedule, ScheduleLink, groupScheduleCopy } from "./GroupSchedule";
 import { InternetPresets } from "./InternetPresets";
 import { useUI } from "./UIContext";
 
@@ -162,7 +162,7 @@ export function ExpandedGroupBody({
 
   return (
     <>
-      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now).badge, words)}</Text> : null}
+      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now, words).badge, words)}</Text> : null}
       <View style={styles.schedule}>
         <GroupSchedule
           group={group}
@@ -174,12 +174,12 @@ export function ExpandedGroupBody({
           enabled={controlsEnabled}
           footer={
             onDetails ? (
-              <ScheduleLink label={GROUP_SCHEDULE_COPY.details} onPress={onDetails} testID={`schedule-details-${group.id}`} />
+              <ScheduleLink label={groupScheduleCopy(words).details} onPress={onDetails} testID={`schedule-details-${group.id}`} />
             ) : (
               <View style={styles.foot}>
                 {internetRulesForGroup(rules, group.id).length === 0 ? <InternetPresets group={group} mutate={mutate} disabled={!controlsEnabled} /> : null}
                 <ui.Link href={`/rules/new?group=${group.id}`} testID={`schedule-add-${group.id}`}>
-                  <Text style={link}>{GROUP_SCHEDULE_COPY.add}</Text>
+                  <Text style={link}>{groupScheduleCopy(words).add}</Text>
                 </ui.Link>
               </View>
             )
@@ -231,14 +231,15 @@ export function GroupCardLinks({
   detailsHref?: string;
   onShowLess?: () => void;
 }) {
+  const copy = groupCardCopy(useWords());
   const details = onDetails || detailsHref;
   return (
     <CardFoot
       leading={
         details
           ? {
-              label: GROUP_CARD_COPY.details,
-              accessibilityLabel: GROUP_CARD_COPY.detailsLabel(group.name),
+              label: copy.details,
+              accessibilityLabel: copy.detailsLabel(group.name),
               href: detailsHref,
               onPress: onDetails,
               navigates: true,
@@ -246,7 +247,7 @@ export function GroupCardLinks({
             }
           : undefined
       }
-      actions={onShowLess ? [{ label: GROUP_CARD_COPY.showLess, onPress: onShowLess, testID: `group-show-less-${group.id}` }] : []}
+      actions={onShowLess ? [{ label: copy.showLess, onPress: onShowLess, testID: `group-show-less-${group.id}` }] : []}
     />
   );
 }

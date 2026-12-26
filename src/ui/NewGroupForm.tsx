@@ -1,9 +1,10 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { FAMILY_ROLES, MONOGRAM_MAX, monogramPlaceholder, newGroupCopy, normalizeMonogram, type FamilyRole, type GroupKind } from "@/lib/group-form";
+import { MONOGRAM_MAX, familyRoles, groupDetailCopy, monogramPlaceholder, newGroupCopy, normalizeMonogram, type FamilyRole, type GroupKind } from "@/lib/group-form";
 import { createGroup } from "@/lib/group-writes";
 import type { HouseholdStore } from "@/lib/household-store";
 
@@ -29,20 +30,22 @@ export function NewGroupForm({
   enabled?: boolean;
   onDone: () => void;
 }) {
+  const words = useWords();
   const ui = useUI();
   const [name, setName] = useState("");
   const [familyRole, setFamilyRole] = useState<FamilyRole>("child");
   const [monogram, setMonogram] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const copy = newGroupCopy(kind);
+  const copy = newGroupCopy(kind, words);
+  const fields = groupDetailCopy(words);
   const canCreate = enabled && !busy && name.trim().length > 0;
 
   async function create() {
     if (!canCreate) return;
     setBusy(true);
     setError("");
-    const result = await createGroup(mutate, { kind, name, familyRole, monogram });
+    const result = await createGroup(mutate, { kind, name, familyRole, monogram }, words);
     setBusy(false);
     if (result?.group) onDone();
     else setError(copy.failed);
@@ -52,20 +55,20 @@ export function NewGroupForm({
     <View testID="new-group-form">
       <DialogHeader title={copy.title} body={copy.body} titleId="new-group-title" />
       <View style={styles.fields}>
-        <FormField label="Name">
-          <ui.TextField label="Name" value={name} onChange={setName} placeholder={copy.namePlaceholder} onSubmit={() => void create()} autoFocus testID="new-group-name" />
+        <FormField label={fields.name}>
+          <ui.TextField label={fields.name} value={name} onChange={setName} placeholder={copy.namePlaceholder} onSubmit={() => void create()} autoFocus testID="new-group-name" />
         </FormField>
         {kind === "family" ? (
-          <FormField label="Role">
-            <ui.Segmented name="Role" value={familyRole} onChange={(role) => setFamilyRole(role as FamilyRole)} segments={FAMILY_ROLES} testID="new-group-role" />
+          <FormField label={fields.role}>
+            <ui.Segmented name={fields.role} value={familyRole} onChange={(role) => setFamilyRole(role as FamilyRole)} segments={familyRoles(words)} testID="new-group-role" />
           </FormField>
         ) : (
           <FormField label={copy.monogramLabel}>
             <ui.TextField
-              label="Monogram"
+              label={fields.monogram}
               value={monogram}
               onChange={(value) => setMonogram(normalizeMonogram(value))}
-              placeholder={monogramPlaceholder(name)}
+              placeholder={monogramPlaceholder(name, words)}
               maxLength={MONOGRAM_MAX}
               onSubmit={() => void create()}
               capitals

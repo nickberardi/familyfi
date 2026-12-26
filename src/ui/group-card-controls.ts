@@ -1,4 +1,4 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { formatClock } from "@/lib/display";
 import { groupAskLine, waitingAsk } from "@/lib/group-ask";
 import { groupHeaderActions } from "@/lib/group-actions";
@@ -27,11 +27,11 @@ export function groupCardControls(
   now: Date,
   onRun: (tap: GroupCardRun) => void,
   enabled = true,
-  devices?: Device[],
-  onUnblockDevice?: (mac: string) => void,
-  words: Words = ENGLISH,
+  devices: Device[] | undefined,
+  onUnblockDevice: ((mac: string) => void) | undefined,
+  words: Words,
 ): { action: ZoneAction; menu: ZoneAction[]; pageMenu: ZoneAction[]; ask: AskAction | null } {
-  const header = groupHeaderActions(group, rules, timezone, now, onUnblockDevice ? devices : undefined);
+  const header = groupHeaderActions(group, rules, timezone, now, onUnblockDevice ? devices : undefined, words);
   const liftedUntil = (ruleIds: string[]) => {
     const rule = rules.find((candidate) => candidate.id === ruleIds[0]);
     return (rule && groupLift(rule, group.id, now)?.until) ?? null;
@@ -66,7 +66,7 @@ export function groupCardControls(
   const pageMenu = menu.filter((_, index) => header.menu[index]!.run === "blockInternet");
   // More time leads the dropdown, so the header keeps one control.
   const more = header.more ? asHeader(header.more, false) : null;
-  const askLine = groupAskLine(group, now, devices);
+  const askLine = groupAskLine(group, now, devices, words);
   const asked = waitingAsk(group, now);
   const ask: AskAction | null =
     askLine && asked

@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 
 import { FIELD, SheetFrame } from "@/components/pair/SheetFrame";
@@ -22,7 +23,8 @@ import type { Device } from "@/lib/types";
 export function PairedAppDialog({ device, onClose }: { device: Device; onClose: () => void }) {
   const { groups, store, busy, error } = useAppData();
   const app = device.pairedApp;
-  const options = deviceGroupOptions(groups).filter((option) => option.value !== device.groupId);
+  const words = useWords();
+  const options = deviceGroupOptions(groups, words).filter((option) => option.value !== device.groupId);
   // A group first: Unassigned takes the device offline while quarantine is on.
   const [target, setTarget] = useState((options.find((option) => option.value) ?? options[0])?.value ?? "");
   const [saving, setSaving] = useState<"move" | "notTheirs" | null>(null);
@@ -46,7 +48,7 @@ export function PairedAppDialog({ device, onClose }: { device: Device; onClose: 
   const locked = busy || saving !== null;
   return (
     <SheetFrame
-      title={COPY.title(deviceName(device), person)}
+      title={COPY.title(deviceName(device, words), person)}
       sub={COPY.body(pairedAppMark({ clientType: app.clientType }), person)}
       size="confirm"
       onClose={onClose}

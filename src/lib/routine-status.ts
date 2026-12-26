@@ -157,13 +157,13 @@ export function routineCardView(input: {
           break;
         case "pending":
           told = true;
-          view.lines.push({ text: words.pending(phone.displayName, formatClock(new Date(status.since), timeZone), child), testID: `routine-pending-${id}` });
+          view.lines.push({ text: words.pending(phone.displayName, formatClock(new Date(status.since), timeZone, ENGLISH), child), testID: `routine-pending-${id}` });
           break;
         case "applied": {
           told = true;
           // The rules on, by name; a pause is the group's own and its card says so. Nothing on, no line.
           const names = status.on.flatMap((item) => (item.kind === "rule" ? [item.name] : []));
-          if (names.length) view.lines.push({ text: words.applied(phone.displayName, listNames(names), formatClock(new Date(status.since), timeZone)), testID: `routine-applied-${id}` });
+          if (names.length) view.lines.push({ text: words.applied(phone.displayName, listNames(names), formatClock(new Date(status.since), timeZone, ENGLISH)), testID: `routine-applied-${id}` });
           break;
         }
       }
@@ -184,10 +184,10 @@ function lastGot(iso: string, now: Date, timeZone: string): string {
     return Date.UTC(parts.year, parts.month - 1, parts.day) / DAY_MS;
   };
   const ago = day(now) - day(then);
-  const at = `at ${formatClock(then, timeZone)}`;
+  const at = `at ${formatClock(then, timeZone, ENGLISH)}`;
   if (ago <= 0) return at;
   if (ago === 1) return `yesterday ${at}`;
-  return `on ${ago < 7 ? weekdayName(zonedParts(then, timeZone).weekday, "long", ENGLISH) : zonedFormat(MONTH_DAY, timeZone).format(then)} ${at}`;
+  return `on ${ago < 7 ? weekdayName(zonedParts(then, timeZone).weekday, "long", ENGLISH) : zonedFormat(MONTH_DAY, timeZone, ENGLISH).format(then)} ${at}`;
 }
 
 function listNames(items: string[]): string {

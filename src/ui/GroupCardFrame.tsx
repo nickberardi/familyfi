@@ -1,5 +1,6 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -121,8 +122,9 @@ function HeaderButton({
   align: "left" | "right";
   onMenu: (open: boolean) => void;
 }) {
+  const { t } = useWords();
   if (menu.length === 0) return <CardButton action={{ ...action, strong: true }} />;
-  return <CardMenuButton action={action} menu={menu} menuLabel={`More choices for ${name}`} align={align} onOpenChange={onMenu} />;
+  return <CardMenuButton action={action} menu={menu} menuLabel={t("groups.cardMore", { name })} align={align} onOpenChange={onMenu} />;
 }
 
 const HEADER_PAD = 18;

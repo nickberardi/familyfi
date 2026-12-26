@@ -17,7 +17,7 @@ import {
   type ErrorNotice,
 } from "@/lib/api-client";
 import { deviceName } from "@/lib/device-assign";
-import { DEVICES_COPY, matchesDeviceSearch } from "@/lib/device-list";
+import { devicesCopy, matchesDeviceSearch } from "@/lib/device-list";
 import { presenceSummary } from "@/lib/device-presence";
 import { choosePairedAppDevice } from "@/lib/device-writes";
 import type { HouseholdStore } from "@/lib/household-store";
@@ -208,7 +208,7 @@ export function MeDeviceSheet({
   }
   const copy = meChooseCopy(phone.displayName, person.name);
 
-  const done = linked ?? (matched ? deviceName(matched) : null);
+  const done = linked ?? (matched ? deviceName(matched, words) : null);
   if (done) {
     return (
       <View testID="me-device-sheet">
@@ -265,7 +265,7 @@ export function MeDeviceSheet({
       () => undefined,
     );
     setSaving(false);
-    setLinked(deviceName(chosen));
+    setLinked(deviceName(chosen, words));
   }
 
   return (
@@ -281,8 +281,8 @@ export function MeDeviceSheet({
         )}
         {choices.length > SEARCH_FROM ? (
           <ui.TextField
-            label={DEVICES_COPY.search}
-            placeholder={DEVICES_COPY.search}
+            label={devicesCopy(words).search}
+            placeholder={devicesCopy(words).search}
             value={query}
             onChange={setQuery}
             search
@@ -323,7 +323,7 @@ export function MeDeviceSheet({
                 >
                   {section.devices.map((device, index) => {
                     const selected = device.mac === value;
-                    const name = deviceName(device);
+                    const name = deviceName(device, words);
                     // Its address too, or its MAC without one: two devices can share a name and a state.
                     const state = `${presenceSummary(device, timezone, now, words)} · ${device.ip ?? device.mac}`;
                     return (

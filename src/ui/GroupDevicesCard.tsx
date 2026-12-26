@@ -1,5 +1,7 @@
 "use client";
 
+import type { Words } from "@/i18n/words";
+import { useWords } from "@/i18n/WordsProvider";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { deviceStatus, type DeviceStatus } from "@/lib/device-actions";
@@ -7,7 +9,7 @@ import { deviceName, knownDeviceName } from "@/lib/device-assign";
 import { deviceHref } from "@/lib/device-detail";
 import { deviceKindLabel } from "@/lib/display";
 import { groupBadge, groupDetailColor } from "@/lib/group-actions";
-import { GROUP_DETAIL_COPY, rulesNeedDevice } from "@/lib/group-form";
+import { groupDetailCopy, rulesNeedDevice } from "@/lib/group-form";
 import type { Device, Group } from "@/lib/types";
 
 import { blockable, DeviceBlockButton, type DeviceBlock } from "./DeviceBlockButton";
@@ -41,16 +43,18 @@ export function GroupDevicesCard({
   const large = useLargeText();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const accent = { fontWeight: "600" as const, color: ui.color("accent") };
+  const words = useWords();
+  const copy = groupDetailCopy(words);
   const assignHref = `/devices?assign=${group.id}`;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="group-devices">
       <View style={[styles.head, large && styles.headStacked, { borderBottomColor: ui.color("hairline-card") }]}>
         <Text role="heading" aria-level={2} style={[text, styles.title, !large && styles.titleBeside, { color: ui.color("ink") }]}>
-          {GROUP_DETAIL_COPY.devices[group.kind]}
+          {copy.devices[group.kind]}
         </Text>
         <ui.Link href={assignHref}>
           <View style={styles.touch}>
-            <Text style={[text, accent]}>{GROUP_DETAIL_COPY.assignDevices}</Text>
+            <Text style={[text, accent]}>{copy.assignDevices}</Text>
           </View>
         </ui.Link>
       </View>
@@ -60,14 +64,14 @@ export function GroupDevicesCard({
           <ui.Link href={assignHref}>
             <View style={[styles.empty, styles.touch]}>
               <Text style={[text, { color: ui.color("muted") }]}>
-                {GROUP_DETAIL_COPY.noDevices} {GROUP_DETAIL_COPY.rulesNeedDevice.before} <Text style={accent}>{GROUP_DETAIL_COPY.rulesNeedDevice.link}</Text>
-                {GROUP_DETAIL_COPY.rulesNeedDevice.after}
+                {copy.noDevices} {copy.rulesNeedDevice.before}<Text style={accent}>{copy.rulesNeedDevice.link}</Text>
+                {copy.rulesNeedDevice.after}
               </Text>
             </View>
           </ui.Link>
         ) : (
           <View style={styles.empty}>
-            <Text style={[text, { color: ui.color("muted") }]}>{GROUP_DETAIL_COPY.noDevices}</Text>
+            <Text style={[text, { color: ui.color("muted") }]}>{copy.noDevices}</Text>
           </View>
         )
       ) : (
@@ -85,13 +89,14 @@ export function GroupDevicesCard({
 /** One device: the link that opens it, and under its words its button, never inside that link. */
 function DeviceRow({ device, group, timezone, now, block }: { device: Device; group: Group; timezone: string; now: Date; block?: DeviceBlock }) {
   const ui = useUI();
+  const words = useWords();
   const large = useLargeText();
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   const own = block && blockable(device, group) ? block : null;
-  const status = own ? deviceStatus(device, group, own.rules, timezone, now) : null;
+  const status = own ? deviceStatus(device, group, own.rules, timezone, now, words) : null;
   return (
     <>
-      <ui.Link href={deviceHref(device, group.id)} label={linkLabel(device, status)} testID={`group-device-${device.mac}`}>
+      <ui.Link href={deviceHref(device, group.id)} label={linkLabel(device, status, words)} testID={`group-device-${device.mac}`}>
         <View style={[styles.row, own && styles.rowOverButton]}>
           <View style={styles.mark}>
             <DeviceMark hostname={knownDeviceName(device)} />
@@ -99,19 +104,19 @@ function DeviceRow({ device, group, timezone, now, block }: { device: Device; gr
           <View style={styles.words}>
             {/* Every line wraps rather than cut off, so a long name and the MAC stay whole at large text. */}
             <View style={styles.name}>
-              <Text style={[text, styles.nameText, { color: ui.color("ink") }]}>{deviceName(device)}</Text>
+              <Text style={[text, styles.nameText, { color: ui.color("ink") }]}>{deviceName(device, words)}</Text>
               {status?.badge ? <StatusBadge badge={status.badge} testID={`device-badge-${device.mac}`} /> : null}
             </View>
             {/* Not blocked, a row says nothing: its group's line is above the list, and on the device's page. */}
             {status?.badge && status.detail ? <Text style={[text, { color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
             {large ? (
               <>
-                <Text style={[text, { color: ui.color("muted") }]}>{deviceKindLabel(knownDeviceName(device))}</Text>
+                <Text style={[text, { color: ui.color("muted") }]}>{deviceKindLabel(knownDeviceName(device), words)}</Text>
                 <Text style={[text, { color: ui.color("muted"), fontFamily: MONO }]}>{device.mac.toUpperCase()}</Text>
               </>
             ) : (
               <Text style={[text, { color: ui.color("muted") }]}>
-                {deviceKindLabel(knownDeviceName(device))}
+                {deviceKindLabel(knownDeviceName(device), words)}
                 <Text style={{ fontFamily: MONO }}> · {device.mac.toUpperCase()}</Text>
               </Text>
             )}
@@ -131,9 +136,9 @@ function DeviceRow({ device, group, timezone, now, block }: { device: Device; gr
 }
 
 /** The link's name covers the words inside it, so it says the badge and line too. */
-function linkLabel(device: Device, status: DeviceStatus | null): string {
-  const state = status?.badge ? [groupBadge(status.badge).label, status.detail].filter(Boolean).join(", ") : "";
-  return `View details for ${deviceName(device)}${state ? `. ${state}` : ""}`;
+function linkLabel(device: Device, status: DeviceStatus | null, words: Words): string {
+  const state = status?.badge ? [groupBadge(status.badge, words).label, status.detail].filter(Boolean).join(", ") : "";
+  return `View details for ${deviceName(device, words)}${state ? `. ${state}` : ""}`;
 }
 
 const styles = StyleSheet.create({

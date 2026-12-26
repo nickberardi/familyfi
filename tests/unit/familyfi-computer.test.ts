@@ -1,5 +1,6 @@
 import { AssignmentState, GroupKind, RuleKind, RuleMode, RuleScope } from "@prisma/client";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import { checkupCopy, runChecks, type CheckupInputs } from "@/lib/checkup";
 import { familyfiCandidates, filterDevices, matchesDeviceSearch, quarantineTurnOnCopy } from "@/lib/device-list";
 import { installedHostMac, policyNamesMac } from "@/server/familyfi-computer";
@@ -146,7 +147,7 @@ describe("Devices and the computer FamilyFi runs on", () => {
     ({ mac, hostname: null, ip: null, assignment: "quarantined", inScope: true, groupId: null, online: true, ...patch }) as never;
 
   it("asks before quarantine takes unassigned devices offline, naming them and the computer that stays online", () => {
-    const copy = quarantineTurnOnCopy([device(OTHER, { hostname: "Old laptop" }), device(FAMILYFI, { hostname: "raspberrypi", runsFamilyFi: true })]);
+    const copy = quarantineTurnOnCopy([device(OTHER, { hostname: "Old laptop" }), device(FAMILYFI, { hostname: "raspberrypi", runsFamilyFi: true })], ENGLISH);
     expect(copy).toMatchObject({ title: "Turn on quarantine?", confirmLabel: "Turn on, take 1 offline", destructive: true });
     expect(copy?.message).toContain("Old laptop");
     expect(copy?.message).toContain("raspberrypi runs FamilyFi and stays online.");
@@ -162,11 +163,11 @@ describe("Devices and the computer FamilyFi runs on", () => {
   });
 
   it("doesn't ask when quarantine would take nothing offline", () => {
-    expect(quarantineTurnOnCopy([device(FAMILYFI, { runsFamilyFi: true })])).toBeNull();
+    expect(quarantineTurnOnCopy([device(FAMILYFI, { runsFamilyFi: true })], ENGLISH)).toBeNull();
   });
 
   it("never lists it as Unassigned", () => {
-    const listed = filterDevices([device(OTHER), device(FAMILYFI, { runsFamilyFi: true })], [], "loose", "");
+    const listed = filterDevices([device(OTHER), device(FAMILYFI, { runsFamilyFi: true })], [], "loose", "", ENGLISH);
     expect(listed.map((item: { mac: string }) => item.mac)).toEqual([OTHER]);
   });
 
@@ -181,7 +182,7 @@ describe("Devices and the computer FamilyFi runs on", () => {
         device("02:00:00:00:00:04", { ...off, hostname: "old-desktop" }),
         device(FAMILYFI, { ...on, hostname: "raspberrypi", runsFamilyFi: true }),
       ],
-      now,
+      now, ENGLISH,
     );
     expect(listed.map((item) => item.mac)).toEqual([FAMILYFI, "02:00:00:00:00:02"]);
   });

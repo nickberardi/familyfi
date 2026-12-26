@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
+import { ENGLISH } from "@/i18n/words";
 import { lengthText } from "@/lib/alert-copy";
 import { bandTimes, timelineLegend } from "@/lib/day-timeline";
 import type { Rule } from "@/lib/rules";
@@ -229,8 +230,8 @@ describe("a child's day", () => {
   });
 
   it("says any length a child asked for", () => {
-    expect([15, 30, 60, 90, 120].map((minutes) => lengthText(minutes))).toEqual(["15 more minutes", "30 more minutes", "1 more hour", "1 hour 30 minutes more", "2 more hours"]);
-    expect([1, 61].map((minutes) => lengthText(minutes))).toEqual(["1 more minute", "1 hour 1 minute more"]);
+    expect([15, 30, 60, 90, 120].map((minutes) => lengthText(minutes, ENGLISH))).toEqual(["15 more minutes", "30 more minutes", "1 more hour", "1 hour 30 minutes more", "2 more hours"]);
+    expect([1, 61].map((minutes) => lengthText(minutes, ENGLISH))).toEqual(["1 more minute", "1 hour 1 minute more"]);
   });
 
   it("tells a Thing's day in its own words", () => {
@@ -490,8 +491,8 @@ describe("a child's day on the household's clock", () => {
     expect(story.items).toHaveLength(1);
     expect(story.items[0].detail).toBe("No end time");
     const band = story.bands.find((entry) => entry.kind === "pause")!;
-    expect(bandTimes(band)).toBe("with no end time");
-    expect(timelineLegend(story.bands)[0]?.times).toBe("with no end time");
+    expect(bandTimes(band, ENGLISH)).toBe("with no end time");
+    expect(timelineLegend(story.bands, ENGLISH)[0]?.times).toBe("with no end time");
     const thing = tellDay(subject, now, THING_VOICE, day);
     expect(thingTile(thing)).toMatchObject({ word: "Blocked", line: "No end time" });
     expect(thingNote(thing)).toBe("Blocked with no end time. Ask here and your parents decide.");
@@ -499,12 +500,12 @@ describe("a child's day on the household's clock", () => {
     const today = meDaySubject(me({ pause: { by: "Dad", since: "2026-11-17T10:00:00Z", until: null } }), TUESDAY_MORNING);
     const told = tellDay(today.subject, today.now, PHONE_VOICE, today.clock);
     expect(told.items[0].detail).toBe("No end time");
-    expect(bandTimes(told.bands.find((entry) => entry.kind === "pause")!)).toBe("with no end time");
+    expect(bandTimes(told.bands.find((entry) => entry.kind === "pause")!, ENGLISH)).toBe("with no end time");
     // With an end: only its end.
     const ending = meDaySubject(me({ pause: { by: "Dad", since: "2026-11-16T22:00:00Z", until: "2026-11-17T13:00:00Z" } }), TUESDAY_MORNING);
     const ends = tellDay(ending.subject, ending.now, PHONE_VOICE, ending.clock);
     expect(ends.items[0].detail).toBe("Until 8 AM");
-    expect(bandTimes(ends.bands.find((entry) => entry.kind === "pause")!)).toBe("until 8 AM");
+    expect(bandTimes(ends.bands.find((entry) => entry.kind === "pause")!, ENGLISH)).toBe("until 8 AM");
   });
 
   it("tells a window a parent lifted as allowed until then, and when it comes back", () => {
@@ -539,7 +540,7 @@ describe("a child's day on the household's clock", () => {
     expect(topAnswer(story)).toMatchObject({ title: "No internet", sentence: "No internet all day." });
     expect(story.items.map((item) => [item.title, item.detail])).toEqual([["No internet", "All day"]]);
     expect(story.bands).toEqual([{ kind: "window", from: 0, to: 1440, label: "No internet", source: "No internet", times: "All day" }]);
-    expect(timelineLegend(story.bands)[0]?.times).toBe("All day");
+    expect(timelineLegend(story.bands, ENGLISH)[0]?.times).toBe("All day");
     const thing = tellDay(subject, now, THING_VOICE, day);
     expect(thingTile(thing)).toEqual({ word: "No internet", line: "All day", tone: "window" });
     expect(thingNote(thing)).toBe("No internet all day.");

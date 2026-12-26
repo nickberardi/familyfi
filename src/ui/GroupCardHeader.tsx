@@ -75,7 +75,7 @@ export function GroupCardHeader({
           <StatusBadge badge={status.badge} testID={`group-badge-${group.id}`} />
         </View>
         {status.detail ? <Text style={[body, styles.detail, { color: ui.color(tokenOf(groupDetailColor(status.change))) }]}>{status.detail}</Text> : null}
-        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now).badge, words)}</Text> : null}
+        {note ? <Text style={[body, { marginTop: 2, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now, words).badge, words)}</Text> : null}
       </View>
     </View>
   );

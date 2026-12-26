@@ -1,5 +1,6 @@
+import type { Words } from "@/i18n/words";
 import { asShownGroup, ownBlock, ownUnblock, shownBlock } from "./device-overrides";
-import { groupHeaderActions, groupStatusParts, groupUnblock, type GroupActionSpec, type GroupMenuItem, type GroupStatusParts } from "./group-actions";
+import { groupHeaderActions, groupState, groupStatusParts, groupUnblock, type GroupActionSpec, type GroupMenuItem, type GroupStatusParts } from "./group-actions";
 import { groupLift, type Rule } from "./rules";
 import type { Device, Group } from "./types";
 
@@ -20,9 +21,9 @@ export type DeviceStatus = {
   note: string;
 };
 
-export function deviceStatus(device: Device, group: Group, rules: Rule[], timezone: string, now: Date): DeviceStatus {
+export function deviceStatus(device: Device, group: Group, rules: Rule[], timezone: string, now: Date, words: Words): DeviceStatus {
   const own = asShownGroup(device, group, rules, now);
-  const { detail, change } = groupStatusParts(own.group, own.rules, timezone, now);
+  const { detail, change } = groupStatusParts(own.group, own.rules, timezone, now, words);
   const badge = badgeOf(own.group, own.rules, timezone, now);
   const rest = badgeOf(group, rules, timezone, now);
   const excused = own.rules.some((rule) => liftedAlone(rule.id, own.rules, group, rules, now));
@@ -31,7 +32,7 @@ export function deviceStatus(device: Device, group: Group, rules: Rule[], timezo
 
 /** The group card's badge as a device has it. */
 function badgeOf(group: Group, rules: Rule[], timezone: string, now: Date): DeviceStatus["badge"] {
-  const { badge } = groupStatusParts(group, rules, timezone, now);
+  const { badge } = groupState(group, rules, timezone, now);
   if (badge !== "online") return badge;
   return groupUnblock(group, rules, now) ? "unblocked" : null;
 }
@@ -70,9 +71,10 @@ export function deviceHeaderActions(
   rules: Rule[],
   timezone: string,
   now: Date,
+  words: Words,
 ): { action: GroupActionSpec; more: GroupActionSpec | null; menu: GroupMenuItem[] } {
   const own = asShownGroup(device, group, rules, now);
-  const header = groupHeaderActions(own.group, own.rules, timezone, now);
+  const header = groupHeaderActions(own.group, own.rules, timezone, now, undefined, words);
   const alone = (ruleId: string | undefined) => liftedAlone(ruleId, own.rules, group, rules, now);
   const menu = header.menu.filter((item) => item.run !== "resume" || item.ruleIds.every(alone));
   const { run } = header.action;
@@ -80,12 +82,12 @@ export function deviceHeaderActions(
   if (own.group.suspension.active) {
     const mine = shownBlock(device, group, now) !== null;
     // Unblock from the group's pause asks until when, and the pause's end is one of the choices.
-    const action: GroupActionSpec = mine && !group.suspension.active ? header.action : { label: "Unblock", run: "unblock" };
+    const action: GroupActionSpec = mine && !group.suspension.active ? header.action : { label: words.t("groups.actionUnblock"), run: "unblock" };
     return { action, more: mine ? header.more : null, menu };
   }
   const groupsOwn =
-    (run === "resume" && (!ownUnblock(device, now) || groupHeaderActions(group, rules, timezone, now).action.run === "resume")) ||
+    (run === "resume" && (!ownUnblock(device, now) || groupHeaderActions(group, rules, timezone, now, undefined, words).action.run === "resume")) ||
     (run === "resumeRule" && !alone(header.action.ruleId));
-  if (groupsOwn) return { action: { label: "Block", run: "block" }, more: null, menu: menu.filter((item) => item.run !== "blockInternet") };
+  if (groupsOwn) return { action: { label: words.t("groups.actionBlock"), run: "block" }, more: null, menu: menu.filter((item) => item.run !== "blockInternet") };
   return { ...header, menu };
 }

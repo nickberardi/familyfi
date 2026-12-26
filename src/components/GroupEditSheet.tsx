@@ -1,10 +1,11 @@
 "use client";
 
+import { useWords } from "@/i18n/WordsProvider";
 import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api";
 import { useAppData } from "@/components/AppDataProvider";
 import { CANCEL_BUTTON, DESTRUCTIVE_BUTTON, PRIMARY_BUTTON, SheetFrame } from "@/components/pair/SheetFrame";
-import { GROUP_EDIT_COPY, deleteGroupConfirm, rulesOnlyFor } from "@/lib/group-form";
+import { deleteGroupConfirm, groupEditCopy, rulesOnlyFor } from "@/lib/group-form";
 import { deleteGroup } from "@/lib/group-writes";
 import type { Group } from "@/lib/types";
 import { GroupEditForm } from "@/ui/GroupEditForm";
@@ -28,6 +29,7 @@ export function GroupEditSheet({
   onClose: () => void;
   onDeleted: () => void;
 }) {
+  const words = useWords();
   const { store, busy, accounts, rules } = useAppData();
   const edit = useGroupEdit({ group, store, request, accounts, rules, demo });
   const [confirming, setConfirming] = useState(false);
@@ -49,7 +51,7 @@ export function GroupEditSheet({
   }, [opener]);
 
   if (confirming) {
-    const copy = deleteGroupConfirm(group, rulesOnlyFor(group, rules));
+    const copy = deleteGroupConfirm(group, rulesOnlyFor(group, rules), words);
     return (
       <SheetFrame
         title={copy.title}
@@ -75,9 +77,10 @@ export function GroupEditSheet({
     );
   }
 
+  const copy = groupEditCopy(words);
   return (
     <SheetFrame
-      title={GROUP_EDIT_COPY.title(group.name)}
+      title={copy.title(group.name)}
       size="form"
       onClose={onClose}
       footer={
@@ -88,13 +91,13 @@ export function GroupEditSheet({
             onClick={() => setConfirming(true)}
             className="mr-auto py-2 text-[14px] font-semibold text-[var(--ff-danger)] disabled:opacity-[var(--ff-disabled-opacity)]"
           >
-            {GROUP_EDIT_COPY.delete}
+            {copy.delete}
           </button>
           <button type="button" onClick={onClose} className={CANCEL_BUTTON}>
-            {GROUP_EDIT_COPY.cancel}
+            {copy.cancel}
           </button>
           <button type="submit" form="group-edit-form" disabled={busy || !edit.dirty} className={PRIMARY_BUTTON}>
-            {busy ? GROUP_EDIT_COPY.saving : GROUP_EDIT_COPY.save}
+            {busy ? copy.saving : copy.save}
           </button>
         </>
       }

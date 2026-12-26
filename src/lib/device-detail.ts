@@ -2,7 +2,7 @@
  * A device's detail, as every client shows it: its presence in a sentence and a colour, and its
  * Device and Connection sections row by row.
  */
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { deviceName, knownDeviceName, networkLabel } from "./device-assign";
 import { connectionLabel, effectivePresence, presenceLabel, type Presence } from "./device-presence";
 import { deviceKindLabel } from "./display";
@@ -39,62 +39,70 @@ export type DeviceDetail = {
   sections: { title: string; rows: DeviceDetailRow[] }[];
 };
 
-export function deviceDetail(device: Device, group: Group | null | undefined, networks: Network[], timezone: string, now: Date, words: Words = ENGLISH): DeviceDetail {
+export function deviceDetail(device: Device, group: Group | null | undefined, networks: Network[], timezone: string, now: Date, words: Words): DeviceDetail {
+  const { t } = words;
   const presence = effectivePresence(device, now);
-  const name = deviceName(device);
-  const network = networks.find((item) => item.id === device.networkId)?.name ?? networkLabel(device, networks);
-  const connection = connectionLabel(device.connectionType);
-  const checked = device.presenceCheckedAt ? formatLogWhen(device.presenceCheckedAt, timezone, words) : "Never checked";
-  const lastSeen = device.lastSeenAt ? formatLogWhen(device.lastSeenAt, timezone, words) : "Unknown";
+  const name = deviceName(device, words);
+  const network = networks.find((item) => item.id === device.networkId)?.name ?? networkLabel(device, networks, words);
+  const connection = connectionLabel(device.connectionType, words);
+  const unknown = t("devices.rowUnknown");
+  const checked = device.presenceCheckedAt ? formatLogWhen(device.presenceCheckedAt, timezone, words) : null;
+  const lastSeen = device.lastSeenAt ? formatLogWhen(device.lastSeenAt, timezone, words) : null;
+  const connected = device.connectedAt ? formatLogWhen(device.connectedAt, timezone, words) : null;
   const summary =
     presence === "online"
-      ? [connection, device.accessPointName, device.connectedAt ? `connected since ${formatLogWhen(device.connectedAt, timezone, words)}` : null]
+      ? [connection, device.accessPointName, connected ? t("devices.summaryConnectedSince", { time: connected }) : null]
           .filter(Boolean)
-          .join(" · ") || "Connected now"
+          .join(" · ") || t("devices.summaryConnected")
       : presence === "offline"
         ? device.lastSeenAt === undefined
           ? null
-          : `Last seen ${lastSeen}`
+          : lastSeen
+            ? t("devices.summaryLastSeen", { time: lastSeen })
+            : t("devices.summaryLastSeenUnknown")
         : presence === "unknown"
-          ? "No successful presence check yet"
-          : device.presenceCheckedAt === undefined
-            ? null
-            : `Presence checked ${checked}`;
-  const connectedNow = device.connectedAt && (presence === "online" || presence === "stale_online");
+          ? t("devices.summaryNeverChecked")
+          : checked
+            ? t("devices.summaryChecked", { time: checked })
+            : null;
 
   const rows = (list: (DeviceDetailRow | null)[]) => list.filter((row): row is DeviceDetailRow => row !== null);
   return {
     name,
     presence,
-    status: presenceLabel(presence),
+    status: presenceLabel(presence, words),
     summary,
     sections: [
       {
-        title: "Device",
+        title: t("devices.sectionDevice"),
         rows: rows([
-          group ? { label: "Group", value: group.name, group } : { label: "Group", value: device.runsFamilyFi ? "FamilyFi" : "Unassigned" },
-          { label: "Name in UniFi", value: device.hostname ?? "None" },
-          { label: "Device type", value: deviceKindLabel(knownDeviceName(device)) },
-          { label: "Manufacturer", value: device.manufacturer ?? "Unknown" },
-          { label: "MAC address", value: device.mac.toUpperCase(), mono: true },
+          group
+            ? { label: t("devices.rowGroup"), value: group.name, group }
+            : { label: t("devices.rowGroup"), value: device.runsFamilyFi ? t("devices.rowGroupFamilyfi") : t("devices.unassigned") },
+          { label: t("devices.rowUnifiName"), value: device.hostname ?? t("devices.rowUnifiNameNone") },
+          { label: t("devices.rowType"), value: deviceKindLabel(knownDeviceName(device), words) },
+          { label: t("devices.rowManufacturer"), value: device.manufacturer ?? unknown },
+          { label: t("devices.rowMac"), value: device.mac.toUpperCase(), mono: true },
         ]),
       },
       {
-        title: "Connection",
+        title: t("devices.sectionConnection"),
         rows: rows([
-          { label: "Status", value: presenceLabel(presence) },
+          { label: t("devices.rowStatus"), value: presenceLabel(presence, words) },
           // A later server's device list leaves both times out; its device page has them.
-          device.presenceCheckedAt === undefined ? null : { label: "Checked", value: checked },
-          connectedNow
-            ? { label: "Connected since", value: formatLogWhen(device.connectedAt!, timezone, words) }
+          device.presenceCheckedAt === undefined ? null : { label: t("devices.rowChecked"), value: checked ?? t("devices.rowNeverChecked") },
+          connected && (presence === "online" || presence === "stale_online")
+            ? { label: t("devices.rowConnectedSince"), value: connected }
             : // A device online now has no last seen: its stored one is from before it came back.
               device.lastSeenAt === undefined || presence === "online" || presence === "stale_online"
               ? null
-              : { label: "Last seen", value: lastSeen },
-          { label: "Connection type", value: connection ?? "Unknown" },
-          device.connectionType === "wireless" ? { label: "Access point", value: device.accessPointName ?? "Unknown access point" } : null,
-          { label: "Network", value: network },
-          { label: "IP address", value: device.ip ?? "Unknown", mono: true },
+              : { label: t("devices.rowLastSeen"), value: lastSeen ?? unknown },
+          { label: t("devices.rowConnectionType"), value: connection ?? unknown },
+          device.connectionType === "wireless"
+            ? { label: t("devices.rowAccessPoint"), value: device.accessPointName ?? t("devices.rowAccessPointUnknown") }
+            : null,
+          { label: t("devices.rowNetwork"), value: network },
+          { label: t("devices.rowIp"), value: device.ip ?? unknown, mono: true },
         ]),
       },
     ],

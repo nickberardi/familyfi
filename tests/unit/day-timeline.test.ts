@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import {
   TIMELINE_BAND_LOOK,
-  TIMELINE_HOURS,
   bandTimes,
   timelineBandLook,
+  timelineHourLabels,
   timelineHours,
   timelineLegend,
   timelinePercent,
@@ -21,8 +22,8 @@ describe("day timeline", () => {
   });
 
   it("names a band's times, wrapping midnight", () => {
-    expect(bandTimes({ from: 21 * 60 + 30, to: 1440 })).toBe("9:30 PM–12 AM");
-    expect(bandTimes({ from: 15 * 60, to: 18 * 60 })).toBe("3 PM–6 PM");
+    expect(bandTimes({ from: 21 * 60 + 30, to: 1440 }, ENGLISH)).toBe("9:30 PM–12 AM");
+    expect(bandTimes({ from: 15 * 60, to: 18 * 60 }, ENGLISH)).toBe("3 PM–6 PM");
   });
 
   it("draws allowances and pauses over the windows they change", () => {
@@ -37,7 +38,7 @@ describe("day timeline", () => {
   });
 
   it("joins last night's tail and tonight's start of one window into one legend entry", () => {
-    const items = timelineLegend([band({ from: 0, to: 6 * 60 + 45 }), band({ from: 21 * 60 + 30, to: 1440 })]);
+    const items = timelineLegend([band({ from: 0, to: 6 * 60 + 45 }), band({ from: 21 * 60 + 30, to: 1440 })], ENGLISH);
     expect(items).toEqual([{ kind: "window", label: "Bedtime", source: "Bedtime rule", times: "9:30 PM–6:45 AM" }]);
   });
 
@@ -46,7 +47,7 @@ describe("day timeline", () => {
       band({ from: 15 * 60, to: 18 * 60, label: "Homework", source: "School days rule" }),
       band({ from: 16 * 60, to: 17 * 60, label: "Homework", source: "Tutoring rule" }),
       band({ kind: "faded", from: 0, to: 60 }),
-    ]);
+    ], ENGLISH);
     expect(items.map((item) => `${item.label} ${item.times} (${item.source})`)).toEqual([
       "Homework 3 PM–6 PM (School days rule)",
       "Homework 4 PM–5 PM (Tutoring rule)",
@@ -70,17 +71,17 @@ describe("day timeline", () => {
     // Each label's width at the standard text size on iPhone, and a phone card's bar.
     const standard = [41, 33, 42, 33, 41];
     const at = (scale: number) => standard.map((width) => width * scale);
-    expect(timelineHours(330, standard)).toEqual(TIMELINE_HOURS);
+    expect(timelineHours(330, standard, undefined, ENGLISH)).toEqual(timelineHourLabels(ENGLISH));
     // The first accessibility size: the five run together, the ends and noon fit.
-    expect(timelineHours(330, at(2.35))).toEqual(["12 AM", "Noon", "12 AM"]);
+    expect(timelineHours(330, at(2.35), undefined, ENGLISH)).toEqual(["12 AM", "Noon", "12 AM"]);
     // The largest: only the ends.
-    expect(timelineHours(330, at(3.1))).toEqual(["12 AM", "12 AM"]);
+    expect(timelineHours(330, at(3.1), undefined, ENGLISH)).toEqual(["12 AM", "12 AM"]);
   });
 
   it("shows all five hour labels until the bar and labels are measured", () => {
-    expect(timelineHours(0, [])).toEqual(TIMELINE_HOURS);
-    expect(timelineHours(330, [])).toEqual(TIMELINE_HOURS);
-    expect(timelineHours(0, [41, 33, 42, 33, 41])).toEqual(TIMELINE_HOURS);
-    expect(timelineHours(330, [96, 0, 99, 78, 96])).toEqual(TIMELINE_HOURS);
+    expect(timelineHours(0, [], undefined, ENGLISH)).toEqual(timelineHourLabels(ENGLISH));
+    expect(timelineHours(330, [], undefined, ENGLISH)).toEqual(timelineHourLabels(ENGLISH));
+    expect(timelineHours(0, [41, 33, 42, 33, 41], undefined, ENGLISH)).toEqual(timelineHourLabels(ENGLISH));
+    expect(timelineHours(330, [96, 0, 99, 78, 96], undefined, ENGLISH)).toEqual(timelineHourLabels(ENGLISH));
   });
 });
