@@ -302,6 +302,7 @@ export function syncProblem(sync: Pick<SyncStatus, "lastRun" | "connectionStatus
   if (!sweepFailed && sync?.connectionStatus !== "error") return null;
   const error = run?.error ?? null;
   // A reason the server already put in plain words is the card's to tell, not repeated beneath it.
+  // Matched in the server's English, whatever language is on screen: it sends the sentence, not a code.
   const detail = error && Object.values<string>(SYNC_FAILURE).includes(error) ? null : error;
   const failure = error ? syncFailureOf(error) : null;
   const says = failure ? PROBLEM[failure] : { title: "settings.syncOtherTitle", body: "settings.syncOtherBody", fix: "settings.syncOtherFix", retries: true } as const;

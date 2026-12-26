@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ENGLISH } from "@/i18n/words";
+import { useWords } from "@/i18n/WordsProvider";
+import type { Words } from "@/i18n/words";
 import { api } from "@/lib/api";
 import { namesList } from "@/lib/checkup";
-import { FILTER_PLUGIN_COPY as COPY, FILTER_PLUGIN_NAMES, FILTER_SWITCH_COPY as SWITCH, type FilterPluginName } from "@/lib/filter-plugin-copy";
+import { FILTER_PLUGIN_NAMES, filterPluginCopy, filterSwitchCopy, type FilterPluginName } from "@/lib/filter-plugin-copy";
 import type { FilterItem, RulePolicyChange, RulePolicyProblem } from "@/lib/rules";
 import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
@@ -61,12 +62,13 @@ function SettingsCard({ title, sub, testID, children }: { title: string; sub?: s
 /** The Gateway tab's card: which service runs the filter rules, and the way to choose. */
 export function ContentFilteringCard() {
   const { value } = useLoad(loadSettings);
+  const copy = filterPluginCopy(useWords());
   return (
-    <SettingsCard title={COPY.title} sub={COPY.cardSub} testID="settings-content-filtering">
+    <SettingsCard title={copy.title} sub={copy.cardSub} testID="settings-content-filtering">
       <div className="flex flex-wrap items-center gap-3 px-[18px] py-4">
-        {value ? <p className="min-w-0 flex-[1_1_220px] text-[14px] leading-5 text-[var(--ff-ink)]">{COPY.cardInUse(FILTER_PLUGIN_NAMES[value.plugin])}</p> : null}
+        {value ? <p className="min-w-0 flex-[1_1_220px] text-[14px] leading-5 text-[var(--ff-ink)]">{copy.cardInUse(FILTER_PLUGIN_NAMES[value.plugin])}</p> : null}
         <Link href="/settings/content-filtering" className={PRIMARY_BUTTON}>
-          {COPY.open}
+          {copy.open}
         </Link>
       </div>
     </SettingsCard>
@@ -75,17 +77,19 @@ export function ContentFilteringCard() {
 
 const ROWS = ["filters", "needs", "gateway"] as const;
 
-function cell(settings: Settings, plugin: FilterPluginName, row: (typeof ROWS)[number]): string {
-  if (row === "filters") return COPY.filters[plugin];
-  if (row === "needs") return COPY.needs[plugin];
-  if (plugin === "unifi") return COPY.detected.always;
-  return settings.detected.cybersecure === true ? COPY.detected.yes : settings.detected.cybersecure === false ? COPY.detected.no : COPY.detected.unknown;
+function cell(settings: Settings, plugin: FilterPluginName, row: (typeof ROWS)[number], words: Words): string {
+  const copy = filterPluginCopy(words);
+  if (row === "filters") return copy.filters[plugin];
+  if (row === "needs") return copy.needs[plugin];
+  if (plugin === "unifi") return copy.detected.always;
+  return settings.detected.cybersecure === true ? copy.detected.yes : settings.detected.cybersecure === false ? copy.detected.no : copy.detected.unknown;
 }
 
 function SwitchLink({ plugin, stacked = false }: { plugin: FilterPluginName; stacked?: boolean }) {
+  const copy = filterPluginCopy(useWords());
   return (
     <Link href={`/settings/content-filtering/switch?to=${plugin}`} className={`${SECONDARY_BUTTON} w-fit`} data-testid={`content-filtering-switch-${plugin}${stacked ? "-stacked" : ""}`}>
-      {COPY.switchTo(FILTER_PLUGIN_NAMES[plugin])}
+      {copy.switchTo(FILTER_PLUGIN_NAMES[plugin])}
     </Link>
   );
 }
@@ -97,17 +101,19 @@ function SwitchLink({ plugin, stacked = false }: { plugin: FilterPluginName; sta
  * service stacks, as the Category page's rows do.
  */
 function ServiceComparison({ settings }: { settings: Settings }) {
+  const words = useWords();
+  const copy = filterPluginCopy(words);
   const name = (plugin: FilterPluginName) => (
     <span className="flex flex-wrap items-center gap-2">
       <span>{FILTER_PLUGIN_NAMES[plugin]}</span>
-      {plugin === settings.plugin ? <Tag>{COPY.inUse}</Tag> : null}
+      {plugin === settings.plugin ? <Tag>{copy.inUse}</Tag> : null}
     </span>
   );
   const head = "px-[18px] text-left align-top text-[14px] leading-5 font-semibold text-[var(--ff-ink-2)]";
   const cellClass = "px-[18px] py-3 align-top text-[14px] leading-5 text-[var(--ff-ink)]";
   return (
     <div className="@container">
-      <table aria-label={COPY.servicesTitle} className="hidden w-full table-fixed border-collapse @[560px]:table">
+      <table aria-label={copy.servicesTitle} className="hidden w-full table-fixed border-collapse @[560px]:table">
         <colgroup>
           <col className="w-[168px]" />
           <col />
@@ -127,11 +133,11 @@ function ServiceComparison({ settings }: { settings: Settings }) {
           {ROWS.map((row) => (
             <tr key={row} className="border-t border-[var(--ff-hairline)]">
               <th scope="row" className={`${head} py-3`}>
-                {COPY.rows[row]}
+                {copy.rows[row]}
               </th>
               {PLUGINS.map((plugin) => (
                 <td key={plugin} className={cellClass}>
-                  {cell(settings, plugin, row)}
+                  {cell(settings, plugin, row, words)}
                 </td>
               ))}
             </tr>
@@ -152,8 +158,8 @@ function ServiceComparison({ settings }: { settings: Settings }) {
             <h3 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{name(plugin)}</h3>
             {ROWS.map((row) => (
               <div key={row} className="text-[14px] leading-5">
-                <p className="font-semibold text-[var(--ff-ink-2)]">{COPY.rows[row]}</p>
-                <p className="text-[var(--ff-ink)]">{cell(settings, plugin, row)}</p>
+                <p className="font-semibold text-[var(--ff-ink-2)]">{copy.rows[row]}</p>
+                <p className="text-[var(--ff-ink)]">{cell(settings, plugin, row, words)}</p>
               </div>
             ))}
             {plugin === settings.plugin ? null : <SwitchLink plugin={plugin} stacked />}
@@ -166,19 +172,20 @@ function ServiceComparison({ settings }: { settings: Settings }) {
 
 /** Settings → Content filtering: the services compared, the one in use tagged. */
 export function ContentFilteringSettings() {
+  const copy = filterPluginCopy(useWords());
   const { value: settings, failed, reload } = useLoad(loadSettings);
   return (
     <>
-      <PageHeader title={COPY.title} sub={COPY.sub} />
+      <PageHeader title={copy.title} sub={copy.sub} />
       <div className={DETAIL_PAGE}>
-        <BackLink href="/settings?tab=gateway" label={COPY.back} />
+        <BackLink href="/settings?tab=gateway" label={copy.back} />
         {failed ? (
-          <Alert tone="danger" role="alert" action={{ label: COPY.retry, onPress: reload }}>
-            {COPY.loadFailed}
+          <Alert tone="danger" role="alert" action={{ label: copy.retry, onPress: reload }}>
+            {copy.loadFailed}
           </Alert>
         ) : null}
         {settings ? (
-          <SettingsCard title={COPY.servicesTitle} sub={COPY.servicesSub} testID="content-filtering-services">
+          <SettingsCard title={copy.servicesTitle} sub={copy.servicesSub} testID="content-filtering-services">
             <ServiceComparison settings={settings} />
           </SettingsCard>
         ) : null}
@@ -189,6 +196,9 @@ export function ContentFilteringSettings() {
 
 /** The switch page: what happens to each filter rule under the other service; its one action is in the header. */
 export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
+  const words = useWords();
+  const copy = filterPluginCopy(words);
+  const switchCopy = filterSwitchCopy(words);
   const router = useRouter();
   const { rules, groups, mutate } = useAppData();
   const groupNames = new Map(groups.map((group) => [group.id, group.name]));
@@ -214,7 +224,7 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
 
   async function confirm() {
     setSwitching(true);
-    const done = await mutate((request) => request("/api/v1/settings/plugins", { method: "PUT", body: { plugin: to } }), undefined, { notice: SWITCH.done(name) });
+    const done = await mutate((request) => request("/api/v1/settings/plugins", { method: "PUT", body: { plugin: to } }), undefined, { notice: switchCopy.done(name) });
     setSwitching(false);
     if (done) router.push("/settings/content-filtering");
   }
@@ -222,36 +232,36 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
   return (
     <>
       <PageHeader
-        title={SWITCH.title(name)}
-        sub={SWITCH.sub}
-        actionLabel={switching ? SWITCH.switching : SWITCH.title(name)}
+        title={switchCopy.title(name)}
+        sub={switchCopy.sub}
+        actionLabel={switching ? switchCopy.switching : switchCopy.title(name)}
         onAction={() => void confirm()}
         actionDisabled={!preview || !settings || switching || inUse}
       />
       <div className={EDITOR_PAGE}>
-        <BackLink href="/settings/content-filtering" label={SWITCH.back} />
-        {inUse ? <p className={LINE}>{SWITCH.alreadyInUse(name)}</p> : null}
+        <BackLink href="/settings/content-filtering" label={switchCopy.back} />
+        {inUse ? <p className={LINE}>{switchCopy.alreadyInUse(name)}</p> : null}
         {to === "cybersecure" && settings && settings.detected.cybersecure !== true ? (
           <Alert
             tone="warning"
-            title={settings.detected.cybersecure === false ? SWITCH.notDetectedTitle : SWITCH.unknownTitle}
+            title={settings.detected.cybersecure === false ? switchCopy.notDetectedTitle : switchCopy.unknownTitle}
             testID="content-filtering-not-detected"
           >
-            {SWITCH.notDetected}
+            {switchCopy.notDetected}
           </Alert>
         ) : null}
         {settingsFailed ? (
-          <Alert tone="danger" role="alert" action={{ label: COPY.retry, onPress: reloadSettings }}>
-            {COPY.loadFailed}
+          <Alert tone="danger" role="alert" action={{ label: copy.retry, onPress: reloadSettings }}>
+            {copy.loadFailed}
           </Alert>
         ) : null}
         {failed ? (
-          <Alert tone="danger" role="alert" action={{ label: COPY.retry, onPress: reload }}>
-            {SWITCH.loadFailed}
+          <Alert tone="danger" role="alert" action={{ label: copy.retry, onPress: reload }}>
+            {switchCopy.loadFailed}
           </Alert>
         ) : null}
         {preview ? (
-          <SettingsCard title={SWITCH.rulesTitle} sub={SWITCH.rulesSub(preview.rules.length, changed, filteringNothing, name)} testID="content-filtering-preview">
+          <SettingsCard title={switchCopy.rulesTitle} sub={switchCopy.rulesSub(preview.rules.length, changed, filteringNothing, name)} testID="content-filtering-preview">
             {preview.rules.map((rule, index) => {
               const nothing = filtersNothing(rule);
               return (
@@ -261,11 +271,11 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
                   data-testid={`content-filtering-rule-${rule.ruleId}`}
                 >
                   <h3 className="text-[14px] leading-5 font-semibold text-[var(--ff-ink)]">{rules.find((each) => each.id === rule.ruleId)?.name ?? rule.ruleId}</h3>
-                  {rule.notOffered.length === 0 && rule.problems.length === 0 ? <p className={LINE}>{SWITCH.carriesOver}</p> : null}
+                  {rule.notOffered.length === 0 && rule.problems.length === 0 ? <p className={LINE}>{switchCopy.carriesOver}</p> : null}
                   {rule.notOffered.length > 0 ? (
-                    <p className={LINE}>{SWITCH.notOffered(name, namesList(rule.notOffered.map((item) => item.name), rule.notOffered.length, ENGLISH))}</p>
+                    <p className={LINE}>{switchCopy.notOffered(name, namesList(rule.notOffered.map((item) => item.name), rule.notOffered.length, words))}</p>
                   ) : null}
-                  {nothing ? <p className="text-[14px] leading-5 text-[var(--ff-ink)]">{SWITCH.filtersNothing(name)}</p> : null}
+                  {nothing ? <p className="text-[14px] leading-5 text-[var(--ff-ink)]">{switchCopy.filtersNothing(name)}</p> : null}
                   {rule.problems.length > 0 ? (
                     <div className="mt-2">
                       <Alert tone="warning" testID={`content-filtering-problems-${rule.ruleId}`}>
@@ -275,8 +285,8 @@ export function ContentFilteringSwitch({ to }: { to: FilterPluginName }) {
                   ) : null}
                   {rule.entries.length > 0 ? (
                     <div className="mt-2">
-                      <p className={LINE}>{SWITCH.changes}</p>
-                      <RuleWritesList writes={filterWrites(rule, groupNames, ENGLISH)} />
+                      <p className={LINE}>{switchCopy.changes}</p>
+                      <RuleWritesList writes={filterWrites(rule, groupNames, words)} />
                     </div>
                   ) : null}
                 </div>

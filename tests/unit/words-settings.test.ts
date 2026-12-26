@@ -25,6 +25,8 @@ import {
   type CheckupState,
 } from "@/lib/checkup";
 import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, requestFigure, requestFigures, requestWindow } from "@/lib/diagnostics-copy";
+import { FILTER_PLUGIN_NAMES, filterPluginCopy, filterSwitchCopy } from "@/lib/filter-plugin-copy";
+import { ruleEditorCopy } from "@/lib/rule-editor";
 import {
   asksCardCopy,
   connectionStatusLabel,
@@ -191,6 +193,50 @@ describe("Settings", () => {
     const other = wordsWith({ gatewayEnterIp: "IP eingeben.", gatewayNeedsHttps: "Nur https." });
     expect(() => localIntegrationBaseFromHost("", other)).toThrow("IP eingeben.");
     expect(() => localIntegrationBaseFromHost("http://10.1.2.1", other)).toThrow("Nur https.");
+  });
+});
+
+/** Every summary of the switch page: total rules, how many change, and how many then filter nothing. */
+const SUMMARIES = [0, 1, 2, 3].flatMap((total) =>
+  Array.from({ length: total + 1 }, (_, changed) => changed).flatMap((changed) => Array.from({ length: changed + 1 }, (_, nothing) => [total, changed, nothing] as const)),
+);
+
+describe("Content filtering", () => {
+  const { rulesSub, notOffered } = filterSwitchCopy(ENGLISH);
+
+  it("sums up the switch with none, one and several rules, each form a whole entry", () => {
+    const service = FILTER_PLUGIN_NAMES.unifi;
+    expect(SUMMARIES.map(([total, changed, nothing]) => rulesSub(total, changed, nothing, service))).toEqual([
+      "You have no filter rules yet.",
+      "Your rule carries over as it is, and no group goes unfiltered.",
+      "Your rule changes, and no group goes unfiltered.",
+      "Your rule changes. It filters nothing on UniFi Network until you change it.",
+      "All 2 rules carry over as they are, and no group goes unfiltered.",
+      "1 of 2 rules carry over as they are, and no group goes unfiltered.",
+      "1 of 2 rules carry over as they are. 1 rule filters nothing on UniFi Network until you change it.",
+      "All 2 rules change, and no group goes unfiltered.",
+      "All 2 rules change. 1 rule filters nothing on UniFi Network until you change it.",
+      "All 2 rules change. 2 rules filter nothing on UniFi Network until you change them.",
+      "All 3 rules carry over as they are, and no group goes unfiltered.",
+      "2 of 3 rules carry over as they are, and no group goes unfiltered.",
+      "2 of 3 rules carry over as they are. 1 rule filters nothing on UniFi Network until you change it.",
+      "1 of 3 rules carry over as they are, and no group goes unfiltered.",
+      "1 of 3 rules carry over as they are. 1 rule filters nothing on UniFi Network until you change it.",
+      "1 of 3 rules carry over as they are. 2 rules filter nothing on UniFi Network until you change them.",
+      "All 3 rules change, and no group goes unfiltered.",
+      "All 3 rules change. 1 rule filters nothing on UniFi Network until you change it.",
+      "All 3 rules change. 2 rules filter nothing on UniFi Network until you change them.",
+      "All 3 rules change. 3 rules filter nothing on UniFi Network until you change them.",
+    ]);
+  });
+
+  it("shows what a service doesn't offer as it is named, and calls its own list what the rule form calls it", () => {
+    for (const name of ODD) expect(notOffered("UniFi Network", name)).toBe(`${name}: not offered by UniFi Network. Kept on the rule, not filtered.`);
+    expect(filterSwitchCopy(ENGLISH).changes).toBe(`${ruleEditorCopy(ENGLISH).writes.title}:`);
+  });
+
+  it("keeps a service's own name in every language", () => {
+    expect(filterPluginCopy(wordsWith({ filterServiceSwitchTo: "Zu {{service}} wechseln" })).switchTo(FILTER_PLUGIN_NAMES.cybersecure)).toBe("Zu CyberSecure wechseln");
   });
 });
 
@@ -480,6 +526,8 @@ describe("the settings area's text", () => {
         ].map((covers) => protectionLine({ builtIn, countries: ["KP"], ...covers }, [{ id: "g1", name: "Sam" }], [{ id: "n1", name: "LAN" }], words)),
       ]),
       called(privateAddressCopy(words), 2),
+      called(filterPluginCopy(words)),
+      called({ ...filterSwitchCopy(words), rulesSub: SUMMARIES.map(([total, changed, nothing]) => filterSwitchCopy(words).rulesSub(total, changed, nothing, "Sam")) }),
       called(checkupPageCopy(words), 1),
       { ...called(categoriesCopy(words), 1), resolver: { ...categoriesCopy(words).resolver, placeholder: "" } },
       deleteCategoryCopy({ label: "Gambling" }, words),
