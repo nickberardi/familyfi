@@ -76,6 +76,116 @@ describe("a phone's alerts", () => {
     }
   });
 
+  describe("on the phone's own clock", () => {
+    // A Monday, 8 PM on the phone.
+    const phone = { timeZone: "America/New_York", now: new Date("2027-01-05T01:00:00Z"), previous: [] };
+    const seconds = (time: string) => new Date(time).getTime() / 1000;
+    const TODAY = seconds("2027-01-05T02:30:00Z");
+    const TOMORROW = seconds("2027-01-05T12:00:00Z");
+    const SUNDAY = seconds("2027-01-10T22:00:00Z");
+    const NEXT_MONDAY = seconds("2027-01-11T22:00:00Z");
+    const PAST = seconds("2027-01-05T00:59:00Z");
+    const answered = (data: Record<string, unknown>, on: Parameters<typeof alertText>[2] = phone, words: Words = ENGLISH) =>
+      alertText("ask.answered", { a: "yes", b: "Nick", ...data }, on, words)!.body;
+
+    it("say when a yes ends, today, tomorrow, by its weekday, or that it has no end", () => {
+      const lasts = (data: Record<string, unknown>, on = phone) => [TODAY, TOMORROW, SUNDAY, null].map((u) => answered({ ...data, u }, on));
+      expect(lasts({ r: "Bedtime" })).toEqual([
+        "Bedtime is off until 9:30 PM.",
+        "Bedtime is off until tomorrow at 7:00 AM.",
+        "Bedtime is off until Sunday at 5:00 PM.",
+        "Bedtime is off for now.",
+      ]);
+      expect(lasts({ r: "Bedtime", t: "Den TV" })).toEqual([
+        "Bedtime is off on Den TV until 9:30 PM.",
+        "Bedtime is off on Den TV until tomorrow at 7:00 AM.",
+        "Bedtime is off on Den TV until Sunday at 5:00 PM.",
+        "Bedtime is off on Den TV for now.",
+      ]);
+      expect(lasts({})).toEqual(["You're unblocked until 9:30 PM.", "You're unblocked until tomorrow at 7:00 AM.", "You're unblocked until Sunday at 5:00 PM.", "You're unblocked."]);
+      expect(lasts({ t: "Den TV" })).toEqual(["Den TV is unblocked until 9:30 PM.", "Den TV is unblocked until tomorrow at 7:00 AM.", "Den TV is unblocked until Sunday at 5:00 PM.", "Den TV is unblocked."]);
+      // This phone blocks the child's apps itself, but never a shared Thing's.
+      const blocks = { ...phone, blocksApps: true };
+      const apps = [
+        "Open FamilyFi Me to use your apps until 9:30 PM.",
+        "Open FamilyFi Me to use your apps until tomorrow at 7:00 AM.",
+        "Open FamilyFi Me to use your apps until Sunday at 5:00 PM.",
+        "Open FamilyFi Me to use your apps.",
+      ];
+      expect(lasts({ r: "Bedtime" }, blocks)).toEqual(apps);
+      expect(lasts({}, blocks)).toEqual(apps);
+      expect(lasts({ r: "Bedtime", t: "Den TV" }, blocks)).toEqual(lasts({ r: "Bedtime", t: "Den TV" }));
+      expect(lasts({ t: "Den TV" }, blocks)).toEqual(lasts({ t: "Den TV" }));
+    });
+
+    it("say less for a yes that is over, a week away, or has no clock or end to go by", () => {
+      const less = "Open FamilyFi Me to see how long.";
+      for (const blocksApps of [false, true]) {
+        for (const data of [{ r: "Bedtime" }, { r: "Bedtime", t: "Den TV" }, {}, { t: "Den TV" }]) {
+          for (const u of [PAST, NEXT_MONDAY, undefined]) expect(answered({ ...data, u }, { ...phone, blocksApps })).toBe(less);
+          expect(answered({ ...data, u: TODAY }, null)).toBe(less);
+        }
+      }
+      expect(answered({ r: "Bedtime", u: null }, null)).toBe("Bedtime is off for now.");
+    });
+
+    it("take each of those sentences from the language files, a time as one phrase", () => {
+      for (const blocksApps of [false, true]) {
+        for (const data of [{ r: "Bedtime" }, { r: "Bedtime", t: "Den TV" }, {}, { t: "Den TV" }]) {
+          for (const u of [TODAY, TOMORROW, SUNDAY, null]) fromTheFiles((words) => alertText("ask.answered", { a: "yes", ...data, u }, { ...phone, blocksApps }, words));
+        }
+      }
+      const words = wordsWith("alerts", { answeredOff: "{{until}}: {{rule}}", untilTomorrow: "bis morgen um {{time}}" });
+      expect(answered({ r: "Bedtime", u: TOMORROW }, phone, words)).toBe("bis morgen um 7:00 AM: Bedtime");
+    });
+
+    it("name the rule a child's phone has newly paused", () => {
+      const change = (name: string, until: number, words: Words) =>
+        alertText("routine.changed", { overrides: [{ kind: "lift", ruleId: "r1", until: new Date(until * 1000).toISOString() }], routines: [{ ruleId: "r1", name }] }, phone, words);
+      expect([TODAY, TOMORROW, SUNDAY, NEXT_MONDAY].map((until) => change("Homework", until, ENGLISH)!.body)).toEqual([
+        "Homework is paused until 9:30 PM.",
+        "Homework is paused until tomorrow at 7:00 AM.",
+        "Homework is paused until Sunday at 5:00 PM.",
+        "Open FamilyFi Me to see what changed.",
+      ]);
+      for (const until of [TODAY, NEXT_MONDAY]) fromTheFiles((words) => change("Homework", until, words));
+      for (const name of ODD) expect(change(name, TODAY, ENGLISH)!.body).toBe(`${name} is paused until 9:30 PM.`);
+    });
+  });
+
+  it("tell parents a rule didn't start, with and without its name and the child's", () => {
+    const say = (data: Record<string, unknown>, words = ENGLISH) => alertText("me.routine", data, null, words)!;
+    expect([{}, { n: "Cassie" }, { r: "Games" }, { n: "Cassie", r: "Games" }].map((data) => say({ p: "Cassie’s iPhone", ...data }).body)).toEqual([
+      "Open FamilyFi to see why.",
+      "Open Cassie’s page to see why.",
+      "Screen Time didn’t start Games. Open FamilyFi to see why.",
+      "Screen Time didn’t start Games. Open Cassie’s page to see why.",
+    ]);
+    expect([say({ p: "Cassie’s iPhone" }).title, say({}).title]).toEqual(["A rule didn’t start on Cassie’s iPhone", "A rule didn’t start on a FamilyFi Me phone"]);
+    for (const data of [{}, { p: "iPhone", n: "Cassie" }, { r: "Games" }, { n: "Cassie", r: "Games" }]) fromTheFiles((words) => say(data, words));
+    for (const name of ODD) expect(say({ p: name, n: name, r: name })).toEqual({ title: `A rule didn’t start on ${name}`, body: `Screen Time didn’t start ${name}. Open ${name}’s page to see why.` });
+  });
+
+  it("say all of the rule a yes lifts, for whom, and on which Thing", () => {
+    const ask = { a: "rule" as const, r: "Bedtime", m: 30, w: 0 };
+    const said = (data: Partial<Parameters<typeof askCard>[0]>) => [alertText("ask.new", { ...ask, ...data }, { timeZone: "UTC", now: new Date(0) }, ENGLISH), askCard({ ...ask, ...data }, "UTC", new Date(0), ENGLISH).body];
+    expect(said({ n: "Cassie" })).toEqual([{ title: "Cassie asked for 30 more minutes", body: "Yes lifts all of Bedtime for Cassie for 30 minutes." }, "Yes lifts all of Bedtime for Cassie until 12:30 AM."]);
+    expect(said({})).toEqual([{ title: "Your child asked for 30 more minutes", body: "Yes lifts all of Bedtime for your child for 30 minutes." }, "Yes lifts all of Bedtime for your child until 12:30 AM."]);
+    expect(said({ n: "Cassie", t: "Games" })).toEqual([{ title: "Cassie asked for 30 more minutes on Games", body: "Yes lifts all of Bedtime on Games for 30 minutes." }, "Yes lifts all of Bedtime on Games until 12:30 AM."]);
+    expect(said({ t: "Games" })[0]).toMatchObject({ title: "Your child asked for 30 more minutes on Games" });
+    // An ask that names no rule still says what a yes does.
+    expect([{ n: "Cassie" }, {}, { t: "Games" }].map((data) => said({ ...data, r: undefined })[1])).toEqual([
+      "Yes lifts the rule for Cassie until 12:30 AM.",
+      "Yes lifts the rule for your child until 12:30 AM.",
+      "Yes lifts the rule on Games until 12:30 AM.",
+    ]);
+    for (const data of [{ n: "Cassie" }, {}, { t: "Games" }, { n: "Cassie", t: "Games" }]) {
+      for (const r of ["Bedtime", undefined]) {
+        fromTheFiles((words) => [alertText("ask.new", { ...ask, ...data, r }, null, words), askCard({ ...ask, ...data, r }, "UTC", new Date(0), words).body]);
+      }
+    }
+  });
+
   it("count new devices and problems", () => {
     const words = wordsWith("alerts", { newDevicesBody_other: "[{{count}}]", checkupProblems_other: "<{{count}}>" });
     expect([0, 1, 2].map((n) => alertText("device.new", { n }, null, words)!.body)).toEqual(["A new device is waiting in Unassigned.", "A new device is waiting in Unassigned.", "[2]"]);
@@ -91,10 +201,10 @@ describe("a phone's alerts", () => {
   });
 
   it("have a sentence of their own when a child has no name", () => {
-    const words = wordsWith("alerts", { askMoreUnnamed: "One", askUnblockUnnamedFor: "Two {{thing}} {{length}}", cardYesGivesUnnamed: "Three {{time}}", cardAskedForUnnamed: "Four" });
+    const words = wordsWith("alerts", { askMoreUnnamed: "One", askUnblockUnnamedFor: "Two {{thing}} {{length}}", cardYesLiftsForUnnamed: "Three {{rule}} {{time}}", cardAskedForUnnamed: "Four" });
     expect(alertText("ask.new", { a: "rule" }, null, words)!.title).toBe("One");
     expect(alertText("ask.new", { a: "pause", t: "TV", m: 60 }, null, words)!.title).toBe("Two TV 1 hour");
-    expect(askCard({ a: "rule", r: "Bedtime", m: 30, w: 0 }, "UTC", new Date(0), words)).toMatchObject({ title: "Four", body: "Three 12:30 AM" });
+    expect(askCard({ a: "rule", r: "Bedtime", m: 30, w: 0 }, "UTC", new Date(0), words)).toMatchObject({ title: "Four", body: "Three Bedtime 12:30 AM" });
   });
 
   it("have a label for each kind", () => {
