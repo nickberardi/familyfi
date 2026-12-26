@@ -16,12 +16,17 @@ import enSetup from "@/i18n/en/setup.json";
 import enShell from "@/i18n/en/shell.json";
 import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
+import enMe from "@/i18n/en/me.json";
+import enPhone from "@/i18n/en/phone.json";
+import enSiri from "@/i18n/en/siri.json";
+import enTv from "@/i18n/en/tv.json";
+import enWatch from "@/i18n/en/watch.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits };
+const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
 const german = { lengths: deLengths, waits: deWaits };
 
 /** `t` as a caller without types has it. */
