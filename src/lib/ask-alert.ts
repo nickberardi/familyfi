@@ -1,8 +1,9 @@
-import { ENGLISH, type Words } from "@/i18n/words";
-import { minutesText } from "@/lib/alert-copy";
+import type { Words } from "@/i18n/words";
+import { askedForMoreOn, askedToUnblock, minutesText } from "@/lib/alert-copy";
 import type { AskData } from "@/lib/alert-kinds";
 import { lengthText } from "@/lib/child-day";
 import { formatShortClock } from "@/lib/clock";
+import { knownName } from "@/lib/known-names";
 
 /**
  * A child's ask, held open on a parent's iPhone (familyfi-mobile's ask alert, docs/design.md "A
@@ -27,56 +28,59 @@ export type AskCard = {
   allow: string | null;
 };
 
-/** The saved window names that have a sign. A window keeps the name it was created with, whatever language is shown. */
-const SIGN_NAMES = {
-  moon: ["Bedtime"], // not shown: a saved name to compare with
-  book: ["Homework time"], // not shown: a saved name to compare with
-} as const satisfies Record<string, readonly string[]>;
-
-/** The sign of a window that has its own, by name; null is the clock. FamilyFi Me draws the same signs. */
+/** The sign of a window that has its own, by the name it was saved with; null is the clock. FamilyFi Me draws the same signs. */
 export function windowSign(name: string): "moon" | "book" | null {
-  const is = (names: readonly string[]) => names.includes(name);
-  if (is(SIGN_NAMES.moon)) return "moon";
-  return is(SIGN_NAMES.book) ? "book" : null;
+  const known = knownName(name);
+  return known === "bedtime" ? "moon" : known === "homeworkTime" ? "book" : null;
 }
 
-/** The alert's other two buttons: the answer sheet in the app, and Not now. */
-export const ASK_CARD_ANOTHER = "Another time…";
-export const ASK_CARD_NOT_NOW = "Not now";
-/** The buttons with no length to allow: the app's answer sheet, and Not now. */
-export const ASK_CARD_ANSWER = "Answer…";
-
-/** What a phone says when a yes or Not now from the alert did not go through. */
-export const ASK_CARD_FAILED = { title: "Couldn't answer from the alert", body: "Open FamilyFi to answer." };
+export function askCardCopy({ t }: Words) {
+  return {
+    /** The alert's other two buttons: the answer sheet in the app, and Not now. */
+    another: t("alerts.cardAnother"),
+    notNow: t("alerts.cardNotNow"),
+    /** Beside Not now with no length to allow: the app's answer sheet. */
+    answer: t("alerts.cardAnswer"),
+    /** What a phone says when a yes or Not now from the alert did not go through. */
+    failed: { title: t("alerts.cardFailed"), body: t("alerts.openToAnswer") },
+  } as const;
+}
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-export function askCard(data: Partial<AskData>, timeZone: string, now: Date, words: Words = ENGLISH): AskCard {
+export function askCard(data: Partial<AskData>, timeZone: string, now: Date, words: Words): AskCard {
+  const { t } = words;
   const name = text(data.n);
-  const who = name ?? "Your child";
-  // Inside a sentence.
-  const them = name ?? "your child";
   const thing = text(data.t);
   const minutes = typeof data.m === "number" && Number.isInteger(data.m) && data.m > 0 ? data.m : null;
-  const allow = minutes ? `Allow ${minutesText(minutes, words)}` : null;
+  const length = minutes ? minutesText(minutes, words) : null;
+  const allow = length ? t("alerts.cardAllow", { length }) : null;
   const end = typeof data.e === "number" && Number.isFinite(data.e) ? data.e * 1000 : null;
   if (data.a === "pause") {
     // A pause that ends before the length runs out is only ended, which the sheet offers as Unblock: the app answers.
-    const fits = minutes !== null && (end === null || now.getTime() + minutes * 60_000 < end);
+    const fits = length !== null && (end === null || now.getTime() + minutes! * 60_000 < end);
+    const yes = () => {
+      if (thing) return t("alerts.cardYesUnblocks", { thing, length: length! });
+      return name ? t("alerts.cardYesUnpauses", { name, length: length! }) : t("alerts.cardYesUnpausesUnnamed", { length: length! });
+    };
     return {
       sign: "pause",
-      line: thing ? `${thing} is blocked` : name ? `${name} is paused` : "Paused",
-      title: thing ? `${who} asked to unblock ${thing}` : `${who} asked to be unpaused`,
-      asked: minutes ? `for ${minutesText(minutes, words)}` : null,
-      body: fits ? `Yes ${thing ? `unblocks ${thing}` : `unpauses ${them}`} for ${minutesText(minutes!, words)}.` : "Open FamilyFi to answer.",
+      line: thing ? t("alerts.cardBlocked", { thing }) : name ? t("alerts.cardPausedNamed", { name }) : t("alerts.cardPaused"),
+      title: askedToUnblock(name, thing, null, words),
+      asked: length ? t("alerts.cardAskedLength", { length }) : null,
+      body: fits ? yes() : t("alerts.openToAnswer"),
       allow: fits ? allow : null,
     };
   }
   const rule = text(data.r);
   const from = typeof data.w === "number" && Number.isFinite(data.w) ? new Date(data.w * 1000) : null;
-  const line = rule && from ? `${rule} ${from.getTime() > now.getTime() ? "starts" : "started"} at ${formatShortClock(from, timeZone, words)}` : (rule ?? "More time");
+  const window = () => {
+    if (!rule || !from) return rule ?? t("alerts.cardMoreTime");
+    const time = formatShortClock(from, timeZone, words);
+    return from.getTime() > now.getTime() ? t("alerts.cardStarts", { rule, time }) : t("alerts.cardStarted", { rule, time });
+  };
   // A yes for the length asked counts from the window's start, or from now once it is on, as the
   // answer counts it (askableWindows). The server sends the start only for a window still to come, and
   // with neither start nor end (an older server) the card can't tell.
@@ -84,12 +88,18 @@ export function askCard(data: Partial<AskData>, timeZone: string, now: Date, wor
   const back = minutes && base !== null ? base + minutes * 60_000 : null;
   // Past the window's end the sheet offers Until it ends instead, as the server caps it: the app answers.
   const until = back !== null && (end === null || back <= end) ? formatShortClock(new Date(back), timeZone, words) : null;
+  const yes = (time: string) => {
+    // The server always names the rule an ask is about.
+    if (thing) return t("alerts.cardYesLifts", { rule: String(rule), thing, time });
+    return name ? t("alerts.cardYesGives", { name, time }) : t("alerts.cardYesGivesUnnamed", { time });
+  };
   return {
     sign: (rule && windowSign(rule)) || "clock",
-    line,
-    title: thing ? `${who} asked for more time on ${thing}` : `${who} asked for`,
-    asked: minutes ? lengthText(minutes, words) : thing ? null : "more time",
-    body: until ? (thing ? `Yes lifts ${rule} on ${thing} until ${until}.` : `Yes gives ${them} until ${until}.`) : "Open FamilyFi to answer.",
+    line: window(),
+    // The card draws the length asked on the line under this one.
+    title: thing ? askedForMoreOn(name, thing, words) : name ? t("alerts.cardAskedFor", { name }) : t("alerts.cardAskedForUnnamed"),
+    asked: minutes ? lengthText(minutes, words) : thing ? null : t("alerts.cardAskedMoreTime"),
+    body: until ? yes(until) : t("alerts.openToAnswer"),
     allow: until ? allow : null,
   };
 }

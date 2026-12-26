@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { ENGLISH } from "@/i18n/words";
 import vectors from "../fixtures/alert-vectors.json";
 import { alertText } from "@/lib/alert-copy";
 import type { AlertEnvelope } from "@/lib/alert-kinds";
@@ -53,7 +54,7 @@ describe("alert payload", () => {
       expect(encryptAlert(key, vector.envelope as AlertEnvelope, Buffer.from(vector.nonce, "hex")), vector.name).toBe(vector.ciphertext);
       const opened = decryptAlert(key, vector.ciphertext);
       expect(opened, vector.name).toEqual(vector.envelope);
-      expect(alertText(opened.k, opened.d), vector.name).toEqual(vector.text);
+      expect(alertText(opened.k, opened.d, ENGLISH), vector.name).toEqual(vector.text);
     }
   });
 });

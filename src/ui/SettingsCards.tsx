@@ -7,7 +7,7 @@ import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
 import { HOUSE_RADIUS_DEFAULT_METERS, asksCardCopy, houseAreaChanged, houseAreaCopy, houseWifiLine, routeLookupCopy, settingsCopy, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
-import { ALERTS_CARD_COPY } from "@/lib/alert-copy";
+import { alertsCardCopy } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole, setRouteLookup } from "@/lib/settings-writes";
 import type { HouseArea } from "@/lib/house-area";
 import type { Account, Group, UnifiSettings } from "@/lib/types";
@@ -288,7 +288,7 @@ export function AlertsCard({
 }) {
   const ui = useUI();
   const text = useText();
-  const COPY = ALERTS_CARD_COPY;
+  const COPY = alertsCardCopy(useWords());
   return (
     <Card title={COPY.title} testID="settings-alerts">
       <View style={styles.alertsBody}>
