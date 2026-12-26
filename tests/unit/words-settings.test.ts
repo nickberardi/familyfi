@@ -219,6 +219,8 @@ describe("Diagnostics", () => {
     expect(formatLoad(gateway, german)).toBe("0,62 / 0,50 / —");
     expect(requestFigure("perMinute", requests, german).value).toBe("12,4");
     expect(requestFigure("perMinute", { ...requests, total: 10_000 }, ENGLISH).value).toBe("2000.0");
+    // 21 in an hour is 0.35 a minute, which has always rounded down.
+    expect(requestFigure("perMinute", { ...requests, total: 21, windowSec: 3600 }, ENGLISH).value).toBe("0.3");
   });
 });
 
