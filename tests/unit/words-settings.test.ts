@@ -294,7 +294,7 @@ const DETAILS: Record<CheckupCheck, CheckupDetails[]> = {
   sonos_mdns: [{ devices: twoDevices.slice(1), networks: twoNetworks }, { devices: twoDevices, networks: twoNetworks }],
   casting_mdns: [{ devices: twoDevices.slice(1), networks: twoNetworks }, { devices: twoDevices, networks: twoNetworks }],
   dns_override: [{ networks: twoNetworks.slice(0, 1) }],
-  smart_home_wifi: [{ wifis: twoWifis.slice(1) }],
+  smart_home_wifi: [{ wifis: twoWifis.slice(1) }, {}],
   unmanaged_networks: [{ networks: twoNetworks.slice(0, 1) }, { networks: twoNetworks }],
   update_tag: [{ updateTag: "nxt" }],
   update_available: [{ currentVersion: "0.5.1", latestVersion: "0.6.0" }],
@@ -342,6 +342,27 @@ describe("Checkup", () => {
     ]);
   });
 
+  it("tells the language how many settings or servers a sentence names", () => {
+    const other = wordsWith({
+      checkupMulticastSeen_one: "{{wifi}}: {{settings}} ist an.",
+      checkupMulticastSeen_other: "{{wifi}}: {{settings}} sind an.",
+      checkupDnsWhy_one: "{{servers}} ist",
+      checkupDnsWhy_other: "{{servers}} sind",
+    });
+    const seen = (...settings: string[]) => checkupCopy({ check: "wifi_multicast", details: { wifis: [{ id: "w", name: "Home", settings }] } }, other).seen;
+    expect([seen("client_isolation"), seen("multicast_to_unicast", "client_isolation")]).toEqual(["Home: Client Device Isolation ist an.", "Home: Multicast to Unicast and Client Device Isolation sind an."]);
+    const why = (...dnsServers: string[]) => checkupCopy({ check: "dns_override", details: { networks: [{ id: "n", name: "LAN", dnsServers }] } }, other).why;
+    expect([why("10.1.2.3"), why("10.1.2.3", "10.1.2.4")]).toEqual(["10.1.2.3 ist", "10.1.2.3 and 10.1.2.4 sind"]);
+  });
+
+  it("starts a sentence about an unnamed Wi-Fi as it always has", () => {
+    expect(checkupCopy({ check: "smart_home_wifi", details: { wifis: [] } }, ENGLISH)).toMatchObject({
+      title: "A Wi-Fi may not work for smart-home devices",
+      seen: "It has Things devices on it, with .",
+      fix: ["UniFi Network → Settings → WiFi → the Wi-Fi → turn on 2.4 GHz, or use WPA2/WPA3."],
+    });
+  });
+
   it("saves findings in one order, whoever reads them", () => {
     // Swedish sorts Å and Ä after Z; what is saved always sorts as English does.
     const names = ["Zoe", "Åsa", "Ben", "Ärla"].map((name, index) => ({ ...drift({ rule: { id: `r${index}`, name } }) }));
@@ -374,6 +395,12 @@ describe("Categories", () => {
       expect(detail.removeMessage({ block: "on", source: "seed" }, label)).toBe(`Rules that block ${label} stop blocking it, and Checkup stops looking it up until you restore it.`);
       expect(deleteCategoryCopy({ label }, ENGLISH).title).toBe(`Delete ${label}?`);
     }
+  });
+
+  it("lets the language place the domain in a button's label", () => {
+    const { detail } = categoriesCopy(wordsWith({ categoryRestoreLabel: "{{domain}} wiederherstellen", categoryRemoveLabel: "{{domain}} entfernen" }));
+    expect([detail.restoreLabel("example.com"), detail.removeLabel("example.com")]).toEqual(["example.com wiederherstellen", "example.com entfernen"]);
+    expect(categoriesCopy(ENGLISH).detail.restoreLabel("example.com")).toBe("Restore example.com");
   });
 
   it("changes a verdict's word and never its colours", () => {

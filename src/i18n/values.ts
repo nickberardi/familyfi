@@ -1908,7 +1908,7 @@ export type EntryValues = {
   "settings.checkupPrivateWhy": Nothing;
   "settings.checkupShowOnDevices": Nothing;
   "settings.checkupMulticastTitle": Nothing;
-  "settings.checkupMulticastSeen": { wifi: Shown; settings: Shown };
+  "settings.checkupMulticastSeen": { count: number; wifi: Shown; settings: Shown };
   "settings.checkupMulticastWhy": Nothing;
   "settings.checkupMulticastFix": { wifi: Shown };
   "settings.checkupSonosMdnsTitle": Nothing;
@@ -1921,10 +1921,12 @@ export type EntryValues = {
   "settings.checkupCastingFix": { network: Shown };
   "settings.checkupDnsTitle": { network: Shown };
   "settings.checkupDnsSeen": { network: Shown; servers: Shown };
-  "settings.checkupDnsWhy": { servers: Shown };
+  "settings.checkupDnsWhy": { count: number; servers: Shown };
   "settings.checkupDnsFix": { network: Shown };
   "settings.checkupSmartTitle": { wifi: Shown };
   "settings.checkupSmartSeen": { wifi: Shown; settings: Shown };
+  "settings.checkupSmartTitleUnnamed": Nothing;
+  "settings.checkupSmartSeenUnnamed": { settings: Shown };
   "settings.checkupSmartWhy": Nothing;
   "settings.checkupSmartFix": { wifi: Shown };
   "settings.checkupUnmanagedOne": { network: Shown };
@@ -2105,6 +2107,7 @@ export type EntryValues = {
   "settings.categoryGateway": Nothing;
   "settings.categoryBlockLabel": { domain: Shown };
   "settings.categoryBlockFailed": Nothing;
+  "settings.categoryRestoreLabel": { domain: Shown };
   "settings.categoryRemoveLabel": { domain: Shown };
   "settings.categoryRemoveTitle": { domain: Shown };
   "settings.categoryRemoveConfirm": Nothing;

@@ -255,7 +255,7 @@ export function CategoryDetailContent({
               "accent",
               () => void run(() => patchCategoryDomains(request, category, domainListAfter(active, domain)), copy.restoreFailed, domain.block === "on"),
               `category-domain-restore-${domain.domain}`,
-              `${copy.restore} ${domain.domain}`,
+              copy.restoreLabel(domain.domain),
             )
           ) : (
             // The same row remove as a device's on Devices: a red ×, asked first.
