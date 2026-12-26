@@ -8,7 +8,7 @@ export async function GET(request: Request) {
     return new Response(spec, {
       headers: {
         "content-type": "application/yaml; charset=utf-8",
-        "cache-control": "private, no-store",
+        "cache-control": "private, no-store", // not shown: a header
       },
     });
   });

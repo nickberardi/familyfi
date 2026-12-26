@@ -70,7 +70,7 @@ Text that has moved out of the code lives in `src/i18n/<language>/<area>.json`, 
 - To add an area, import its English file in `src/i18n/words.ts` and list every language's file in `src/i18n/tables.ts`; list a new region there too.
 - After you update a translation, run `pnpm run i18n:accept de waits.off` with the keys you updated. It records the English they were made from in `src/i18n/fingerprints`. With no keys it accepts every German entry at once, so name them unless you have read them all.
 - `pnpm run i18n:check` names each translation that is missing, out of date or broken, and says when `values.ts` is out of date. The unit suite runs it too.
-- When a file's text has moved, add the file to `scripts/i18n/moved.json`. The check then fails on text written in it. The list only grows. Mark a literal that no one reads with `// not shown: <reason>` on its line (`{/* not shown: <reason> */}` in JSX); `scripts/i18n/literals.mjs` says what already counts as code. An app lists its own moved files and runs `check.mjs --root <app folder> --moved <file>`.
+- `scripts/i18n/moved.json` lists every file under `src/ui`, `src/components`, `src/lib` and `src/app` (outside `src/app/api`) that has text. The check fails on text written in one, and on a file with text that isn't listed: move its text and add it. Mark a literal that no one reads with `// not shown: <reason>` on its line (`{/* not shown: <reason> */}` in JSX); `scripts/i18n/literals.mjs` says what already counts as code. An app lists its own moved files and runs `check.mjs --root <app folder> --moved <file>`.
 - Native code reads the same text from generated files. Run `pnpm run i18n` after changing text they hold too.
 
 ## Design system and interactions

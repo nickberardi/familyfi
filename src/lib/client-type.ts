@@ -39,7 +39,7 @@ export const AGENT_SCOPE_VALUES = ["agent:full", "agent:rulesOnly", "agent:readO
 export type AgentScope = (typeof AGENT_SCOPE_VALUES)[number];
 
 /** Why remote access refused an agent with full access. */
-export const AGENT_REMOTE = "An agent with full access connects from the home network only. Away from home, connect it with Rules only or Read only.";
+export const AGENT_REMOTE = "An agent with full access connects from the home network only. Away from home, connect it with Rules only or Read only."; // not shown: written by the server, stage 3
 
 /**
  * Whether an agent with this scope may reach FamilyFi through remote access: a rules-only or
@@ -88,7 +88,7 @@ export function actsLikeAgent(clientType: string | null | undefined): boolean {
 }
 
 /** Why remote access refused Home Assistant. */
-export const HOME_ASSISTANT_REMOTE = "Home Assistant connects from the home network only.";
+export const HOME_ASSISTANT_REMOTE = "Home Assistant connects from the home network only."; // not shown: written by the server, stage 3
 
 /**
  * Whether a device connects from the home network only, never through remote access: Home

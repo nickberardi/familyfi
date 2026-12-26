@@ -2,7 +2,7 @@
  * base64url (RFC 4648 §5) without `Buffer` or `atob`, so it runs the same in the browser, on the
  * server and in the native app's JavaScript engine. Encoding never pads; decoding accepts padding.
  */
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; // not shown: an alphabet
 const LOOKUP = new Map([...ALPHABET].map((char, index) => [char, index]));
 
 export function base64UrlEncode(bytes: Uint8Array): string {

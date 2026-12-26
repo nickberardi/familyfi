@@ -47,7 +47,7 @@ function expectOne(root: string, ...parts: string[]) {
 describe("translation checks", () => {
   it("finds nothing wrong in this repository", () => {
     expect(problems(repoRoot)).toEqual([]);
-    // It reads every moved file, on a machine that may be busy.
+    // It reads every file that may hold text, on a machine that may be busy.
   }, 60_000);
 
   it("finds value types that no longer match the English, until they are written again", () => {
@@ -275,6 +275,23 @@ describe("translation checks", () => {
     fs.rmSync(file);
     expectOne(root, "src/lib/lengths.ts", "moved.json");
   });
+
+  it("finds a file with text that isn't listed as moved, but not the API's own or one with none", () => {
+    const root = copy();
+    const add = (name: string, source: string) => {
+      fs.mkdirSync(path.join(root, path.dirname(name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), source);
+    };
+    add("src/ui/Plain.tsx", 'export const plain = "timeout";\n');
+    add("src/ui/Marked.tsx", 'export const title = "FamilyFi"; // not shown: the product\'s name\n');
+    add("src/app/api/v1/new/route.ts", 'export const answer = "Try again later";\n');
+    expect(problems(root)).toEqual([]);
+    for (const name of ["src/ui/New.tsx", "src/components/deep/New.tsx", "src/app/new/page.tsx", "src/lib/new.ts"]) {
+      add(name, '\nexport const title = "Try again later";\n');
+      expectOne(root, `${name}:2`, "Try again later", "moved.json");
+      fs.rmSync(path.join(root, name));
+    }
+  }, 30_000);
 
   it("reads and records from the command line, with nothing else in its output", () => {
     const root = copy();

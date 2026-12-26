@@ -7,6 +7,6 @@ import { mcpServerSource } from "@/server/mcp-bundle";
  */
 export async function GET() {
   return new Response(new Uint8Array(await mcpServerSource()), {
-    headers: { "content-type": "text/javascript; charset=utf-8", "content-disposition": 'attachment; filename="familyfi-mcp.mjs"', "cache-control": "no-store" },
+    headers: { "content-type": "text/javascript; charset=utf-8", "content-disposition": 'attachment; filename="familyfi-mcp.mjs"', "cache-control": "no-store" }, // not shown: headers
   });
 }
