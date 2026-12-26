@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-
+import { ENGLISH } from "@/i18n/words";
 import type { GroupDay } from "@/lib/child-day";
-import { HEADS_UP_WORDS, headsUpBlocks, headsUpNotices, headsUpTimeline } from "@/lib/heads-up";
+import { headsUpWords, headsUpBlocks, headsUpNotices, headsUpTimeline } from "@/lib/heads-up";
+
+const HEADS_UP_WORDS = headsUpWords(ENGLISH);
 
 const ZONE = "America/New_York";
 // Monday 16 November 2026, 8 PM in New York (UTC-5).
@@ -38,7 +40,7 @@ describe("the heads-up before a block starts or ends", () => {
 
   it("says five minutes ahead when bedtime starts and when it ends, in the household's time", () => {
     const blocks = headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1);
-    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps");
+    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", undefined, ENGLISH);
     expect(notices.map(({ at, kind, title, body }) => ({ at: at.toISOString(), kind, title, body }))).toEqual([
       {
         at: "2026-11-17T01:55:00.000Z",
@@ -51,7 +53,7 @@ describe("the heads-up before a block starts or ends", () => {
   });
 
   it("speaks of the internet when the phone's apps are not covered", () => {
-    const notices = headsUpNotices(headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1), MONDAY_EVENING, ZONE, "internet");
+    const notices = headsUpNotices(headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1), MONDAY_EVENING, ZONE, "internet", undefined, ENGLISH);
     expect(notices.map((notice) => notice.body)).toEqual([
       "Save your game and finish your messages. Your internet pauses at 9 PM.",
       "Your internet is back at 7 AM.",
@@ -64,26 +66,26 @@ describe("the heads-up before a block starts or ends", () => {
     const blocks = headsUpBlocks(me({ windows: [bedtime({ by: "Nick", until: "2026-11-17T02:30:00Z" })] }), now, 1);
     expect(blocks[0]).toMatchObject({ name: "Bedtime", afterExtraTime: true });
     expect(blocks[0]!.from.toISOString()).toBe("2026-11-17T02:30:00.000Z");
-    const [first] = headsUpNotices(blocks, now, ZONE, "apps");
+    const [first] = headsUpNotices(blocks, now, ZONE, "apps", undefined, ENGLISH);
     expect(first).toMatchObject({ kind: "start", title: "Your extra time ends in 5 minutes", body: "Bedtime is back on. Your apps pause at 9:30 PM." });
   });
 
   it("gives every notice a title by the clock, for a phone that posts it late", () => {
-    const notices = headsUpNotices(headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1), MONDAY_EVENING, ZONE, "apps");
+    const notices = headsUpNotices(headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1), MONDAY_EVENING, ZONE, "apps", undefined, ENGLISH);
     expect(notices.map((notice) => notice.lateTitle)).toEqual(["Bedtime starts at 9 PM", "Bedtime ends at 7 AM"]);
     const now = new Date("2026-11-17T02:10:00Z");
     const extra = headsUpBlocks(me({ windows: [bedtime({ by: "Nick", until: "2026-11-17T02:30:00Z" })] }), now, 1);
-    expect(headsUpNotices(extra, now, ZONE, "apps")[0]!.lateTitle).toBe("Your extra time ends at 9:30 PM");
+    expect(headsUpNotices(extra, now, ZONE, "apps", undefined, ENGLISH)[0]!.lateTitle).toBe("Your extra time ends at 9:30 PM");
     const paused = headsUpBlocks(me({ pause: { by: "Nick", until: "2026-11-17T01:30:00Z" } }), MONDAY_EVENING, 1);
-    expect(headsUpNotices(paused, MONDAY_EVENING, ZONE, "apps")[0]!.lateTitle).toBe("Your pause ends at 8:30 PM");
+    expect(headsUpNotices(paused, MONDAY_EVENING, ZONE, "apps", undefined, ENGLISH)[0]!.lateTitle).toBe("Your pause ends at 8:30 PM");
   });
 
   it("comes as long before as the household chose, and not at all when it is off", () => {
     const blocks = headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1);
-    const [first] = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", 10);
+    const [first] = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", 10, ENGLISH);
     expect(first).toMatchObject({ title: "Bedtime starts in 10 minutes" });
     expect(first!.at.toISOString()).toBe("2026-11-17T01:50:00.000Z");
-    expect(headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", 0)).toEqual([]);
+    expect(headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", 0, ENGLISH)).toEqual([]);
   });
 
   it("tells the end of a pause's break, and the pause's own end after it", () => {
@@ -93,7 +95,7 @@ describe("the heads-up before a block starts or ends", () => {
     expect(blocks).toHaveLength(1);
     expect(blocks[0]).toMatchObject({ name: "Paused", pause: true, afterExtraTime: true, to: new Date("2026-11-17T02:00:00Z") });
     expect(blocks[0]!.from.toISOString()).toBe("2026-11-17T01:30:00.000Z");
-    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps");
+    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", undefined, ENGLISH);
     expect(notices.map(({ kind, title, body }) => [kind, title, body])).toEqual([
       ["start", "Your extra time ends in 5 minutes", "Your pause is back on. Your apps pause at 8:30 PM."],
       ["end", "Your pause ends in 5 minutes", "Your apps are back at 9 PM."],
@@ -102,13 +104,13 @@ describe("the heads-up before a block starts or ends", () => {
 
   it("gives nothing for a start already passed, and only the end of a pause", () => {
     const blocks = headsUpBlocks(me({ pause: { by: "Nick", until: "2026-11-17T01:30:00Z" } }), MONDAY_EVENING, 1);
-    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps");
+    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", undefined, ENGLISH);
     expect(notices.map(({ kind, title }) => [kind, title])).toEqual([["end", "Your pause ends in 5 minutes"]]);
   });
 
   it("gives no notice for a change less than five minutes away", () => {
     const now = new Date("2026-11-17T01:57:00Z");
-    const notices = headsUpNotices(headsUpBlocks(me({ windows: [bedtime()] }), now, 1), now, ZONE, "apps");
+    const notices = headsUpNotices(headsUpBlocks(me({ windows: [bedtime()] }), now, 1), now, ZONE, "apps", undefined, ENGLISH);
     expect(notices.map((notice) => notice.kind)).toEqual(["end"]);
   });
 
@@ -118,14 +120,14 @@ describe("the heads-up before a block starts or ends", () => {
     expect(blocks[0]).toMatchObject({ name: "Paused", pause: true, endName: "Bedtime", endPause: false });
     expect(blocks[0]!.to?.toISOString()).toBe("2026-11-17T12:00:00.000Z");
     // It ends as Bedtime, not as the pause that was over at 9:30 PM.
-    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps");
+    const notices = headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", undefined, ENGLISH);
     expect(notices.map((notice) => notice.title)).toEqual(["Bedtime ends in 5 minutes"]);
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ from, title, pause }) => [from.toISOString(), title, pause])).toEqual([
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, undefined, ENGLISH).map(({ from, title, pause }) => [from.toISOString(), title, pause])).toEqual([
       ["2026-11-17T01:00:00.000Z", "Paused", true],
       ["2026-11-17T02:30:00.000Z", "Bedtime", false],
       ["2026-11-17T12:00:00.000Z", "Not blocked", false],
     ]);
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map((entry) => entry.short)).toEqual(["Bedtime ends in", "Bedtime ends in", "Not blocked · Nothing planned"]);
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, undefined, ENGLISH).map((entry) => entry.short)).toEqual(["Bedtime ends in", "Bedtime ends in", "Not blocked · Nothing planned"]);
   });
 
   it("names a chain of blocks by the pause until it ends, then by what ends the chain", () => {
@@ -133,7 +135,7 @@ describe("the heads-up before a block starts or ends", () => {
     const day = me({ pause: { by: "Nick", until: "2026-11-17T02:30:00Z" }, windows: [homework, { ...bedtime(), start: "22:00" }] });
     const blocks = headsUpBlocks(day, MONDAY_EVENING, 1);
     expect(blocks).toHaveLength(1);
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ from, title }) => [from.toISOString(), title])).toEqual([
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, undefined, ENGLISH).map(({ from, title }) => [from.toISOString(), title])).toEqual([
       ["2026-11-17T01:00:00.000Z", "Paused"],
       ["2026-11-17T02:30:00.000Z", "Bedtime"],
       ["2026-11-17T12:00:00.000Z", "Not blocked"],
@@ -142,7 +144,7 @@ describe("the heads-up before a block starts or ends", () => {
 
   it("gives the widget what comes next, then what is under way, then open", () => {
     const blocks = headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1);
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ from, blocked, title, line, until, ask }) => [from.toISOString(), blocked, title, line, until?.toISOString() ?? null, ask])).toEqual([
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, undefined, ENGLISH).map(({ from, blocked, title, line, until, ask }) => [from.toISOString(), blocked, title, line, until?.toISOString() ?? null, ask])).toEqual([
       ["2026-11-17T01:00:00.000Z", false, "Bedtime", "Starts at 9 PM", "2026-11-17T02:00:00.000Z", true],
       ["2026-11-17T02:00:00.000Z", true, "Bedtime", "Ends at 7 AM", "2026-11-17T12:00:00.000Z", false],
       ["2026-11-17T12:00:00.000Z", false, "Not blocked", "Nothing planned", null, false],
@@ -151,19 +153,19 @@ describe("the heads-up before a block starts or ends", () => {
 
   it("says the widget is not up to date when the plan runs out and windows go on", () => {
     const blocks = headsUpBlocks(me({ windows: [bedtime()] }), MONDAY_EVENING, 1);
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, true).at(-1)).toMatchObject({ title: HEADS_UP_WORDS.unknownTitle, line: HEADS_UP_WORDS.unknownLine, until: null, unknown: true });
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).at(-1)).toMatchObject({ title: "Not blocked", unknown: false });
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, true, ENGLISH).at(-1)).toMatchObject({ title: HEADS_UP_WORDS.unknownTitle, line: HEADS_UP_WORDS.unknownLine, until: null, unknown: true });
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, undefined, ENGLISH).at(-1)).toMatchObject({ title: "Not blocked", unknown: false });
   });
 
   it("offers no ask on a countdown to the end of extra time", () => {
     const now = new Date("2026-11-17T02:10:00Z");
     const blocks = headsUpBlocks(me({ windows: [bedtime({ by: "Nick", until: "2026-11-17T02:30:00Z" })] }), now, 1);
-    expect(headsUpTimeline(blocks, now, ZONE)[0]).toMatchObject({ blocked: false, title: "Bedtime", ask: false });
+    expect(headsUpTimeline(blocks, now, ZONE, undefined, ENGLISH)[0]).toMatchObject({ blocked: false, title: "Bedtime", ask: false });
   });
 
   it("stops the widget at a block with no end", () => {
     const blocks = headsUpBlocks(me({ pause: { by: "Nick", until: null }, windows: [bedtime()] }), MONDAY_EVENING, 1);
-    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE).map(({ blocked, title, line }) => [blocked, title, line])).toEqual([[true, "Paused", "No end time"]]);
-    expect(headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps")).toEqual([]);
+    expect(headsUpTimeline(blocks, MONDAY_EVENING, ZONE, undefined, ENGLISH).map(({ blocked, title, line }) => [blocked, title, line])).toEqual([[true, "Paused", "No end time"]]);
+    expect(headsUpNotices(blocks, MONDAY_EVENING, ZONE, "apps", undefined, ENGLISH)).toEqual([]);
   });
 });

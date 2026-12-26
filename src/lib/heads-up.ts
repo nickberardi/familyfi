@@ -1,7 +1,7 @@
-import { ENGLISH, type Words } from "@/i18n/words";
+import type { Words } from "@/i18n/words";
 import { minutesText } from "@/lib/alert-copy";
 import { formatShortClock } from "@/lib/clock";
-import { ASK_FOR_MORE_TIME, NO_END_TIME, type GroupDay } from "@/lib/child-day";
+import { askForMoreTime, noEndTime, type GroupDay } from "@/lib/child-day";
 import { nextWindowStart, windowEndsAt } from "@/lib/rule-windows";
 import { ASK_AHEAD_MINUTES } from "@/lib/rules";
 
@@ -30,27 +30,30 @@ export const HEADS_UP_DAYS = 7;
  * The words the countdown and the widget draw around familyfi's lines, in one place so iPhone,
  * Android and the Watch say the same (docs/design.md, "The heads-up before a block").
  */
-export const HEADS_UP_WORDS = {
-  /** The countdown's button, before a block a person can ask about; the day's own ask button says the same. */
-  ask: ASK_FOR_MORE_TIME,
-  /** The countdown once its block has started, until the phone takes it down. */
-  started: "Started",
-  /** The widget's label over what is under way, and over what comes next. */
-  now: "Now",
-  next: "Next",
-  /** Android's notification settings: the notices' channel and the countdown's, each with what it is for. */
-  noticesChannel: "Before a block",
-  noticesChannelAbout: "Before a block starts or ends.",
-  countdownChannel: "Block countdown",
-  countdownChannelAbout: "Counts down to a block's start.",
-  /** The widget once its plan has run out, or before the phone ever planned: it can't say what is next. */
-  unknownTitle: "Not up to date",
-  unknownLine: "Open FamilyFi Me to update",
-} as const;
+export function headsUpWords(words: Words) {
+  const { t } = words;
+  return {
+    /** The countdown's button, before a block a person can ask about; the day's own ask button says the same. */
+    ask: askForMoreTime(words),
+    /** The countdown once its block has started, until the phone takes it down. */
+    started: t("child.headsUpStarted"),
+    /** The widget's label over what is under way, and over what comes next. */
+    now: t("child.headsUpNow"),
+    next: t("child.headsUpNext"),
+    /** Android's notification settings: the notices' channel and the countdown's, each with what it is for. */
+    noticesChannel: t("child.headsUpNotices"),
+    noticesChannelAbout: t("child.headsUpNoticesAbout"),
+    countdownChannel: t("child.headsUpCountdown"),
+    countdownChannelAbout: t("child.headsUpCountdownAbout"),
+    /** The widget once its plan has run out, or before the phone ever planned: it can't say what is next. */
+    unknownTitle: t("child.headsUpUnknown"),
+    unknownLine: t("child.headsUpUnknownLine"),
+  } as const;
+}
 
 /** One block on the phone's plan. */
 export type HeadsUpBlock = {
-  /** "Bedtime", the window's name; "Paused" for the group's pause; an always-on rule's name. */
+  /** "Bedtime", the window's name; an always-on rule's name; for the group's pause always `PAUSE_NAME`, never shown. */
   name: string;
   /** Whether it is the group's pause, which a parent set, not a schedule. */
   pause: boolean;
@@ -120,8 +123,13 @@ export function headsUpBlocks(day: GroupDay, now: Date, days: number = HEADS_UP_
   }));
 }
 
-/** A pause is named as the day names it (docs/design.md): "Paused". */
-const PAUSE_NAME = "Paused";
+/** What a pause's block holds for a name, in every language: `shownName` says it. */
+const PAUSE_NAME = "Paused"; // not shown: a block's `pause` says it is one
+
+/** A block's name as shown; a pause is named as the day names it (docs/design.md): "Paused". */
+function shownName(name: string, pause: boolean, { t }: Words): string {
+  return pause ? t("child.dayPaused") : name;
+}
 
 /** What the heads-up says is stopping: "your apps" with Screen Time on, "your internet" otherwise. */
 export type HeadsUpVoice = "apps" | "internet";
@@ -148,8 +156,8 @@ export function headsUpNotices(
   now: Date,
   timeZone: string,
   voice: HeadsUpVoice,
-  minutes: number = HEADS_UP_LEAD_MINUTES,
-  words: Words = ENGLISH,
+  minutes: number | undefined = HEADS_UP_LEAD_MINUTES,
+  words: Words,
 ): HeadsUpNotice[] {
   if (minutes <= 0) return [];
   const lead = minutes * 60_000;
@@ -169,23 +177,32 @@ export function headsUpNotices(
 type NoticeWords = { title: string; lateTitle: string; body: string };
 
 function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number, words: Words): NoticeWords {
-  const lead = minutesText(minutes, words);
-  const at = formatShortClock(block.from, timeZone, words);
-  const stops = voice === "apps" ? `Your apps pause at ${at}.` : `Your internet pauses at ${at}.`;
+  const { t } = words;
+  const length = minutesText(minutes, words);
+  const time = formatShortClock(block.from, timeZone, words);
+  const apps = voice === "apps";
+  const name = shownName(block.name, block.pause, words);
   if (block.afterExtraTime) {
     // A pause's break ends as the pause: "Your pause is back on."
-    const back = block.pause ? "Your pause" : block.name;
-    return { title: `Your extra time ends in ${lead}`, lateTitle: `Your extra time ends at ${at}`, body: `${back} is back on. ${stops}` };
+    const body = block.pause
+      ? t(apps ? "child.headsUpPauseBackApps" : "child.headsUpPauseBackInternet", { time })
+      : t(apps ? "child.headsUpBlockBackApps" : "child.headsUpBlockBackInternet", { block: name, time });
+    return { title: t("child.headsUpExtraEndsIn", { length }), lateTitle: t("child.headsUpExtraEndsAt", { time }), body };
   }
-  return { title: `${block.name} starts in ${lead}`, lateTitle: `${block.name} starts at ${at}`, body: `Save your game and finish your messages. ${stops}` };
+  return {
+    title: t("child.headsUpStartsIn", { block: name, length }),
+    lateTitle: t("child.headsUpStartsAt", { block: name, time }),
+    body: t(apps ? "child.headsUpAppsPause" : "child.headsUpInternetPauses", { time }),
+  };
 }
 
 function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, minutes: number, words: Words): NoticeWords {
-  const lead = minutesText(minutes, words);
-  const at = formatShortClock(block.to!, timeZone, words);
-  const back = voice === "apps" ? `Your apps are back at ${at}.` : `Your internet is back at ${at}.`;
-  if (block.endPause) return { title: `Your pause ends in ${lead}`, lateTitle: `Your pause ends at ${at}`, body: back };
-  return { title: `${block.endName} ends in ${lead}`, lateTitle: `${block.endName} ends at ${at}`, body: back };
+  const { t } = words;
+  const length = minutesText(minutes, words);
+  const time = formatShortClock(block.to!, timeZone, words);
+  const body = t(voice === "apps" ? "child.headsUpAppsBack" : "child.headsUpInternetBack", { time });
+  if (block.endPause) return { title: t("child.headsUpPauseEndsIn", { length }), lateTitle: t("child.headsUpPauseEndsAt", { time }), body };
+  return { title: t("child.headsUpEndsIn", { block: block.endName, length }), lateTitle: t("child.headsUpEndsAt", { block: block.endName, time }), body };
 }
 
 /**
@@ -227,39 +244,34 @@ export type HeadsUpEntry = {
  * `recurs` (the group has scheduled windows) blocks go on past the plan, so the last entry says the
  * widget is not up to date rather than "Nothing planned".
  */
-export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: string, recurs = false, words: Words = ENGLISH): HeadsUpEntry[] {
-  const entries: (Omit<HeadsUpEntry, "short"> & { short?: string })[] = [];
+export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: string, recurs: boolean | undefined = false, words: Words): HeadsUpEntry[] {
+  const { t } = words;
+  const entries: HeadsUpEntry[] = [];
+  const endsIn = (name: string, pause: boolean) => (pause ? t("child.headsUpShortPauseEnds") : t("child.headsUpShortEnds", { block: name }));
   let at = now;
   for (const block of blocks) {
     if (block.from.getTime() > at.getTime()) {
-      entries.push({ from: at, blocked: false, title: block.name, line: `Starts at ${formatShortClock(block.from, timeZone, words)}`, until: block.from, name: block.name, ask: !block.pause && !block.afterExtraTime, pause: block.pause, unknown: false });
+      const name = shownName(block.name, block.pause, words);
+      const line = t("child.headsUpLineStarts", { time: formatShortClock(block.from, timeZone, words) });
+      const short = block.pause ? t("child.headsUpShortPauseStarts") : t("child.headsUpShortStarts", { block: name });
+      entries.push({ from: at, blocked: false, title: name, line, until: block.from, name, ask: !block.pause && !block.afterExtraTime, short, pause: block.pause, unknown: false });
     }
     const from = block.from.getTime() > at.getTime() ? block.from : at;
-    const line = block.to ? `Ends at ${formatShortClock(block.to, timeZone, words)}` : NO_END_TIME;
+    const line = block.to ? t("child.headsUpLineEnds", { time: formatShortClock(block.to, timeZone, words) }) : noEndTime(words);
+    const under = (since: Date, name: string, pause: boolean, short: string): HeadsUpEntry => ({ from: since, blocked: true, title: name, line, until: block.to, name, ask: false, short, pause, unknown: false });
     // A pause that ran into Bedtime is told as the pause until it is over, then as Bedtime.
     const switchAt = block.switchAt && block.switchAt.getTime() > from.getTime() ? block.switchAt : null;
     // Its one line names what ends it: the pause is over before then, so "Your pause ends in 11 hr" would be wrong.
-    if (switchAt) entries.push({ from, blocked: true, title: block.name, line, until: block.to, name: block.name, ask: false, pause: block.pause, unknown: false, short: block.endPause ? "Your pause ends in" : `${block.endName} ends in` });
-    const title = block.switchAt ? block.endName : block.name;
-    entries.push({ from: switchAt ?? from, blocked: true, title, line, until: block.to, name: title, ask: false, pause: block.switchAt ? block.endPause : block.pause, unknown: false });
-    if (!block.to) return entries.map(withShort);
+    if (switchAt) entries.push(under(from, shownName(block.name, block.pause, words), block.pause, endsIn(block.endName, block.endPause)));
+    const pause = block.switchAt ? block.endPause : block.pause;
+    const name = shownName(block.switchAt ? block.endName : block.name, pause, words);
+    entries.push(under(switchAt ?? from, name, pause, block.to ? endsIn(name, pause) : `${name} · ${line}`));
+    if (!block.to) return entries;
     at = block.to;
   }
-  entries.push(
-    recurs
-      ? { from: at, blocked: false, title: HEADS_UP_WORDS.unknownTitle, line: HEADS_UP_WORDS.unknownLine, until: null, name: null, ask: false, pause: false, unknown: true }
-      : { from: at, blocked: false, title: OPEN_TITLE, line: "Nothing planned", until: null, name: null, ask: false, pause: false, unknown: false },
-  );
-  return entries.map(withShort);
+  const { unknownTitle, unknownLine } = headsUpWords(words);
+  // Nothing blocks: the words FamilyFi Me's day uses, never "Open", which a child reads as nothing.
+  const [title, line] = recurs ? [unknownTitle, unknownLine] : [t("child.dayNotBlocked"), t("child.headsUpNothingPlanned")];
+  entries.push({ from: at, blocked: false, title, line, until: null, name: null, ask: false, short: `${title} · ${line}`, pause: false, unknown: recurs });
+  return entries;
 }
-
-/** The one-line widget's words for an entry (`HeadsUpEntry.short`). */
-function withShort(entry: Omit<HeadsUpEntry, "short"> & { short?: string }): HeadsUpEntry {
-  if (entry.short) return { ...entry, short: entry.short };
-  if (!entry.until) return { ...entry, short: `${entry.title} · ${entry.line}` };
-  if (!entry.blocked) return { ...entry, short: `${entry.title} starts in` };
-  return { ...entry, short: entry.pause ? "Your pause ends in" : `${entry.title} ends in` };
-}
-
-/** Nothing blocks: the words FamilyFi Me's day uses, never "Open", which a child reads as nothing. */
-const OPEN_TITLE = "Not blocked";
