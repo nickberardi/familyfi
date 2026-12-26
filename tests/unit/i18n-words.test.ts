@@ -9,6 +9,7 @@ import enDevices from "@/i18n/en/devices.json";
 import enGroups from "@/i18n/en/groups.json";
 import enLengths from "@/i18n/en/lengths.json";
 import enRules from "@/i18n/en/rules.json";
+import enSettings from "@/i18n/en/settings.json";
 import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
@@ -16,7 +17,7 @@ import { tableFor, wordsFor } from "@/i18n/tables";
 import { createWords, ENGLISH, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { child: enChild, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, time: enTime, waits: enWaits };
+const english = { child: enChild, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, time: enTime, waits: enWaits };
 const german = { lengths: deLengths, waits: deWaits };
 
 /** `t` as a caller without types has it. */

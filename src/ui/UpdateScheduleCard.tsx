@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { errorNotice, type ApiRequest, type ErrorNotice } from "@/lib/api-client";
 import type { UpdateSettings } from "@/lib/types";
-import { UPDATE_COPY as COPY, updateScheduleLine } from "@/lib/update-copy";
+import { updateCopy, updateScheduleLine } from "@/lib/update-copy";
 import { saveUpdateSchedule } from "@/lib/update-writes";
 import { toggleProbeDay } from "@/lib/upstream";
 
@@ -32,6 +32,7 @@ export function UpdateScheduleCard({
   section?: boolean;
 }) {
   const words = useWords();
+  const COPY = updateCopy(words);
   const ui = useUI();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorNotice | null>(null);

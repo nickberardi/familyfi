@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { DIAGNOSTICS_COPY as COPY, checkedAgo, formatLoad, formatPercent, formatUptime, loadTone, requestFigures, requestWindow, splitDevices } from "@/lib/diagnostics-copy";
+import { linkParts } from "@/i18n/format";
+import { useWords } from "@/i18n/WordsProvider";
+import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, loadTone, requestFigure, requestWindow, splitDevices } from "@/lib/diagnostics-copy";
 import type { GatewayDeviceHealth, GatewayHealth } from "@/lib/types";
 
 import { Button } from "./Button";
@@ -62,6 +64,8 @@ export function GatewayLoadCard({
   onCheck: () => void;
   now?: Date;
 }) {
+  const words = useWords();
+  const COPY = diagnosticsCopy(words);
   const text = useText();
   const gateway = health?.devices ? splitDevices(health.devices).gateway : null;
   const problem = error || health?.devicesError;
@@ -73,7 +77,9 @@ export function GatewayLoadCard({
   ) : (
     COPY.gateway
   );
-  const sub = health ? `${COPY.yourGateway} · ${checkedAgo(health.checkedAt, now)}` : checking ? COPY.checking : undefined;
+  const sub = health ? `${COPY.yourGateway} · ${checkedAgo(health.checkedAt, now, words)}` : checking ? COPY.checking : undefined;
+  const load = gateway ? linkParts(words.t("settings.diagnosticsLoad", { load: formatLoad(gateway, words) })) : null;
+  const up = gateway ? linkParts(words.t("settings.diagnosticsUp", { length: formatUptime(gateway.uptimeSec, words) })) : null;
   return (
     <Card
       title={title}
@@ -96,17 +102,21 @@ export function GatewayLoadCard({
             ].map((figure) => (
               <View key={figure.label} style={styles.figure}>
                 <Text style={text(14, 20, "muted")}>{figure.label}</Text>
-                <Text style={[text(34, 42, "ink"), styles.big]}>{formatPercent(figure.value)}</Text>
+                <Text style={[text(34, 42, "ink"), styles.big]}>{formatPercent(figure.value, words)}</Text>
                 <Meter percent={figure.value} />
               </View>
             ))}
           </View>
           <View style={styles.facts}>
             <Text style={text(14, 20, "muted")}>
-              {COPY.load} <Text style={[text(14, 20, "ink"), { fontFamily: MONO }]}>{formatLoad(gateway)}</Text>
+              {load?.before}
+              <Text style={[text(14, 20, "ink"), { fontFamily: MONO }]}>{load?.link}</Text>
+              {load?.after}
             </Text>
             <Text style={text(14, 20, "muted")}>
-              {COPY.up} <Text style={text(14, 20, "ink")}>{formatUptime(gateway.uptimeSec)}</Text>
+              {up?.before}
+              <Text style={text(14, 20, "ink")}>{up?.link}</Text>
+              {up?.after}
             </Text>
           </View>
         </View>
@@ -117,6 +127,8 @@ export function GatewayLoadCard({
 
 /** Every UniFi device but the gateway, one row each with its CPU and memory. Nothing when there are none. */
 export function OtherDevicesCard({ devices }: { devices: GatewayDeviceHealth[] | null | undefined }) {
+  const words = useWords();
+  const COPY = diagnosticsCopy(words);
   const ui = useUI();
   const text = useText();
   const others = devices ? splitDevices(devices).others : [];
@@ -127,7 +139,7 @@ export function OtherDevicesCard({ devices }: { devices: GatewayDeviceHealth[] |
         <View key={device.id} style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]} testID="diagnostics-device">
           <View style={styles.name}>
             <Text style={[text(14, 20, "ink"), styles.bold]}>{device.name}</Text>
-            <Text style={text(14, 20, "muted")}>{[device.model, device.reported ? `${COPY.up.toLowerCase()} ${formatUptime(device.uptimeSec)}` : null].filter(Boolean).join(" · ")}</Text>
+            <Text style={text(14, 20, "muted")}>{[device.model, device.reported ? words.t("settings.diagnosticsUpFor", { length: formatUptime(device.uptimeSec, words) }) : null].filter(Boolean).join(" · ")}</Text>
           </View>
           {device.reported ? (
             <View style={styles.minis}>
@@ -138,7 +150,7 @@ export function OtherDevicesCard({ devices }: { devices: GatewayDeviceHealth[] |
                 <View key={figure.label} style={styles.mini}>
                   <View style={styles.miniHead}>
                     <Text style={[text(14, 20, "muted"), styles.grow]}>{figure.label}</Text>
-                    <Text style={text(14, 20, "ink")}>{formatPercent(figure.value)}</Text>
+                    <Text style={text(14, 20, "ink")}>{formatPercent(figure.value, words)}</Text>
                   </View>
                   <Meter percent={figure.value} />
                 </View>
@@ -155,23 +167,28 @@ export function OtherDevicesCard({ devices }: { devices: GatewayDeviceHealth[] |
 
 /** How hard FamilyFi itself has been working the console lately, and its busiest endpoints. */
 export function ConsoleRequestsCard({ requests }: { requests: GatewayHealth["requests"] }) {
+  const words = useWords();
+  const COPY = diagnosticsCopy(words);
   const ui = useUI();
   const text = useText();
   return (
-    <Card title={COPY.requests} sub={requestWindow(requests)} testID="diagnostics-requests">
+    <Card title={COPY.requests} sub={requestWindow(requests, words)} testID="diagnostics-requests">
       <View style={styles.counts}>
-        {requestFigures(requests).map((figure, index) => (
-          <View key={figure.label}>
-            <Text style={[text(24, 30, index === 2 && requests.errors > 0 ? "danger" : "ink"), styles.big]}>{figure.value}</Text>
-            <Text style={text(14, 20, "muted")}>{figure.label}</Text>
-          </View>
-        ))}
+        {REQUEST_FIGURES.map((kind) => {
+          const figure = requestFigure(kind, requests, words);
+          return (
+            <View key={kind}>
+              <Text style={[text(24, 30, kind === "failed" && requests.errors > 0 ? "danger" : "ink"), styles.big]}>{figure.value}</Text>
+              <Text style={text(14, 20, "muted")}>{figure.label}</Text>
+            </View>
+          );
+        })}
       </View>
       {requests.endpoints.slice(0, 5).map((entry) => (
         <View key={entry.endpoint} style={[styles.endpoint, { borderTopColor: ui.color("hairline") }]}>
           <Text style={[text(14, 20, "muted"), styles.grow, { fontFamily: MONO }]}>{entry.endpoint}</Text>
           <Text style={[text(14, 20, "ink"), styles.count, { fontFamily: MONO }]}>×{entry.count}</Text>
-          <Text style={[text(14, 20, "muted"), styles.ms, { fontFamily: MONO }]}>{Math.round(entry.averageMs)} ms</Text>
+          <Text style={[text(14, 20, "muted"), styles.ms, { fontFamily: MONO }]}>{words.t("settings.diagnosticsMilliseconds", { ms: Math.round(entry.averageMs) })}</Text>
         </View>
       ))}
     </Card>

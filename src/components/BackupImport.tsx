@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { CANCEL_BUTTON, DESTRUCTIVE_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
+import { useWords } from "@/i18n/WordsProvider";
 import { ErrorNote } from "@/ui/ErrorNote";
 import { api } from "@/lib/api";
 import { errorNotice, type ErrorNotice } from "@/lib/api-client";
-import { BACKUP_COPY as COPY, importSummaryLines } from "@/lib/backup-copy";
+import { backupCopy, importSummaryLines } from "@/lib/backup-copy";
 import type { ImportSummary } from "@/lib/types";
 
 
@@ -22,6 +23,8 @@ function upload(file: File, mode: "preview" | "apply") {
  * and setup's restore share it; `onImported` reloads whatever the page shows.
  */
 export function BackupImport({ onImported }: { onImported: (summary: ImportSummary) => void | Promise<void> }) {
+  const words = useWords();
+  const COPY = backupCopy(words);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportSummary | null>(null);
@@ -88,7 +91,7 @@ export function BackupImport({ onImported }: { onImported: (summary: ImportSumma
       {preview ? (
         <div className="rounded-[10px] border border-[var(--ff-line)] p-3.5" role="region" aria-label={COPY.importLabel} data-testid="backup-preview">
           <ul className="flex list-disc flex-col gap-1 pl-5 text-[14px] leading-5 text-[var(--ff-ink)]">
-            {importSummaryLines(preview).map((line) => (
+            {importSummaryLines(preview, words).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>

@@ -1,50 +1,57 @@
+import { dateLocale } from "@/i18n/format";
+import type { Words } from "@/i18n/words";
 import type { GatewayDeviceHealth, GatewayHealth } from "./types";
 
 /** Diagnostics: how hard the gateway and FamilyFi are working, apart from the household's settings. */
-export const DIAGNOSTICS_COPY = {
-  title: "Diagnostics",
-  sub: "How hard the gateway and FamilyFi are working",
-  noGateway: "Connect a gateway in Settings to see its load.",
-  gateway: "Gateway",
-  yourGateway: "Your gateway",
-  check: "Check now",
-  checking: "Checking…",
-  failed: "Could not check the gateway.",
-  notReported: "The console did not report this device’s load.",
-  noDevices: "The console lists no devices on this site.",
-  noGatewayDevice: "The console did not say which device is the gateway.",
-  cpu: "CPU",
-  memory: "Memory",
-  load: "Load (1/5/15 min)",
-  up: "Up",
-  others: "Other UniFi devices",
-  requests: "FamilyFi’s requests to the gateway",
-} as const;
+export function diagnosticsCopy({ t }: Words) {
+  return {
+    title: t("settings.diagnosticsTitle"),
+    sub: t("settings.diagnosticsSub"),
+    noGateway: t("settings.diagnosticsNoGateway"),
+    gateway: t("settings.diagnosticsGateway"),
+    yourGateway: t("settings.diagnosticsYourGateway"),
+    check: t("settings.diagnosticsCheck"),
+    checking: t("settings.diagnosticsChecking"),
+    failed: t("settings.diagnosticsFailed"),
+    notReported: t("settings.diagnosticsNotReported"),
+    noDevices: t("settings.diagnosticsNoDevices"),
+    noGatewayDevice: t("settings.diagnosticsNoGatewayDevice"),
+    cpu: t("settings.diagnosticsCpu"),
+    memory: t("settings.diagnosticsMemory"),
+    others: t("settings.diagnosticsOthers"),
+    requests: t("settings.diagnosticsRequests"),
+  } as const;
+}
 
 /** A reading the console did not give is unknown, never zero. */
 function reading(value: number | null, format: (value: number) => string): string {
   return value === null ? "—" : format(value);
 }
 
-export function formatUptime(seconds: number | null): string {
+/** A number with a set count of decimals, as the language writes it: "12.4". */
+function decimals(value: number, places: number, words: Words): string {
+  return value.toLocaleString(dateLocale(words), { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false });
+}
+
+export function formatUptime(seconds: number | null, { t }: Words): string {
   return reading(seconds, (value) => {
     const days = Math.floor(value / 86_400);
     const hours = Math.floor((value % 86_400) / 3600);
     const minutes = Math.floor((value % 3600) / 60);
-    if (days > 0) return `${days} d ${hours} h`;
-    if (hours > 0) return `${hours} h ${minutes} min`;
-    return `${minutes} min`;
+    if (days > 0) return t("settings.diagnosticsUptimeDays", { days, hours });
+    if (hours > 0) return t("settings.diagnosticsUptimeHours", { hours, minutes });
+    return t("settings.diagnosticsUptimeMinutes", { minutes });
   });
 }
 
-export function formatPercent(value: number | null): string {
-  return reading(value, (v) => `${Math.round(v)}%`);
+export function formatPercent(value: number | null, { t }: Words): string {
+  return reading(value, (v) => t("settings.diagnosticsPercent", { percent: Math.round(v) }));
 }
 
 /** The 1, 5 and 15 minute load averages, or a dash when the console gave none of them. */
-export function formatLoad(device: GatewayDeviceHealth): string {
+export function formatLoad(device: GatewayDeviceHealth, words: Words): string {
   const load = [device.loadAverage1Min, device.loadAverage5Min, device.loadAverage15Min];
-  return load.every((value) => value === null) ? "—" : load.map((value) => reading(value, (v) => v.toFixed(2))).join(" / ");
+  return load.every((value) => value === null) ? "—" : load.map((value) => reading(value, (v) => decimals(v, 2, words))).join(" / ");
 }
 
 /** How a CPU or memory reading's bar is coloured: calm, getting busy, or close to full. */
@@ -61,23 +68,27 @@ export function splitDevices(devices: GatewayDeviceHealth[]): { gateway: Gateway
 }
 
 /** When the readings were taken, in a few words. */
-export function checkedAgo(checkedAt: string, now = new Date()): string {
+export function checkedAgo(checkedAt: string, now = new Date(), { t }: Words): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(checkedAt).getTime()) / 60_000));
-  if (minutes < 1) return "checked just now";
-  if (minutes < 60) return `checked ${minutes} min ago`;
-  return `checked ${Math.floor(minutes / 60)} h ago`;
+  if (minutes < 1) return t("settings.diagnosticsCheckedNow");
+  if (minutes < 60) return t("settings.diagnosticsCheckedMinutes", { count: minutes });
+  return t("settings.diagnosticsCheckedHours", { count: Math.floor(minutes / 60) });
 }
 
-/** FamilyFi's own requests to the console over the window, as three figures; the third is the failures. */
-export function requestFigures(requests: GatewayHealth["requests"]): { value: string; label: string }[] {
-  const minutes = requests.windowSec / 60;
-  return [
-    { value: String(requests.total), label: requests.total === 1 ? "request" : "requests" },
-    { value: (requests.total / minutes).toFixed(1), label: "a minute" },
-    { value: String(requests.errors), label: "failed" },
-  ];
+/** FamilyFi's own requests to the console over the window, as three figures: how many, how often, and how many failed. */
+export const REQUEST_FIGURES = ["total", "perMinute", "failed"] as const;
+
+export function requestFigure(figure: (typeof REQUEST_FIGURES)[number], requests: GatewayHealth["requests"], words: Words): { value: string; label: string } {
+  const { t } = words;
+  if (figure === "total") return { value: String(requests.total), label: t("settings.diagnosticsTotal", { count: requests.total }) };
+  if (figure === "perMinute") return { value: decimals(requests.total / (requests.windowSec / 60), 1, words), label: t("settings.diagnosticsPerMinute") };
+  return { value: String(requests.errors), label: t("settings.diagnosticsFailedCount") };
 }
 
-export function requestWindow(requests: GatewayHealth["requests"]): string {
-  return `Last ${requests.windowSec / 60} min`;
+export function requestFigures(requests: GatewayHealth["requests"], words: Words): { value: string; label: string }[] {
+  return REQUEST_FIGURES.map((figure) => requestFigure(figure, requests, words));
+}
+
+export function requestWindow(requests: GatewayHealth["requests"], { t }: Words): string {
+  return t("settings.diagnosticsWindow", { minutes: requests.windowSec / 60 });
 }

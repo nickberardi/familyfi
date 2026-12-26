@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/words";
-import { HOUSE_AREA_COPY, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
+import { houseAreaCopy, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
 import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
@@ -24,23 +24,23 @@ const unifi: UnifiSettings = {
 
 describe("settings copy", () => {
   it("lists gateway facts from saved UniFi settings", () => {
-    const facts = gatewayFacts(unifi);
+    const facts = gatewayFacts(unifi, ENGLISH);
     expect(facts.find((row) => row.k === "Host")?.v).toBe("10.1.2.1");
     expect(facts.find((row) => row.k === "Networks")?.v).toBe("Family");
     expect(facts.find((row) => row.k === "Status")?.v).toBe("Connected");
     // Only machine values take the code font.
     expect(facts.filter((row) => row.mono).map((row) => row.k)).toEqual(["Host", "Site"]);
-    expect(gatewayFacts(null).some((row) => row.mono)).toBe(false);
+    expect(gatewayFacts(null, ENGLISH).some((row) => row.mono)).toBe(false);
   });
 
   it("names the site once FamilyFi has read its name, and shows its ID until then", () => {
-    const named = gatewayFacts({ ...unifi, siteName: "Home" }).find((row) => row.k === "Site");
+    const named = gatewayFacts({ ...unifi, siteName: "Home" }, ENGLISH).find((row) => row.k === "Site");
     expect(named).toEqual({ k: "Site", v: "Home" });
-    expect(gatewayFacts({ ...unifi, siteName: null }).find((row) => row.k === "Site")).toEqual({ k: "Site", v: "default", mono: true });
+    expect(gatewayFacts({ ...unifi, siteName: null }, ENGLISH).find((row) => row.k === "Site")).toEqual({ k: "Site", v: "default", mono: true });
   });
 
   it("describes family members without claiming kids can log in", () => {
-    expect(householdMemberNote({ familyRole: "child", deviceCount: 2 })).toBe("Child · pause and bedtime · 2 devices");
+    expect(householdMemberNote({ familyRole: "child", deviceCount: 2 }, undefined, ENGLISH)).toBe("Child · pause and bedtime · 2 devices");
     expect(
       householdMemberNote(
         { familyRole: "adult", deviceCount: 1 },
@@ -53,6 +53,7 @@ describe("settings copy", () => {
           groupId: "g1",
           recovery: false,
         },
+        ENGLISH,
       ),
     ).toContain("admin · login melinda");
     // Only administrators use FamilyFi: a login without it says it cannot sign in.
@@ -60,12 +61,13 @@ describe("settings copy", () => {
       householdMemberNote(
         { familyRole: "adult", deviceCount: 0 },
         { id: "a2", username: "sam", displayName: "Sam", kind: "personal", isAdmin: false, groupId: "g2", recovery: false },
+        ENGLISH,
       ),
     ).toBe("Adult · login sam · not an admin, can't sign in · 0 devices");
   });
 
   it("asks before turning admin off, since that signs the adult out and removes their devices", () => {
-    const confirm = removeAdminConfirm({ username: "sam" }, { name: "Sam" });
+    const confirm = removeAdminConfirm({ username: "sam" }, { name: "Sam" }, ENGLISH);
     expect(confirm.confirmLabel).toBe("Turn off admin");
     expect(confirm.message).toContain("signed out");
     expect(confirm.message).toContain("phones, Watches and agents");
@@ -76,26 +78,26 @@ describe("settings copy", () => {
   });
 
   it("explains the key's state, worst news first", () => {
-    expect(keyStatusLine({ connectionStatus: "error", connectionError: "401 from the console", apiKeyMasked: "••••abcd" })).toBe("401 from the console");
-    expect(keyStatusLine({ connectionStatus: "connected", connectionError: null, apiKeyMasked: "••••abcd" })).toBe("FamilyFi is reaching your gateway.");
+    expect(keyStatusLine({ connectionStatus: "error", connectionError: "401 from the console", apiKeyMasked: "••••abcd" }, ENGLISH)).toBe("401 from the console");
+    expect(keyStatusLine({ connectionStatus: "connected", connectionError: null, apiKeyMasked: "••••abcd" }, ENGLISH)).toBe("FamilyFi is reaching your gateway.");
     // A saved key not yet in use: nothing that asks for a key already saved.
-    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null, apiKeyMasked: "••••abcd" })).toBeNull();
-    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null, apiKeyMasked: null })).toBe("Save a key to start discovery and quarantine.");
-    expect(keyStatusLine(null)).toBe("Save a key to start discovery and quarantine.");
+    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null, apiKeyMasked: "••••abcd" }, ENGLISH)).toBeNull();
+    expect(keyStatusLine({ connectionStatus: "unconfigured", connectionError: null, apiKeyMasked: null }, ENGLISH)).toBe("Save a key to start discovery and quarantine.");
+    expect(keyStatusLine(null, ENGLISH)).toBe("Save a key to start discovery and quarantine.");
   });
 
   it("checks a new login's passwords before it can be created", () => {
-    expect(loginFormState("ab", "short", "short")).toEqual({ hint: "At least 8 characters.", passwordsOk: false, canCreate: false });
-    expect(loginFormState("ab", "longenough", "different")).toMatchObject({ hint: "The two passwords must match.", canCreate: false });
-    expect(loginFormState("a", "longenough", "longenough")).toMatchObject({ passwordsOk: true, canCreate: false });
-    expect(loginFormState("adult", "longenough", "longenough")).toEqual({ hint: "Looks good — this login is only for FamilyFi.", passwordsOk: true, canCreate: true });
+    expect(loginFormState("ab", "short", "short", ENGLISH)).toEqual({ hint: "At least 8 characters.", passwordsOk: false, canCreate: false });
+    expect(loginFormState("ab", "longenough", "different", ENGLISH)).toMatchObject({ hint: "The two passwords must match.", canCreate: false });
+    expect(loginFormState("a", "longenough", "longenough", ENGLISH)).toMatchObject({ passwordsOk: true, canCreate: false });
+    expect(loginFormState("adult", "longenough", "longenough", ENGLISH)).toEqual({ hint: "Looks good — this login is only for FamilyFi.", passwordsOk: true, canCreate: true });
   });
 
   it("names the recovery admin, a new login and removing one", () => {
-    expect(recoveryNote({ username: "admin" })).toBe("Recovery admin · username admin · password is FAMILYFI_DEFAULT_PASSWORD on the server");
-    expect(createLoginTitle({ name: "An adult" })).toBe("Create login for An adult");
-    expect(createLoginLede({ name: "An adult" })).toMatch(/^An adult becomes an administrator and can change every rule\. /);
-    expect(removeLoginConfirm({ username: "adult" }, { name: "An adult" })).toEqual({
+    expect(recoveryNote({ username: "admin" }, ENGLISH)).toBe("Recovery admin · username admin · password is FAMILYFI_DEFAULT_PASSWORD on the server");
+    expect(createLoginTitle({ name: "An adult" }, ENGLISH)).toBe("Create login for An adult");
+    expect(createLoginLede({ name: "An adult" }, ENGLISH)).toMatch(/^An adult becomes an administrator and can change every rule\. /);
+    expect(removeLoginConfirm({ username: "adult" }, { name: "An adult" }, ENGLISH)).toEqual({
       title: "Remove login?",
       message: "adult is signed out and can no longer sign in, and the phones, Watches and agents acting as An adult are removed. An adult stays in the household.",
       confirmLabel: "Remove login",
@@ -132,10 +134,10 @@ describe("the house area card", () => {
   });
 
   it("lists every Wi-Fi name as a sentence, or says when they will appear", () => {
-    expect(houseWifiLine(["Home"])).toBe("Home");
-    expect(houseWifiLine(["Home", "Home IoT"])).toBe("Home and Home IoT");
-    expect(houseWifiLine(["A", "B", "C", "D", "E"])).toBe("A, B, C, D and E");
-    expect(houseWifiLine([])).toBe(HOUSE_AREA_COPY.noWifi);
+    expect(houseWifiLine(["Home"], ENGLISH)).toBe("Home");
+    expect(houseWifiLine(["Home", "Home IoT"], ENGLISH)).toBe("Home and Home IoT");
+    expect(houseWifiLine(["A", "B", "C", "D", "E"], ENGLISH)).toBe("A, B, C, D and E");
+    expect(houseWifiLine([], ENGLISH)).toBe(houseAreaCopy(ENGLISH).noWifi);
   });
 
   it("reads a place as a map app shares it, and refuses one that isn't on Earth", () => {
@@ -177,16 +179,16 @@ describe("the house area card", () => {
     expect(houseRadiusLabel(200, ENGLISH)).toBe("200 m (about 660 ft)");
     expect(houseRadiusLabel(1000, ENGLISH)).toBe("1 km (about 3,280 ft)");
     expect(houseRadiusLabel(5000, ENGLISH)).toBe("5 km (about 3.1 mi)");
-    expect(houseRadiusChoices(200).map((choice) => choice.value)).toEqual([100, 200, 300, 500, 1000, 2000, 5000]);
-    expect(houseRadiusChoices(250).map((choice) => choice.value)).toEqual([100, 200, 250, 300, 500, 1000, 2000, 5000]);
+    expect(houseRadiusChoices(200, ENGLISH).map((choice) => choice.value)).toEqual([100, 200, 300, 500, 1000, 2000, 5000]);
+    expect(houseRadiusChoices(250, ENGLISH).map((choice) => choice.value)).toEqual([100, 200, 250, 300, 500, 1000, 2000, 5000]);
   });
 });
 
 describe("the time zone's line from the UniFi console", () => {
   it("says it came from the console, saved or only filled in, and nothing once the parent types another", () => {
-    expect(consoleTimezoneHint("America/Chicago", "America/Chicago", "America/Chicago")).toBe("From your UniFi console.");
-    expect(consoleTimezoneHint("America/New_York", "America/Chicago", "America/Chicago")).toBe("Filled in from your UniFi console. FamilyFi uses America/New_York until you save.");
-    expect(consoleTimezoneHint("America/New_York", "America/Chicago", "Europe/London")).toBeNull();
-    expect(consoleTimezoneHint("America/New_York", undefined, "America/New_York")).toBeNull();
+    expect(consoleTimezoneHint("America/Chicago", "America/Chicago", "America/Chicago", ENGLISH)).toBe("From your UniFi console.");
+    expect(consoleTimezoneHint("America/New_York", "America/Chicago", "America/Chicago", ENGLISH)).toBe("Filled in from your UniFi console. FamilyFi uses America/New_York until you save.");
+    expect(consoleTimezoneHint("America/New_York", "America/Chicago", "Europe/London", ENGLISH)).toBeNull();
+    expect(consoleTimezoneHint("America/New_York", undefined, "America/New_York", ENGLISH)).toBeNull();
   });
 });

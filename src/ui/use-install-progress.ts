@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useWords } from "@/i18n/WordsProvider";
 import type { ApiRequest } from "@/lib/api-client";
 import type { UpdateCheck, UpdateRun, UpdateSettings } from "@/lib/types";
 import { installCountdownLine, installedVersion } from "@/lib/update-copy";
@@ -15,6 +16,7 @@ const HEALTH_POLL_MS = 5_000;
  * `onInstalled` when the install settles any other way, and its outcome line says why.
  */
 export function useInstallProgress(settings: UpdateSettings | null, request: ApiRequest | undefined, onInstalled: (version: string) => void): { target: string; countdown: string } | null {
+  const words = useWords();
   const run = settings?.lastRun ?? null;
   const [watched, setWatched] = useState<UpdateRun | null>(run?.status === "requested" ? run : null);
   // When this device first saw the watched install, and now; set by the effect's timers.
@@ -64,5 +66,5 @@ export function useInstallProgress(settings: UpdateSettings | null, request: Api
 
   if (!watched) return null;
   const now = clock?.now ?? new Date(watched.requestedAt);
-  return { target: watched.targetVersion, countdown: installCountdownLine(watched.requestedAt, now, clock?.seenAt ?? now) };
+  return { target: watched.targetVersion, countdown: installCountdownLine(watched.requestedAt, now, clock?.seenAt ?? now, words) };
 }
