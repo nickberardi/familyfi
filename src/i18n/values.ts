@@ -2404,6 +2404,7 @@ export type EntryValues = {
   "me.shieldOk": Nothing;
   "me.shieldAsk": Nothing;
   "me.shieldOff": Nothing;
+  "me.shieldOffNamed": { name: Shown };
   "me.shieldSetByFamily": Nothing;
   "me.shieldAskNotice": Nothing;
   "me.headsUpSampleBlock": Nothing;
@@ -3755,6 +3756,20 @@ export type EntryValues = {
   "siri.statusTitle": Nothing;
   "siri.statusAbout": Nothing;
   "siri.statusSaid": { name: Shown; status: Shown };
+  "siri.summaryBlock": { group: Shown };
+  "siri.summaryUnblock": { group: Shown };
+  "siri.summaryPause": { group: Shown; duration: Shown };
+  "siri.summaryResume": { group: Shown };
+  "siri.summaryResumeRule": { rule: Shown };
+  "siri.summaryAddTime": { duration: Shown; group: Shown };
+  "siri.summaryStatus": { group: Shown };
+  "siri.phrasesBlock": { group: Shown; app: Shown };
+  "siri.phrasesUnblock": { group: Shown; app: Shown };
+  "siri.phrasesPause": { group: Shown; app: Shown };
+  "siri.phrasesResume": { group: Shown; app: Shown };
+  "siri.phrasesResumeRule": { rule: Shown; app: Shown };
+  "siri.phrasesAddTime": { group: Shown; app: Shown };
+  "siri.phrasesStatus": { group: Shown; app: Shown };
   "time.am": { time: Shown };
   "time.pm": { time: Shown };
   "time.range": { from: Shown; to: Shown };

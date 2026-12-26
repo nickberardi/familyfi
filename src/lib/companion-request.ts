@@ -176,7 +176,10 @@ export type CompanionConnection = {
   lookUp?: () => Promise<boolean>;
   /** The time now, in milliseconds; `Date.now` when absent. */
   now?: () => number;
-  /** The language of what a request says itself when there is no answer, asked as it fails. */
+  /**
+   * The language on screen, asked as a request is sent and as it fails: what FamilyFi answers in
+   * (`Accept-Language`), and what a request says itself when there is no answer.
+   */
   words: () => Words;
 };
 
@@ -210,6 +213,8 @@ export function createCompanionRequest(transport: Transport, connection: Compani
       for (const [index, route] of ordered.entries()) {
         const headers: Record<string, string> = {
           Accept: "application/json",
+          // Never the phone's own list: a phone in a language FamilyFi has no text in shows English.
+          "Accept-Language": words().locale,
           ...edgeHeaders(route, connection.edgeCredentials()),
         };
         if (token) headers.Authorization = `Bearer ${token}`;

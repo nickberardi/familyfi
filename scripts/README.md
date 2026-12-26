@@ -17,7 +17,8 @@ scripts/
 │                      the migration upgrade check, mutation helpers, runner-cleanup,
 │                      promotion and failed-release helpers
 ├── release.sh         checks and tests, then build, push and publish a release from this machine
-├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads
+├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads,
+│                      Siri's phrases among them, and FFKnownNames in Swift and Kotlin
 │                      (`pnpm run i18n` for this repository's; `--check` fails when one is stale)
 ├── i18n/values.mjs    write src/i18n/values.ts, the type of the values each entry takes (`pnpm run i18n`)
 ├── i18n/known-names.mjs  write src/i18n/known-names.json, FamilyFi's own rule names in every language (`pnpm run i18n`)

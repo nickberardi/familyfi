@@ -1841,6 +1841,12 @@
         "sessions",
         "contracts"
       ]
+    },
+    "tests/unit/companion-request.test.ts": {
+      "categories": [
+        "sessions",
+        "contracts"
+      ]
     }
   }
 }

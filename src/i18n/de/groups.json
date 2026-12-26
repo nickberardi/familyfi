@@ -216,7 +216,7 @@
   "controlDescription": "Das Internet einer Gruppe im Kontrollzentrum blockieren oder freigeben.",
   "controlConfigure": "Wähle die Gruppe, die dieser Schalter blockiert und freigibt.",
   "nextNow": "Jetzt",
-  "nextNext": "Danach",
+  "nextNext": "Als Nächstes",
   "nextBlock": "Blockierung",
   "nextNothing": "Nichts geplant",
   "nextNothingShort": "Nichts",
