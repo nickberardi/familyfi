@@ -35,7 +35,6 @@
   "menuNewGroup": "New group…",
   "menuFindDevice": "Find a device",
   "menuRefresh": "Refresh",
-  "menuBlock": "Block {{name}}",
   "menuUnblock": "Unblock {{name}}",
   "menuResume": "Resume {{name}}",
   "crashTitle": "Something went wrong",
