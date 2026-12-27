@@ -90,8 +90,8 @@ describe("category lines", () => {
   const now = new Date("2026-03-04T15:00:00Z");
 
   it("says when checks run, and when they run next", () => {
-    expect(resolverScheduleLine({ ...resolver, probeEnabled: false }, "UTC", now, ENGLISH)).toBe("Paused — earlier results cleared");
-    expect(resolverScheduleLine({ ...resolver, probeDays: [] }, "UTC", now, ENGLISH)).toBe("No days selected — checking won't run");
+    expect(resolverScheduleLine({ ...resolver, probeEnabled: false }, "UTC", now, ENGLISH)).toBe("Paused. Earlier results are cleared");
+    expect(resolverScheduleLine({ ...resolver, probeDays: [] }, "UTC", now, ENGLISH)).toBe("No days selected, so checking won't run");
     expect(resolverScheduleLine(resolver, "UTC", now, ENGLISH)).toBe(`Weekdays at ${formatHhmm("03:00", ENGLISH)}`);
     expect(resolverScheduleLine({ ...resolver, nextRunAt: "2026-03-05T03:00:00Z" }, "UTC", now, ENGLISH)).toBe(
       `${probeScheduleWhen(resolver.probeDays, ENGLISH)} at ${formatHhmm("03:00", ENGLISH)} · next tomorrow`,

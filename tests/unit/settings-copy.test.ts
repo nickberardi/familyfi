@@ -92,11 +92,11 @@ describe("settings copy", () => {
     expect(loginFormState("ab", "short", "short", ENGLISH)).toEqual({ hint: "At least 8 characters.", passwordsOk: false, canCreate: false });
     expect(loginFormState("ab", "longenough", "different", ENGLISH)).toMatchObject({ hint: "The two passwords must match.", canCreate: false });
     expect(loginFormState("a", "longenough", "longenough", ENGLISH)).toMatchObject({ passwordsOk: true, canCreate: false });
-    expect(loginFormState("adult", "longenough", "longenough", ENGLISH)).toEqual({ hint: "Looks good — this login is only for FamilyFi.", passwordsOk: true, canCreate: true });
+    expect(loginFormState("adult", "longenough", "longenough", ENGLISH)).toEqual({ hint: "Looks good. This login is only for FamilyFi.", passwordsOk: true, canCreate: true });
   });
 
-  it("names the recovery admin, a new login and removing one", () => {
-    expect(ENGLISH.t("settings.recovery", { username: "admin", setting: "FAMILYFI_DEFAULT_PASSWORD" })).toBe("Recovery admin · username admin · password is FAMILYFI_DEFAULT_PASSWORD on the server");
+  it("names the built-in admin, a new login and removing one", () => {
+    expect(ENGLISH.t("settings.recovery", { username: "admin", setting: "FAMILYFI_DEFAULT_PASSWORD" })).toBe("Built-in admin · username admin · password is FAMILYFI_DEFAULT_PASSWORD on the server");
     expect(ENGLISH.t("settings.loginCreateTitle", { name: "An adult" })).toBe("Create login for An adult");
     expect(createLoginLede({ name: "An adult" }, ENGLISH)).toMatch(/^An adult becomes an administrator and can change every rule\. /);
     expect(removeLoginConfirm({ username: "adult" }, { name: "An adult" }, ENGLISH)).toEqual({

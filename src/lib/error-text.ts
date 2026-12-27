@@ -16,9 +16,9 @@ export const ERROR_TEXT = {
   "connect.tvCodeInvalid": "Enter the 6 letters and numbers the TV shows.", // not shown: an error's own message
   "connect.trustFingerprint": "The server signing-key fingerprint is invalid.", // not shown: an error's own message
   "connect.trustMismatch": "The server signing key does not match the pairing code.", // not shown: an error's own message
-  "connect.trustSignature": "The endpoint manifest signature is invalid.", // not shown: an error's own message
-  "connect.trustWrongHousehold": "The endpoint manifest belongs to a different FamilyFi household.", // not shown: an error's own message
-  "connect.trustMissingRoute": "The endpoint manifest does not include the route this device paired over.", // not shown: an error's own message
+  "connect.trustSignature": "FamilyFi's list of addresses isn't signed correctly. Pair this device again.", // not shown: an error's own message
+  "connect.trustWrongHousehold": "This address belongs to a different FamilyFi household.", // not shown: an error's own message
+  "connect.trustMissingRoute": "FamilyFi's list of addresses leaves out the one this device paired over. Pair this device again.", // not shown: an error's own message
   "connect.trustCredential": "FamilyFi returned an invalid Access credential binding.", // not shown: an error's own message
   "shell.updatePairApp": "This version of the app can't work with your FamilyFi server. Update the app, then try again.", // not shown: an error's own message
   "shell.updatePairServer": "This version of the app needs a newer FamilyFi server. Update it from FamilyFi's Settings on your computer, then try again.", // not shown: an error's own message

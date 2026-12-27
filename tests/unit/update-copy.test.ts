@@ -59,7 +59,7 @@ const settings = (over: Partial<UpdateSettings> = {}): UpdateSettings => ({
 describe("install progress and schedule", () => {
   it("says where the last install stands", () => {
     expect(updateRunLine(null, undefined, ENGLISH)).toBeNull();
-    expect(updateRunLine(run(), undefined, ENGLISH)).toBe("Installing v0.6.0… FamilyFi restarts on its own; this page reconnects by itself.");
+    expect(updateRunLine(run(), undefined, ENGLISH)).toBe("Installing v0.6.0… FamilyFi restarts on its own, and this page reconnects by itself.");
     expect(updateRunLine(run({ status: "succeeded" }), undefined, ENGLISH)).toBe("Installed v0.6.0.");
     expect(updateRunLine(run({ status: "failed", error: "Watchtower refused FamilyFi's updater token." }), undefined, ENGLISH)).toBe(
       "Installing v0.6.0 failed. Watchtower refused FamilyFi's updater token.",
@@ -84,7 +84,7 @@ describe("install progress and schedule", () => {
     const now = new Date("2026-10-10T20:00:00.000Z");
     expect(updateScheduleLine(settings(), "America/New_York", now, ENGLISH)).toBe("Sunday at 12 AM · next tomorrow");
     expect(updateScheduleLine(settings({ schedule: { enabled: false, days: [0], time: "00:00" } }), "America/New_York", now, ENGLISH)).toBe(
-      "Off — install from this page",
+      "Off. Install from this page",
     );
     expect(updateScheduleLine(settings({ updater: { configured: false }, nextRunAt: null }), "America/New_York", now, ENGLISH)).toMatch(/need the Watchtower updater/);
   });

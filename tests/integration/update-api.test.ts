@@ -216,7 +216,7 @@ describe("installing", () => {
     expect((await settings()).lastRun?.status).toBe("requested");
     watchtower.history = { entries: [{ timestamp: new Date(Date.now() + 1000).toISOString().replace("Z", "+00:00"), updated: 0, failed: 0, skipped: 1 }] };
     const { lastRun } = await settings();
-    expect(lastRun).toMatchObject({ status: "skipped", error: "Watchtower skipped the update; its log says why." });
+    expect(lastRun).toMatchObject({ status: "skipped", error: "Watchtower skipped the update. Its log says why." });
     expect(watchtower.seen.some((call) => call.method === "GET" && call.url.startsWith("/v1/history?since="))).toBe(true);
   });
 

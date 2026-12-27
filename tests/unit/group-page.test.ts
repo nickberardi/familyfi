@@ -31,6 +31,6 @@ describe("group page heading", () => {
   });
 
   it("describes the Things page", () => {
-    expect(groupPageSummary("things", [], undefined, ENGLISH)).toBe("Device groups that are not a person");
+    expect(groupPageSummary("things", [], undefined, ENGLISH)).toBe("Groups for shared devices, like the TV");
   });
 });

@@ -70,7 +70,7 @@
   "signInUnreadable": "FamilyFi n’a pas pu terminer la connexion. Vérifie le journal du serveur.",
   "signInFailed": "Impossible de se connecter.",
   "signInNote": "Un autre admin du foyer peut réinitialiser ton mot de passe dans « Réglages ». La connexion par e-mail n’existe pas dans cette version.",
-  "signInHelp": "Utilise le nom d’utilisateur [{{username}}] avec le mot de passe de secours du journal du serveur FamilyFi, ou le compte personnel d’un adulte. Seuls les adultes avec le rôle d’admin peuvent se connecter.",
+  "signInHelp": "Utilise le nom d’utilisateur [{{username}}] avec le mot de passe de l’admin intégré, qui est dans le journal du serveur FamilyFi, ou le compte personnel d’un adulte. Seuls les adultes avec le rôle d’admin peuvent se connecter.",
   "signInDemo": "Nom d’utilisateur [{{username}}], mot de passe {{password}}. Tout le monde peut essayer la démo avec ce compte. Les champs sont déjà remplis, et les réglages sont verrouillés.",
   "signInSessions": "les sessions durent 30 jours sur ce navigateur",
   "demoNotice": "Démo, remise à zéro chaque nuit. Le foyer et la passerelle sont simulés, et les modifications sont effacées toutes les nuits.",
@@ -80,11 +80,11 @@
   "aboutSub": "Gérer Internet en famille avec une passerelle UniFi. Une installation, un foyer.",
   "aboutSections": "Sections de la page À propos",
   "aboutStart": "Bien démarrer",
-  "aboutBody": "UniFi te donne des politiques de pare-feu et des listes de clients. Mais l’heure du coucher, le temps des devoirs et la question « à qui est ce nouvel iPad ? » restent à gérer de tête. FamilyFi s’occupe du foyer : des groupes de personnes et d’appareils, des règles et leurs horaires, et la quarantaine pour les appareils inconnus. FamilyFi ne touche jamais à tes propres politiques UniFi.",
+  "aboutBody": "UniFi te donne des politiques de pare-feu et des listes de clients. Mais l’heure du coucher, le temps des devoirs et la question « à qui est ce nouvel iPad ? » restent à gérer de tête. FamilyFi s’en occupe : des groupes de personnes et d’appareils, leurs règles et les nouveaux appareils à attribuer. Il ne touche jamais à tes propres politiques UniFi.",
   "aboutLicense": "Code source consultable. Gratuit pour le réseau UniFi d’un seul foyer. L’héberger ou le revendre pour d’autres demande une licence commerciale. Chaque version passe sous GPL v3 quatre ans après sa publication.",
   "aboutTrademark": "FamilyFi est indépendant et n’est pas affilié à Ubiquiti, Inc. UniFi est une marque d’Ubiquiti, Inc.",
   "aboutDemo": "Ceci est une démo. Pour utiliser FamilyFi dans ton foyer, installe-le avec Docker sur un ordinateur de ton réseau, pas sur la passerelle.",
-  "aboutDemoOpen": "Démarre l’image publiée avec PostgreSQL. Ouvre [{{address}}] et connecte-toi en tant qu’admin avec le mot de passe de secours donné par [{{command}}]. Colle ensuite une clé API UniFi Network Integration dans « Réglages ».",
+  "aboutDemoOpen": "Démarre l’image publiée avec PostgreSQL. Ouvre [{{address}}] et connecte-toi en tant qu’admin avec le mot de passe de l’admin intégré, donné par [{{command}}]. Colle ensuite une clé API UniFi Network Integration dans « Réglages ».",
   "aboutMadeBy": "Créé par {{name}}",
   "aboutSource": "Voir le code source",
   "apiTitle": "API FamilyFi",
@@ -94,6 +94,5 @@
   "apiSpec": "Spécification OpenAPI",
   "apiSpecTitle": "Copier l’adresse de la spécification OpenAPI",
   "apiCopied": "C’est copié",
-  "apiCopyUnavailable": "Impossible de copier ici. La spécification OpenAPI se trouve à l’adresse {{address}}",
-  "apiDemo": "Un serveur en mode démo (la démo publique en ligne, où tout le monde partage un foyer) refuse les modifications de configuration avec 403 [{{code}}] : réglages du foyer et d’UniFi, comptes et mots de passe, résolveurs du foyer et des groupes, chemins de connexion et leurs certificats, et accès à distance. Les groupes, les règles, les pauses, les appareils et l’association fonctionnent comme d’habitude."
+  "apiCopyUnavailable": "Impossible de copier ici. La spécification OpenAPI se trouve à l’adresse {{address}}"
 }

@@ -125,7 +125,7 @@ describe("routineCardView", () => {
     expect(view({ routineReport: report({ refused: ["homework"] }), routineSentAt: null }).alerts).toEqual([
       {
         title: "Homework didn’t start on Sam’s iPhone",
-        body: "Screen Time on that phone turned it down. Choose its apps again; if it still doesn’t start, choose fewer.",
+        body: "Screen Time on that phone turned it down. Choose its apps again. If it still doesn’t start, choose fewer.",
         testID: "routine-refused-p1-homework",
       },
     ]);

@@ -28,7 +28,7 @@ describe("device assignment", () => {
   it("names a device's network", () => {
     const networks = [{ id: "n1", name: "Kids", vlanId: 30 }];
     expect(networkLabel(device({ networkId: "n1" }), networks, ENGLISH)).toBe("Kids (VLAN 30)");
-    expect(networkLabel(device({ inScope: false }), networks, ENGLISH)).toBe("Out of managed VLANs");
+    expect(networkLabel(device({ inScope: false }), networks, ENGLISH)).toBe("On a network FamilyFi doesn’t manage");
     expect(networkLabel(device({}), networks, ENGLISH)).toBe("Unknown network");
   });
 

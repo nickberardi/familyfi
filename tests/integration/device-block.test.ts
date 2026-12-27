@@ -134,7 +134,7 @@ describe("blocking one device", () => {
 
     const device = await changed(await send("block", IPAD, { until }));
 
-    expect(device.overrides).toEqual([{ ruleId: "internet", kind: "block", until, by: { accountId: admin.accountId, name: "Recovery admin" } }]);
+    expect(device.overrides).toEqual([{ ruleId: "internet", kind: "block", until, by: { accountId: admin.accountId, name: "Built-in admin" } }]);
     expect((await readDevice(IPAD)).overrides).toEqual(device.overrides);
     expect(await readDevice(KINDLE)).not.toHaveProperty("overrides");
     const listed = (await (await listDevicesRoute(request("/api/v1/devices", { auth }))).json()) as { devices: Device[] };

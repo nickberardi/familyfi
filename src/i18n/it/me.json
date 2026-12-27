@@ -44,7 +44,7 @@
   "thingsHint": "Tocca un nome per vedere la sua giornata",
   "thingsAway": "Disponibili quando sei a casa",
   "thingsAwayBody": "I dispositivi in comune tornano qui quando questo {{device}} raggiunge FamilyFi a casa.",
-  "thingGone": "Questo dispositivo non è più condiviso con te.",
+  "thingGone": "Questo dispositivo non è più in comune con te.",
   "unreachableBody": "Qui vedi le tue regole quando questo {{device}} raggiunge il FamilyFi della tua famiglia. Riprova a casa.",
   "serverOld": "FamilyFi è da aggiornare",
   "serverOldBody": "Chiedi a un genitore di aggiornarlo nelle impostazioni di FamilyFi. Poi qui vedi di nuovo le tue regole.",

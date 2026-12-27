@@ -6,7 +6,7 @@ export function recoveryAdminBanner(password: string): string {
   return [
     "",
     LINE,
-    "  FamilyFi recovery admin",
+    "  FamilyFi built-in admin",
     "    username: admin",
     `    password: ${password}`,
     "  This is FAMILYFI_DEFAULT_PASSWORD in .env. Change it there to pick your own.",

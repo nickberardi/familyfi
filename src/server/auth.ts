@@ -59,11 +59,11 @@ export async function ensureRecoveryAccount() {
     update: {
       kind: AccountKind.recovery,
       isAdmin: true,
-      displayName: "Recovery admin", // not shown: the recovery account's name, English for everyone
+      displayName: "Built-in admin", // not shown: the built-in admin's name, English for everyone
     },
     create: {
       username: RECOVERY_USERNAME,
-      displayName: "Recovery admin", // not shown: the recovery account's name, English for everyone
+      displayName: "Built-in admin", // not shown: the built-in admin's name, English for everyone
       kind: AccountKind.recovery,
       isAdmin: true,
     },
@@ -468,7 +468,7 @@ export function toPublicSession(session: SessionView): PublicSession {
   }
   return {
     username: session.username,
-    displayName: session.account?.displayName ?? "Recovery admin", // not shown: the recovery account's name, English for everyone
+    displayName: session.account?.displayName ?? "Built-in admin", // not shown: the built-in admin's name, English for everyone
     kind: session.account?.kind === AccountKind.personal ? "personal" : "recovery",
     expiresAt: session.expiresAt.toISOString(),
   };

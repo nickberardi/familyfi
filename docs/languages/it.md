@@ -186,7 +186,7 @@ never share one.
 | Parental controls (a heading) | Controllo genitori | | Not Controllo parentale, which is about relatives. |
 | Quarantine (the built-in rule) | la quarantena | "Vuoi attivare la quarantena?" (Turn on Quarantine?) | As a title: Quarantena. |
 | Lock DNS (the built-in rule) | la protezione DNS | "Protezione DNS" (DNS protection) | Not Blocca DNS, which reads as blocking DNS itself. The rule keeps devices on the home's own DNS. |
-| Built-in (a rule) | Di sistema | "Quarantena · Di sistema" | Never changes. Not Integrata. The built-in admin is l’admin di emergenza. |
+| Built-in (a rule) | Di sistema | "Quarantena · Di sistema" | Never changes. Not Integrata. The built-in admin is l’account admin integrato, where “account” gives the word its ending. |
 | Block countries (the built-in rule) | Blocco dei Paesi | "Blocco dei Paesi", "Paesi bloccati" (the list of blocked countries) | |
 | Bedtime | Ora di dormire | "Ora di dormire" | Not Riposo or Pausa di utilizzo, the names of features by Apple. |
 | Children's bedtime, teens' bedtime | Ora di dormire dei bambini, Ora di dormire degli adolescenti | | |
@@ -204,13 +204,13 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Things | Gruppi di dispositivi, one is un gruppo di dispositivi. As a tab under an icon: Gruppi | In a narrow choice: "Persone e gruppi" (people and Things) | Not Cose or Oggetti, which say nothing here. After a name in a narrow menu: "TV (gruppo)" (TVs (group)). On a child's screens and the pages about them: Dispositivi in comune (shared devices). |
 | Group (either kind) | il gruppo | "Tutti i gruppi" (all groups) | |
 | Shared Things (on a child's screens) | Dispositivi in comune. On a watch: In comune | "Mostra dispositivi in comune" (show shared Things) | Not condivisi, which suggests an account shared online. |
-| Monogram | la sigla | "Sigla, fino a 4 caratteri" (monogram, up to 4 characters) | |
+| Monogram | la sigla | "Sigla: fino a 4 caratteri" (monogram, up to 4 characters) | |
 | Household | la casa | "Tutto pronto per la tua casa." (Your household is ready.) | Not "La tua casa è pronta", which sounds like a building that is finished. "Loading household" is only "Caricamento…". Not nucleo familiare, which is officialese, and not Famiglia, which is another page. Someone "no longer in the household" is "non è più in FamilyFi". |
 | House (a family with more than one) | la casa | "Casa principale" (main house), "Aggiungi una casa" (add a house) | The same word: each house has its own FamilyFi. |
 | House area | l’area della casa | "Vuoi rimuovere l’area della casa?" (Clear the house area?) | |
 | Your kids | i tuoi figli | "Quando i tuoi figli chiedono più tempo" (when your kids ask for more time) | |
 | Your child (one, unnamed) | qualcuno in famiglia | "Qualcuno in famiglia ha chiesto più tempo" (Your child asked for more time) | Not tuo figlio, which is a boy. Where no one has to be named, say "Nuova richiesta di più tempo" (new ask for more time). |
-| Family member, new person | una persona della famiglia, la persona | "Nuova persona" (new person), "Aggiungi una persona" (add a family member) | Not il familiare or il membro, whose articles have a gender. |
+| Family member | una persona della famiglia, la persona | "Aggiungi una persona" (add a family member) | Not il familiare or il membro, whose articles have a gender. |
 | Child, teen, adult (roles) | Bambini, Ragazzi, Adulti. The label Role: Fascia d’età | "Fascia d’età: Bambini" (role: Child), "Ragazzi · 2 dispositivi" (teen, 2 devices) | The name of the age group, in the plural, since Bambino and Adulto have a gender. The label makes the plural read right beside one name, so not Ruolo, which is only for admin. In a sentence: "le persone nella fascia d’età “Bambini”" (people set as Child), never "fascia" alone, which is a window. |
 | Family Sharing (Apple) | “In famiglia” (to confirm) | "Aggiungi Sam a “In famiglia”" (add Sam to Family Sharing) | Apple's own name. Always quoted, since the words are also ours. |
 | Someone, everyone, no one | qualcuno, tutti, nessuno | "Tutti online adesso" (everyone online right now) | |
@@ -245,7 +245,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | DoH override, endpoint | il resolver DoH, l’endpoint | "Aggiungi resolver DoH" (add DoH override) | |
 | Checking (of DNS categories, on or off) | il controllo automatico | "Vuoi disattivare il controllo automatico?" (Turn off checking?) | Beside Controlla ora, which still works when it is off. |
 | UniFi site | il sito UniFi | "Scegli un sito" (choose a site) | Always sito UniFi or beside the gateway, since a website is a sito web. |
-| The FamilyFi host, the computer running FamilyFi | il computer con FamilyFi | "I controlli partono dal computer con FamilyFi." (Checks run from the FamilyFi host.) | Hostname is nome host. |
+| The FamilyFi host, the computer running FamilyFi | il computer con FamilyFi | "I controlli partono dal computer con FamilyFi" (checks run from the FamilyFi host) | Hostname is nome host. |
 | Cloudflare Automatic, Advanced, My domain | Cloudflare automatico, Cloudflare avanzato, Il mio dominio | | |
 | Smart home | la domotica | "Wi-Fi per la domotica" (smart home Wi-Fi) | |
 | Watch (a network), manage (a network) | controllare, gestire | "FamilyFi non gestisce la rete Ospiti" (Guests isn't managed by FamilyFi) | Not sorvegliare, which sounds like spying. |
@@ -283,7 +283,7 @@ been checked on a console set to Italian. Apple's and Google's menus use the nam
 | Login (an account) | l’account | "Crea account" (create login) | Not il login. L’accesso is getting in. |
 | Sign in, sign out | accedere, uscire | "Accedi" (sign in), "Esci" (sign out) | Not fare il login. As a state, "Accesso terminato" (signed out), not Disconnesso. |
 | Username, password | il nome utente, la password | | |
-| Admin, recovery admin | l’admin, l’admin di emergenza | "Vuoi togliere il ruolo di admin?" (Turn off admin?) | Not amministratore, which has a gender. Plural: gli admin. |
+| Admin, built-in admin | l’admin, l’account admin integrato | "Vuoi togliere il ruolo di admin?" (Turn off admin?) | Not amministratore, which has a gender. Plural: gli admin. The built-in admin always has “account” before it, so it reads as an account and not a person. Not admin di sistema, which is an IT administrator, and not predefinito, which sounds like the one used by default. |
 | AI assistant (Claude, ChatGPT) | l’assistente IA | "Assistenti IA" (AI assistants) | Not bot. |
 | AI agent (Claude Code, Codex) | l’agente IA | "Abbina agente" (Pair Agent) | |
 | Acts as | agisce per conto di | "Agisce per conto di Sam" (acts as Sam) | |

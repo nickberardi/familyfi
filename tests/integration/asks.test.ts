@@ -766,7 +766,7 @@ describe("asking for more time", () => {
     await onGroup("block", admin, emma.id);
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     await answerAsk(await adminSession(), emma.id, waiting.id, { answer: "yes", until: null });
-    expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Recovery admin" } });
+    expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Built-in admin" } });
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ state: "yes", by: null });
   });
 

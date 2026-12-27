@@ -40,6 +40,16 @@ const ONE_OCLOCK: Record<string, [pattern: RegExp, article: string]> = {
   it: [/\b(al|dal|del)?le (?=1(:[0-5][0-9])? [AP]M)/g, "$1l’"],
 };
 
+/**
+ * English writes "Games’ devices" for a name that ends in s, and an entry says `{{name}}’s` for every
+ * name. A value that ends in s goes in with a mark after it, which takes the entry's own s away, so a
+ * device a family called "James’s iPhone" keeps its name. FFWords.swift and FFWords.kt do the same.
+ */
+const ENDS_IN_S = "\uE002";
+const markEndingInS = (values: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, typeof value === "string" && /s$/i.test(value) ? value + ENDS_IN_S : value]));
+const ownerEndingInS = (text: string): string => text.replace(/\uE002(?:(['’])s\b)?/g, "$1");
+
 export function createWords(locale: string, table: Table, hour12 = true): Words {
   // "" and "*" name no language (a request that states none or takes any), so they are read as English.
   if (locale === "" || locale === "*") return createWords("en", table, hour12);
@@ -57,8 +67,10 @@ export function createWords(locale: string, table: Table, hour12 = true): Words 
   // which is where it looks.
   instance.addResourceBundle(instance.languages[0]!, "translation", table);
   const oneOClock = ONE_OCLOCK[instance.languages[0]!.split("-")[0]!];
+  const english = instance.languages[0]!.split("-")[0] === "en";
   // What it is called with is checked by its type in `Words`.
   const t = (key: string, values?: Record<string, unknown>): string => {
+    if (english && values) return ownerEndingInS(filled(key, markEndingInS(values)));
     const text = filled(key, values);
     return oneOClock && values ? text.replace(...oneOClock) : text;
   };

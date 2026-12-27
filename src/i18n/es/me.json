@@ -88,7 +88,7 @@
   "removeNote": "Este {{device}} deja de recibir aquí las reglas de tu familia hasta que tus padres lo configuren otra vez.",
   "removeHouseNote": "Este {{device}} deja de mostrar {{house}} hasta que tus padres lo configuren allí otra vez.",
   "removeEveryHouseNote": "Este {{device}} deja de mostrar las reglas de todas las casas hasta que tus padres lo configuren otra vez.",
-  "removeByParent": "Para quitar este {{device}} de FamilyFi, pídelo a tus padres. Pueden quitarlo en su app FamilyFi.",
+  "removeByParent": "Para quitar este {{device}} de FamilyFi, pídeselo a tus padres. Pueden quitarlo en su app FamilyFi.",
   "setupWelcome": "Configurar FamilyFi Me",
   "setupWelcomeBody": "Esto lo configuran tus padres. Conecta este {{device}} al FamilyFi de tu familia, para que veas tus reglas y puedas pedir más tiempo.",
   "setupScanBody": "En FamilyFi, en el teléfono de una persona adulta o en una computadora en casa, abre “Vincular FamilyFi Me” y muestra un código de vinculación. El código funciona una sola vez y expira en cinco minutos.",

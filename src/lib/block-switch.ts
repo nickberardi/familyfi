@@ -1,6 +1,5 @@
 import { listText } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
-import { endsInS } from "./device-actions";
 import { formatClock } from "./display";
 import {
   blockButtonRule,
@@ -312,9 +311,7 @@ export function resumeAnswer(
     writes,
     say: rule
       ? t("groups.resumeRuleAppliesTo", { rule: rule.name, name: group.name })
-      : endsInS(group.name)
-        ? t("groups.resumeRulesApplyEndingInS", { name: group.name })
-        : t("groups.resumeRulesApply", { name: group.name }),
+      : t("groups.resumeRulesApply", { name: group.name }),
   };
 }
 

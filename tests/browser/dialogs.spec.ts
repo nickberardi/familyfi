@@ -46,7 +46,7 @@ test("turning off the resolver's checking asks first, and Escape keeps it on", {
   await checking.click();
   await dialog.getByRole("button", { name: "Turn off checking" }).click();
   await expect(checking).toHaveAttribute("aria-checked", "false");
-  await expect(card.getByText("Paused — earlier results cleared")).toBeVisible();
+  await expect(card.getByText("Paused. Earlier results are cleared")).toBeVisible();
   await checking.click();
   await expect(checking).toHaveAttribute("aria-checked", "true");
   await expect(dialog).toHaveCount(0);
@@ -57,7 +57,7 @@ test("going Back declines a question the page asked", { tag: "@desktop" }, async
   await signIn(page);
   await page.goto("/family");
   await page.goto("/devices");
-  const remove = page.getByRole("button", { name: /^Delete / }).first();
+  const remove = page.getByRole("button", { name: /^Remove / }).first();
   await expect(remove).toBeVisible();
   const label = await remove.getAttribute("aria-label");
 
