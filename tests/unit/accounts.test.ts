@@ -15,7 +15,7 @@ describe("accounts", () => {
     ).not.toThrow();
     expect(() =>
       assertAdultFamilyGroup({ kind: GroupKind.family, familyRole: FamilyRole.child }),
-    ).toThrow(/cannot log in/);
-    expect(() => assertAdultFamilyGroup({ kind: GroupKind.things, familyRole: null })).toThrow(/cannot log in/);
+    ).toThrow(/cannot sign in/);
+    expect(() => assertAdultFamilyGroup({ kind: GroupKind.things, familyRole: null })).toThrow(/cannot sign in/);
   });
 });

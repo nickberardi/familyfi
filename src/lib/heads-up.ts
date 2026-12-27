@@ -183,10 +183,8 @@ function startWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, 
   const apps = voice === "apps";
   const name = shownName(block.name, block.pause, words);
   if (block.afterExtraTime) {
-    // A pause's break ends as the pause: "Your pause is back on."
-    const body = block.pause
-      ? t(apps ? "child.headsUpPauseBackApps" : "child.headsUpPauseBackInternet", { time })
-      : t(apps ? "child.headsUpBlockBackApps" : "child.headsUpBlockBackInternet", { block: name, time });
+    // A pause's break ends as the parent's block, which has no name of its own.
+    const body = block.pause ? t("child.headsUpPauseBack", { time }) : t(apps ? "child.headsUpBlockBackApps" : "child.headsUpBlockBackInternet", { block: name, time });
     return { title: t("child.headsUpExtraEndsIn", { length }), lateTitle: t("child.headsUpExtraEndsAt", { time }), body };
   }
   return {

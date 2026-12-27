@@ -570,7 +570,7 @@ test("re-pairs an active phone without revoking it first", { tag: "@desktop" }, 
     await shot(page, "active-repair");
     await row.getByRole("button", { name: "Re-pair" }).click();
     const sheet = page.getByRole("dialog", { name: `Re-pair ${name}` });
-    await expect(sheet).toContainText("Its old pairing keeps working until the code is used");
+    await expect(sheet).toContainText("Its old pairing works until the code is used");
     await sheet.getByRole("button", { name: "Show pairing code" }).click();
     const { pairingId, token: pairingToken } = decodePairingCode((await page.getByTestId("pairing-code").textContent()) ?? "");
     // The old phone still works while the new code waits.
@@ -1033,7 +1033,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   // An assistant that can't get in gets no code: the sheet says why before one is made.
   await expect(sheet.getByRole("button", { name: "Continue" })).toBeDisabled();
   await expect(page.getByTestId("agent-mcp")).toContainText("can’t get through Cloudflare Access");
-  await expect(page.getByTestId("agent-mcp")).toContainText("Remote access for AI assistants");
+  await expect(page.getByTestId("agent-mcp")).toContainText("Choose an address for assistants on Pair Agent");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
   await expect(page.getByTestId("agent-assistant-guide")).toHaveAttribute("href", "https://github.com/nickberardi/familyfi/wiki/Assistants-through-Cloudflare-Access");
   // Assistants at a hostname of their own behind their own Access application get through.
@@ -1087,7 +1087,7 @@ test("rules-only and read-only agents get the MCP address, whose sign-in page ta
   await sheet.getByRole("button", { name: "Read only", exact: true }).click();
   // An assistant that can't get in gets no code: the sheet says why before one is made.
   await expect(sheet.getByRole("button", { name: "Continue" })).toBeDisabled();
-  await expect(page.getByTestId("agent-mcp")).toContainText("turn on Remote access in Pair Device");
+  await expect(page.getByTestId("agent-mcp")).toContainText("Turn on Remote access in Pair Device");
   await expect(page.getByTestId("agent-mcp-address")).toHaveCount(0);
 });
 

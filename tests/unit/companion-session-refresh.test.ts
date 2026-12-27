@@ -30,7 +30,7 @@ const PROFILE: ConnectionProfile = {
 const session = (token: string, refreshToken: string | null, expiresInMs: number): StoredSession => ({
   token,
   refreshToken,
-  session: { username: "admin", displayName: "Recovery admin", kind: "recovery", expiresAt: new Date(Date.now() + expiresInMs).toISOString() },
+  session: { username: "admin", displayName: "Built-in admin", kind: "recovery", expiresAt: new Date(Date.now() + expiresInMs).toISOString() },
 });
 
 function memory(initial: Record<string, string>): SecureStorage & { values: Map<string, string> } {

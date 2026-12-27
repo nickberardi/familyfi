@@ -81,7 +81,7 @@ describe("filter sheet", () => {
     const upstream = { verdict: "partial", blockedCount: 2, totalCount: 5, checkedAt: new Date(0).toISOString() };
     const copy = filterSheetCopy(group, category({ upstream } as Partial<CategorySheetState> as never), 60 * 60_000, ENGLISH);
     expect(copy.heading).toBe("Block Video for A child?");
-    expect(copy.body).toContain("blocks 2 of 5 Video domains we test. Checked 1h ago.");
+    expect(copy.body).toContain("blocks 2 of 5 Video domains FamilyFi tests. Checked 1h ago.");
   });
 
   it("links to a Websites rule for a category UniFi cannot block", () => {

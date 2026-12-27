@@ -233,13 +233,14 @@ describe("native string files", () => {
   });
 
   it("holds every entry in German, in both formats", () => {
+    const englishOnly = JSON.parse(fs.readFileSync("scripts/i18n/english-only.json", "utf8")) as string[];
     const areas = Object.keys(FILES.en!);
     const strings: Record<string, { localizations: Record<string, unknown> }> = JSON.parse(xcstrings(areas, ["en", "de"])).strings;
     expect(Object.keys(strings).sort()).toEqual([...entries.keys()].sort());
     expect(Object.entries(strings).filter(([, { localizations }]) => !localizations.de).map(([key]) => key)).toEqual([]);
     // What German lacks would be written in English, so its own files are compared too.
     expect(Object.fromEntries(areas.map((area) => [area, Object.keys(FILES.de![area] ?? {})]))).toEqual(
-      Object.fromEntries(areas.map((area) => [area, Object.keys(FILES.en![area]!)])),
+      Object.fromEntries(areas.map((area) => [area, Object.keys(FILES.en![area]!).filter((key) => !englishOnly.includes(`${area}.${key.replace(/_(one|other)$/, "")}`))])),
     );
   });
 

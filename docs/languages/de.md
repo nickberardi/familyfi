@@ -119,7 +119,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Group (either kind) | die Gruppe | "Alle Gruppen" (all groups) | |
 | Household | der Haushalt | "Dein Haushalt ist bereit." (Your household is ready.) | |
 | Your child, your kids | dein Kind, deine Kinder | "Dein Kind bittet um mehr Zeit" (Your child asks for more time) | Not der Nutzer. |
-| Family member, your family | das Familienmitglied, deine Familie | "Neues Familienmitglied" (new family member) | |
+| Family member, your family | das Familienmitglied, deine Familie | "Neues Familienmitglied" (add a family member) | Not "Neue Person" or "Mitglied" alone. A button under that title is only "Hinzufügen": the full words are too long. |
 | Child, teen, adult (roles) | Kind, Teenager, Erwachsen | "Teenager · 2 Geräte" (teen, 2 devices) | Not Erwachsener or Erwachsene, which have a gender. Not Jugendliche. |
 | A parent (said to a child) | deine Eltern | "Frag hier, und deine Eltern entscheiden." (Ask here and your parents decide.) | Not ein Elternteil, which is officialese. |
 | Device | das Gerät | "3 Geräte" (3 devices) | |
@@ -165,7 +165,9 @@ been checked on a console set to German. Apple's and Google's menus use the name
 | Login (an account) | das Konto | "Konto anlegen" (create login) | Not der Login or das Benutzerkonto. |
 | Sign in, sign out | anmelden, abmelden | "Anmelden" (sign in) | Not einloggen. Abmelden is only signing out. |
 | Username, password | der Benutzername, das Passwort | | Not Kennwort. |
-| Admin, recovery admin | Admin, Notfall-Admin | "Admin ausschalten?" (Turn off admin?) | Not Administrator, which is long and has a gender. |
+| Admin | Admin | "Admin ausschalten?" (Turn off admin?) | Not Administrator, which is long and has a gender. |
+| Built-in admin | das eingebaute Admin-Konto | "Das eingebaute Admin-Konto lässt sich nicht entfernen." (The built-in admin cannot be removed.) | One name everywhere. Not Notfall-Admin, the old name, which sounds like something is wrong. "Konto", because it is a login and not one of the family. |
+| Server (the FamilyFi a phone is paired with) | der Server | "Server" | Not die Installation or Instanz, which say nothing to a parent. |
 | AI assistant (Claude, ChatGPT) | der KI-Assistent | "KI-Assistenten" (AI assistants) | Not AI or Bot. |
 | AI agent (Claude Code, Codex) | der KI-Agent | "KI-Agent koppeln" (Pair Agent) | |
 | Claude | Claude | | Not claude.ai. |

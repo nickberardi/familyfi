@@ -1,7 +1,7 @@
 {
   "blocked": "Cette télé est bloquée",
   "open": "Tu peux regarder",
-  "openDetail": "Amuse-toi bien !",
+  "openDetail": "Amuse-toi bien.",
   "until": "Jusqu’à {{time}}.",
   "noEnd": "Sans heure de fin.",
   "setByParents": "Tes parents ont fixé cette heure. Tu ne peux pas demander à la changer.",
@@ -31,11 +31,11 @@
   "leftHoursAndMinutes": "Encore [{{hours}}] h [{{minutes}}] min",
   "pairTitle": "Configurer FamilyFi Me sur cette télé",
   "pairBody": "Ouvre FamilyFi sur ton téléphone, va dans « Associer FamilyFi Me », choisis « Associer une télé », puis scanne ce code ou tape les lettres.",
-  "pairNote": "Le code marche une seule fois et expire au bout de 10 minutes.",
+  "pairNote": "Marche une seule fois et expire au bout de 10 minutes.",
   "pairScan": "Scanne avec FamilyFi",
   "pairNewCode": "Préparation du code…",
   "pairOffline": "Impossible d’obtenir un code pour l’instant. Vérifie que cette télé est en ligne.",
   "pairLocalNetwork": "FamilyFi Me a besoin de l’autorisation « Appareils à proximité » pour joindre FamilyFi sur le Wi-Fi de la maison. Accorde-la à FamilyFi Me dans les paramètres de cette télé.",
   "pairFailed": "Ça n’a pas marché. Voici un nouveau code pour réessayer.",
-  "unreachableBody": "Les règles de ta famille s’affichent ici quand cette télé peut joindre FamilyFi. Réessaie à la maison."
+  "unreachableBody": "Les règles de ta famille s’affichent ici quand cette télé peut joindre FamilyFi. Réessaie quand tu es chez toi."
 }

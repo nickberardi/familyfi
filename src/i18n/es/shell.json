@@ -72,7 +72,7 @@
   "signInUnreadable": "FamilyFi no pudo completar el inicio de sesión. Revisa el registro del servidor.",
   "signInFailed": "No se pudo iniciar sesión.",
   "signInNote": "Otra persona del hogar con rol de admin puede cambiar tu contraseña en “Ajustes”. En esta versión no se puede iniciar sesión con correo electrónico.",
-  "signInHelp": "Usa el nombre de usuario [{{username}}] con la contraseña de recuperación que está en el registro del servidor FamilyFi, o una cuenta personal de una persona adulta. Solo pueden iniciar sesión las personas adultas con rol de admin.",
+  "signInHelp": "Usa el nombre de usuario [{{username}}] con la contraseña de la cuenta de admin integrada, que está en el registro del servidor FamilyFi, o una cuenta personal de una persona adulta. Solo pueden iniciar sesión las personas adultas con rol de admin.",
   "signInDemo": "Nombre de usuario [{{username}}], contraseña {{password}}. Cualquiera puede probar la demo con esta cuenta. Los datos ya están escritos y los ajustes no se pueden cambiar.",
   "signInSessions": "la sesión dura 30 días en este navegador",
   "demoNotice": "Demo que se reinicia cada noche. El hogar y el gateway son simulados, y los cambios se borran todas las noches.",
@@ -82,11 +82,11 @@
   "aboutSub": "Controla el internet de tu familia con un gateway UniFi. Una instalación para un hogar.",
   "aboutSections": "Secciones de “Acerca de”",
   "aboutStart": "Empezar",
-  "aboutBody": "UniFi te da políticas de firewall y listas de clientes, pero la hora de dormir, el tiempo de tarea y “¿de quién es este iPad nuevo?” siguen siendo reglas que tienes que recordar. FamilyFi agrega lo que falta para un hogar: grupos de personas y aparatos, reglas con sus horarios y una cuarentena para lo desconocido. Tus propias políticas de UniFi nunca se tocan.",
+  "aboutBody": "UniFi te da políticas de firewall y listas de clientes, pero la hora de dormir, el tiempo de tarea y “¿de quién es este iPad nuevo?” siguen dependiendo de ti. FamilyFi se ocupa de eso: grupos de personas y aparatos, sus reglas y los dispositivos nuevos que esperan que los asignes. Nunca toca tus propias políticas de UniFi.",
   "aboutLicense": "Código fuente disponible. Gratis para la red UniFi de un hogar. Para alojarlo o revenderlo a otros hace falta una licencia comercial. Cada versión pasa a GPL v3 cuatro años después de su publicación.",
   "aboutTrademark": "FamilyFi es independiente y no está afiliado a Ubiquiti, Inc. UniFi es una marca de Ubiquiti, Inc.",
   "aboutDemo": "Esto es una demo. Para usar FamilyFi en tu hogar, instálalo con Docker en una computadora de tu red, no en el gateway.",
-  "aboutDemoOpen": "Inicia la imagen publicada con PostgreSQL. Abre [{{address}}] e inicia sesión como admin con la contraseña de recuperación que da [{{command}}]. Después pega una clave API de UniFi Network Integration en “Ajustes”.",
+  "aboutDemoOpen": "Inicia la imagen publicada con PostgreSQL. Abre [{{address}}] e inicia sesión como admin con la contraseña que da [{{command}}]. Después pega una clave API de UniFi Network Integration en “Ajustes”.",
   "aboutMadeBy": "Creado por {{name}}",
   "aboutSource": "Ver código fuente",
   "apiTitle": "API de FamilyFi",
@@ -96,6 +96,5 @@
   "apiSpec": "Especificación OpenAPI",
   "apiSpecTitle": "Copiar la dirección de la especificación OpenAPI",
   "apiCopied": "Copiado",
-  "apiCopyUnavailable": "Aquí no se puede copiar. La especificación OpenAPI está en {{address}}",
-  "apiDemo": "Un servidor en modo demo (la demo pública, donde todos los visitantes comparten un hogar) rechaza los cambios de configuración con 403 [{{code}}]: ajustes del hogar y de UniFi, cuentas y contraseñas, los servidores DNS del hogar y de los grupos, las rutas de conexión y las huellas de sus certificados, y el acceso remoto. Los grupos, las reglas, las pausas, los dispositivos y la vinculación funcionan como siempre."
+  "apiCopyUnavailable": "Aquí no se puede copiar. La especificación OpenAPI está en {{address}}"
 }

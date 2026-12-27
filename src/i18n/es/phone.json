@@ -18,7 +18,7 @@
   "cardOpenHint": "Abre la tarjeta",
   "cardCloseHint": "Cierra la tarjeta",
   "groupGone": "Este grupo ya no está en el hogar.",
-  "personGone": "Esta persona ya no está en el hogar.",
+  "personGone": "Este familiar ya no está en el hogar.",
   "ruleGone": "Esta regla ya no está en el hogar.",
   "ruleOrGroupGone": "Esta regla o este grupo ya no está disponible.",
   "askGone": "Esta petición ya tuvo respuesta o se cerró.",
@@ -33,7 +33,7 @@
   "dayOff": "{{day}}, no",
   "deviceMenuDetails": "Ver detalles",
   "deviceMenuMove": "Mover a un grupo",
-  "menuNewPerson": "Persona nueva…",
+  "menuNewPerson": "Agregar un familiar…",
   "menuNewGroup": "Grupo nuevo…",
   "menuFindDevice": "Buscar un dispositivo",
   "menuRefresh": "Actualizar",
@@ -43,6 +43,6 @@
   "crashBody": "Esta pantalla tuvo un problema. Las reglas y pausas de tu hogar no cambiaron.",
   "crashShare": "Compartir detalles",
   "crashNoticeTitle": "FamilyFi se cerró de repente",
-  "crashNoticeBody": "Las reglas y pausas de tu hogar no cambiaron. Si compartes los detalles, nos ayudas a arreglarlo.",
+  "crashNoticeBody": "Las reglas y pausas de tu hogar no cambiaron. Compartir los detalles ayuda a arreglarlo.",
   "crashNoticeOk": "OK"
 }

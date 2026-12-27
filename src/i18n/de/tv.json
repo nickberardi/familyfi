@@ -1,7 +1,7 @@
 {
   "blocked": "Dieser Fernseher ist blockiert",
   "open": "Du kannst fernsehen",
-  "openDetail": "Viel Spaß!",
+  "openDetail": "Viel Spaß.",
   "until": "Bis {{time}}.",
   "noEnd": "Kein Ende festgelegt.",
   "setByParents": "Diese Zeit haben deine Eltern festgelegt. Du kannst nicht um eine Änderung bitten.",
@@ -25,7 +25,7 @@
   "leftHoursAndMinutes": "Noch [{{hours}}] h [{{minutes}}] min",
   "pairTitle": "FamilyFi Me auf diesem Fernseher einrichten",
   "pairBody": "Öffne FamilyFi auf deinem Handy, gehe zu „FamilyFi Me koppeln“ und wähle „Fernseher koppeln“. Scanne dann diesen Code oder gib die Zeichen ein.",
-  "pairNote": "Der Code gilt einmal und läuft nach 10 Minuten ab.",
+  "pairNote": "Gilt einmal und läuft nach 10 Minuten ab.",
   "pairScan": "Mit FamilyFi scannen",
   "pairNewCode": "Code wird geholt …",
   "pairOffline": "Gerade gibt es keinen Code. Prüfe, ob dieser Fernseher online ist.",

@@ -80,7 +80,7 @@ describe("the Devices list", () => {
   });
 
   it("names a device's removal by its name and MAC", () => {
-    expect(deviceRemoveCopy(device({ hostname: "tablet", mac: "02:00:00:00:00:0a" }), undefined, ENGLISH).label).toBe("Delete tablet (02:00:00:00:00:0A)");
+    expect(deviceRemoveCopy(device({ hostname: "tablet", mac: "02:00:00:00:00:0a" }), undefined, ENGLISH).label).toBe("Remove tablet (02:00:00:00:00:0A)");
     expect(deviceRemoveCopy(device({}), undefined, ENGLISH).title).toBe("Remove Unnamed device?");
     // Only quarantine keeps a returning device offline, so only then is that said.
     expect(deviceRemoveCopy(device({}), undefined, ENGLISH).message).toBe("FamilyFi forgets this device.");

@@ -54,7 +54,7 @@ export function internetMarkLook(
   return { word: t("rules.markOn"), fill: "field", ink: "ink-2", wordInk: "ink-2", border: "none" };
 }
 
-/** The mark for a screen reader: "All internet — blocked". */
+/** The mark for a screen reader: "All internet: blocked". */
 export function internetMarkLabel(
   group: Pick<Group, "suspension" | "allowance">,
   windows: InternetWindow[],

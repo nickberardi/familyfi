@@ -16,7 +16,7 @@ describe("connection routes", () => {
     expect(assistantBlocker(route("tailnet", 0, "own", "tailscale"))).toBe("tailscale");
     expect(assistantBlocker({ ...route("access", 0, "own", "cloudflare"), edgeAuth: "serviceToken" })).toBe("access");
     // Assistants get an address of their own on Pair Agent instead.
-    expect(assistantBlockerNotice("access", ENGLISH).body).toContain("Remote access for AI assistants");
+    expect(assistantBlockerNotice("access", ENGLISH).body).toContain("an address for assistants on Pair Agent");
     expect(assistantBlockerNotice("access", ENGLISH).body).not.toContain("Claude");
     expect(assistantBlockerNotice("tailscale", ENGLISH).title).toBe("AI assistants can’t get through Tailscale");
     expect(assistantBlockerNotice("access", ENGLISH).title).toBe("AI assistants can’t get through Cloudflare Access");
@@ -157,11 +157,11 @@ describe("connection routes", () => {
     expect(accessRollout(first, [phone("A", 1), phone("B", 1)], now, ENGLISH)).toEqual({ done: true, text: "Every active phone has the token." });
     expect(accessRollout(first, [phone("A", 1), phone("Sam's iPhone", null)], now, ENGLISH)).toEqual({
       done: false,
-      text: "1 of 2 active phones have the token. Waiting for Sam's iPhone. Create the Access application in Cloudflare after that; if it already exists, Cloudflare turns them away until then.",
+      text: "1 of 2 active phones has the token. Waiting for Sam's iPhone. Create the Access application in Cloudflare after that. If it already exists, Cloudflare turns them away until then.",
     });
     expect(accessRollout(third, [phone("A", 2), phone("B", null), phone("C", 3)], now, ENGLISH)).toEqual({
       done: false,
-      text: "1 of 3 active phones have the new token. Waiting for A, B. Keep the old token in Cloudflare until then.",
+      text: "1 of 3 active phones has the new token. Waiting for A, B. Keep the old token in Cloudflare until then.",
     });
     // Revoked phones, and phones not seen within Cloudflare's longest grace period, are not waited for.
     const stale = new Date(now - 31 * 24 * 60 * 60 * 1000).toISOString();

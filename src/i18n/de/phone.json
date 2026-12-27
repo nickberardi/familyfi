@@ -18,7 +18,7 @@
   "cardOpenHint": "Öffnet die Karte",
   "cardCloseHint": "Schließt die Karte",
   "groupGone": "Diese Gruppe gibt es im Haushalt nicht mehr.",
-  "personGone": "Diese Person ist nicht mehr im Haushalt.",
+  "personGone": "Dieses Familienmitglied ist nicht mehr im Haushalt.",
   "ruleGone": "Diese Regel gibt es im Haushalt nicht mehr.",
   "ruleOrGroupGone": "Diese Regel oder Gruppe gibt es nicht mehr.",
   "askGone": "Diese Anfrage wurde schon beantwortet oder ist abgelaufen.",
@@ -32,7 +32,7 @@
   "dayOff": "{{day}}, aus",
   "deviceMenuDetails": "Details anzeigen",
   "deviceMenuMove": "In Gruppe verschieben",
-  "menuNewPerson": "Neue Person …",
+  "menuNewPerson": "Neues Familienmitglied …",
   "menuNewGroup": "Neue Gerätegruppe …",
   "menuFindDevice": "Gerät suchen",
   "menuRefresh": "Aktualisieren",
@@ -42,6 +42,6 @@
   "crashBody": "Auf dieser Seite gab es ein Problem. Die Regeln und Pausen deines Haushalts sind unverändert.",
   "crashShare": "Details teilen",
   "crashNoticeTitle": "FamilyFi wurde unerwartet beendet",
-  "crashNoticeBody": "Die Regeln und Pausen deines Haushalts sind unverändert. Wenn du die Details teilst, hilfst du uns, den Fehler zu beheben.",
+  "crashNoticeBody": "Die Regeln und Pausen deines Haushalts sind unverändert. Wenn du die Details teilst, hilfst du, den Fehler zu beheben.",
   "crashNoticeOk": "OK"
 }

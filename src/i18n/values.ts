@@ -238,8 +238,7 @@ export type EntryValues = {
   "child.headsUpInternetPauses": { time: Shown };
   "child.headsUpBlockBackApps": { block: Shown; time: Shown };
   "child.headsUpBlockBackInternet": { block: Shown; time: Shown };
-  "child.headsUpPauseBackApps": { time: Shown };
-  "child.headsUpPauseBackInternet": { time: Shown };
+  "child.headsUpPauseBack": { time: Shown };
   "child.headsUpAppsBack": { time: Shown };
   "child.headsUpInternetBack": { time: Shown };
   "child.headsUpLineStarts": { time: Shown };
@@ -2113,7 +2112,6 @@ export type EntryValues = {
   "groups.resumeStillPaused": { count: number; name: Shown; rules: Shown };
   "groups.resumeRuleAppliesTo": { rule: Shown; name: Shown };
   "groups.resumeRulesApply": { name: Shown };
-  "groups.resumeRulesApplyEndingInS": { name: Shown };
   "groups.tileName": Nothing;
   "groups.tileNameNumber": { number: Shown };
   "groups.tileSetUp": Nothing;

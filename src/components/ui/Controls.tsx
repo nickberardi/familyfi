@@ -104,7 +104,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
  * A toggle: one control, two states, and it always names the state it is *in*.
  *
  * On/Off is the default pairing and the one the rule rows use, but any two-state pair
- * works — Enforced/Off for quarantine, Checking/Paused for a category — so pass
+ * works — Quarantine's own words, which other languages inflect, Checking/Paused for a category — so pass
  * `onLabel` and `offLabel` rather than hand-rolling another button. The leading dot
  * fills when on, which is what stops a lone pill reading as one of a pair of buttons:
  * before it, a quarantine control that said "Off" while quarantine was *enforced* was

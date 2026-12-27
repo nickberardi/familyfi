@@ -21,6 +21,7 @@ import { GET as getResolver } from "@/app/api/v1/upstream/resolver/route";
 import { say } from "@/i18n/message";
 import { runCheckup } from "@/server/checkup";
 import { prisma } from "@/server/db";
+import { MessageError } from "@/server/message-error";
 import { runReconcileOnce, setReconcileClientForTests, syncClient } from "@/server/reconciliation";
 import { DEV_MOCK_API_KEY, DEV_MOCK_BASE_URL, DEV_MOCK_ROGUE_POLICY_ID, createFixtureUnifiClient, getSharedDevMockClient, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
 import { UnifiConfigError, UnifiHttpError } from "@/server/unifi/errors";
@@ -152,7 +153,7 @@ describe("answers to a German reader", () => {
     // One the family made and named like a built-in one keeps its name.
     await prisma().upstreamCategory.create({ data: { slug: "our-social", label: "Social", monogram: "OUR", source: "user" } });
     const adult = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "adult" } });
-    await probeCategory(adult.id, { dnsResolver: (server) => plainDnsResolver({ server, timeoutMs: 50, exchange: async () => new Uint8Array(2) }) });
+    await probeCategory(adult.id, { dnsResolver: (server) => plainDnsResolver({ server, timeoutMs: 50, exchange: async () => Promise.reject(new MessageError(say("errors.dnsUdpTimeout"))) }) });
 
     const { categories } = await german<{ categories: { slug: string; label: string; costNote: string }[] }>(await listCategories(ask("/api/v1/upstream/categories")));
     const labels = new Map(categories.map((category) => [category.slug, category.label]));
@@ -165,7 +166,7 @@ describe("answers to a German reader", () => {
     const check = checks.find((each) => each.groupId === null)!;
     expect(check.label).toBe("Erotik");
     expect(check.networks.find((network) => network.id === IOT_NETWORK)!.error).toBe(off);
-    expect(check.networks.find((network) => network.id === INTERNAL_NETWORK)!.servers[0]!.error).toBe("Die DNS-Antwort ist kürzer als ihr Header.");
+    expect(check.networks.find((network) => network.id === INTERNAL_NETWORK)!.servers[0]!.error).toBe("Zeitüberschreitung bei DNS über UDP.");
 
     type Resolver = { resolver: { reason: string | null; networks: { id: string; reason: string | null }[] } };
     for (const response of [await getResolver(ask("/api/v1/upstream/resolver")), await getGroupResolver(ask(`/api/v1/groups/${group.id}/resolver`), params(group.id))]) {

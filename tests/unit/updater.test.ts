@@ -84,11 +84,11 @@ describe("updateOutcome", () => {
   it("tells a scan that failed, or looked at no container, from one that found nothing newer", () => {
     expect(outcome({ ...base, history: history({ scanned: 0, scanFailed: 1 }) })).toEqual({
       status: "failed",
-      error: "Watchtower could not look for a newer image; its log says why.",
+      error: "Watchtower could not look for a newer image. Its log says why.",
     });
     expect(outcome({ ...base, history: history({ scanned: 0 }) })).toEqual({
       status: "failed",
-      error: "Watchtower looked at no container. FamilyFi's container needs the Watchtower labels in the current docker-compose.yml; Watchtower's log says more.",
+      error: "Watchtower looked at no container. FamilyFi's container needs the Watchtower labels in the current docker-compose.yml. Watchtower's log says more.",
     });
   });
 
