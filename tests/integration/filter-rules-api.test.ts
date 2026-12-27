@@ -126,8 +126,6 @@ describe("filter rules", () => {
   });
 
   it("finds UniFi's Adult category by the name the reader sees, or by UniFi's", async () => {
-    // German is still a draft, offered outside production.
-    vi.stubEnv("FAMILYFI_MODE", "test");
     client.state.dpiCategories.push({ id: 22, name: "Adult" }, { id: 40, name: "Rotary clubs" });
     const draft = { name: "Sites", groupIds: [(await child()).id], mode: "always" as const, filterValues: {} };
     const search = async (typed: string, language: string) =>

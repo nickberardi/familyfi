@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { prefersHour12 } from "@/i18n/format";
 import { say } from "@/i18n/message";
 import { wordsFor } from "@/i18n/tables";
@@ -10,8 +10,6 @@ const ask = (language?: string, path = "/api/v1/groups", headers: Record<string,
 const known = { key: "errors.jsonBody" } as const;
 const hour = say("waits.forHour");
 
-// German is still a draft, offered outside production.
-beforeEach(() => void vi.stubEnv("FAMILYFI_MODE", "test"));
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();

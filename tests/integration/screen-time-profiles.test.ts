@@ -3,7 +3,7 @@
  * the apps that always stay on. A parent writes them; the child's own phone reads them.
  */
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { DELETE as clearAlways, PUT as setAlways } from "@/app/api/v1/groups/[id]/screen-time/always-allowed/route";
 import { DELETE as removeProfile, PATCH as patchProfile } from "@/app/api/v1/groups/[id]/screen-time/profiles/[profileId]/route";
 import { POST as addProfile } from "@/app/api/v1/groups/[id]/screen-time/profiles/route";
@@ -282,8 +282,6 @@ describe("Screen Time profiles", () => {
     });
 
     it("says why websites are refused in the language asked for", async () => {
-      vi.stubEnv("FAMILYFI_MODE", "test"); // offers the drafts
-      onTestFinished(() => void vi.unstubAllEnvs());
       const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
       const refusal = async (domains: string[]) => {
         const asked = request(`/api/v1/groups/${child.id}/screen-time/profiles/${id}`, { method: "PATCH", auth: admin, headers: { ...json, "accept-language": "de" }, body: JSON.stringify({ settings: { webFilter: { kind: "only", domains } } }) });

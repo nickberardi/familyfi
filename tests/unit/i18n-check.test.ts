@@ -284,7 +284,7 @@ describe("translation checks", () => {
 
   it("asks a language for every plural form it has", () => {
     const root = copy();
-    const languages = [{ tag: "fr", name: "Français", status: "draft" as const }];
+    const languages = [{ tag: "fr", name: "Français" }];
     edit(root, "en/a.json", { days_one: "{{count}} day", days_other: "{{count}} days" });
     edit(root, "fr/a.json", { days_one: "{{count}} jour", days_other: "{{count}} jours" });
     accept(root, "fr", [], languages);
@@ -295,14 +295,10 @@ describe("translation checks", () => {
     expect(problems(root, languages)).toEqual([]);
   });
 
-  it("asks a draft only for the areas it has begun, and a released language for all", () => {
+  it("wants every entry in every language", () => {
     const root = copy();
-    const released = [{ tag: "de", name: "Deutsch", status: "released" as const }];
-    // What German has not begun yet in this repository.
-    const already = problems(root, released);
     edit(root, "en/a.json", { off: "Off" });
-    expect(problems(root)).toEqual([]);
-    expect(problems(root, released).filter((problem) => !already.includes(problem))).toEqual([expect.stringMatching(/de.*a\.off.*missing/)]);
+    expect(problems(root)).toEqual([expect.stringMatching(/de.*a\.off.*missing/)]);
   });
 
   it("lets a region hold only what differs, but checks what it holds", () => {

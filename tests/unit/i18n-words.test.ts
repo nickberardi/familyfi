@@ -88,7 +88,7 @@ describe("words", () => {
     ];
     for (const tag of tags)
       for (const header of [tag, `${tag};q=0.9`]) {
-        const words = wordsFor(chooseLocale(parseAcceptLanguage(header), ["en", "de"]));
+        const words = wordsFor(chooseLocale(parseAcceptLanguage(header)));
         const german = words.locale.startsWith("de");
         expect([tag, words.t("lengths.hours", { count: 1 })]).toEqual([tag, german ? "1 Stunde" : "1 hour"]);
         expect([tag, words.t("lengths.hours", { count: 2 })]).toEqual([tag, german ? "2 Stunden" : "2 hours"]);
@@ -171,7 +171,7 @@ describe("tables", () => {
     for (const locale of ["en", "nl", "pt-BR", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
       expect(tableFor(locale)).toEqual(english);
     expect(tableFor("de")).toEqual(layered({ en: english, de: german }, "de"));
-    // Areas a draft has not begun stay English.
+    // An area with no translation stays English.
     expect(tableFor("de", undefined, { en: english, de: { waits: deWaits } })).toEqual({ ...english, waits: deWaits });
     // A region with no text of its own, whichever regions have some by now.
     expect(tableFor("de-AT", undefined, { en: english, de: german })).toEqual(tableFor("de"));

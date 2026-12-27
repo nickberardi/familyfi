@@ -63,7 +63,7 @@ CSS custom properties are the one place an abbreviation is right: `:root` is a g
 
 ## Text and languages
 
-Text that has moved out of the code lives in `src/i18n/<language>/<area>.json`, and code reads it with `t("area.key", values)` from `src/i18n/words.ts`. `src/i18n/languages.ts` lists the languages. A draft language is offered only in development, and no built release shows it. [Adding a language](languages/adding.md) has the steps for a new one. [Correcting a translation](languages/README.md) is the guide a speaker's own agent follows, from the card in Settings; keep it true when the files or scripts it names change.
+Text that has moved out of the code lives in `src/i18n/<language>/<area>.json`, and code reads it with `t("area.key", values)` from `src/i18n/words.ts`. `src/i18n/languages.ts` lists the languages. [Adding a language](languages/adding.md) has the steps for a new one. [Correcting a translation](languages/README.md) is the guide a speaker's own agent follows, from the card in Settings; keep it true when the files or scripts it names change.
 
 - Add or change an entry in English and in every other language in the same change. Name a key for where its text is used, not for what it says. Use the same placeholders, such as `{{length}}`, in every language and plural form, and give a count each plural form its language needs (`hours_one`, `hours_other`).
 - An entry written for a developer, such as a call's missing field or a malformed DNS answer, stays in English: add its key to `scripts/i18n/english-only.json` and leave it out of the other languages, which fall back to English. An error a form can cause is translated.

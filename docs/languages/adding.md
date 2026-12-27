@@ -9,8 +9,8 @@ and familyfi-home-assistant has its own. Set up each one you change: familyfi as
 familyfi-mobile as its `CONTRIBUTING.md` says (the Wear OS tests need `JAVA_HOME`), familyfi-mobile-me with the commands in its `AGENTS.md`, and
 familyfi-home-assistant with the ones under Checks in its `AGENTS.md`, which make `.venv`.
 
-**A language is a draft until step 9.** The web, the server and the apps show a draft only in development. Every
-built release answers in English. Home Assistant has no drafts: its next release shows what is merged.
+**A language in `LANGUAGES` is offered to families from the next release.** Do every step on a branch in each repository,
+and merge familyfi first, once all of them are done.
 
 ## What goes wrong
 
@@ -32,12 +32,12 @@ Settle these in the word list, before you translate:
 Create `docs/languages/sv.md` with the sections of [the French one](fr.md): how FamilyFi speaks to people, names, times,
 tight places, then the word for each thing and why. Nothing checks that it is there. Every later step reads it.
 
-## 2. List the language as a draft
+## 2. List the language
 
 Add it at the end of `LANGUAGES` in `src/i18n/languages.ts`, with its name in itself:
 
 ```ts
-  { tag: "sv", name: "Svenska", status: "draft" },
+  { tag: "sv", name: "Svenska" },
 ```
 
 The unit tests read this list, so they fail for `sv` until step 5 is done. A wrong name fails "names sv in itself".
@@ -68,7 +68,7 @@ The first adds the names of FamilyFi's own rules to `known-names.json`. The seco
 
 | It says | Do this |
 | --- | --- |
-| `sv rules.listTitle: missing` | Translate it. An area a draft hasn't begun isn't named. |
+| `sv rules.listTitle: missing` | Translate it. |
 | `sv lengths.hours: plural form "one" is missing` | Add `hours_one`. |
 | `placeholder {{length}} is missing` or `is not in the English` | Spell it as the English does. |
 | `out of date` | Its English changed on your branch. Update it, then run the command it gives. |
@@ -138,15 +138,14 @@ pnpm test
 
 In FamilyFi, also run `pnpm run test:watch` and `tests/wear/gradlew -p tests/wear test`.
 
-A build holds no draft unless you ask for them:
+Then build it:
 
 ```bash
-FAMILYFI_DRAFT_LANGUAGES=1 npx expo prebuild --clean   # add --platform android or ios for one of them
-FAMILYFI_DRAFT_LANGUAGES=1 pnpm run ios                # or: pnpm run android
+npx expo prebuild --clean   # add --platform android or ios for one of them
+pnpm run ios                # or: pnpm run android
 ```
 
-For the Wear OS app, also run `./gradlew :wear:assembleDebug` in `android/`; a watch shows only "Set up on phone" until it is paired. The next build
-holds the draft too, until you run `prebuild --clean` without the variable.
+For the Wear OS app, also run `./gradlew :wear:assembleDebug` in `android/`; a watch shows only "Set up on phone" until it is paired.
 
 Set the phone to the language. Look at the main screens, a watch, a widget, an alert and, on an iPhone, Siri's shortcuts, at the
 largest text size too.
@@ -168,9 +167,9 @@ Home Assistant shows English for a regional tag it lists that has no file, even 
 
 Add each tag to the list in `test_every_language_is_checked`, which fails until you do, and what Home Assistant should say to
 `SAID` in `tests/test_languages.py`, which nothing asks for. Without `--accept`, the check says "English changed" for every entry.
-Merge this when the language is released, since Home Assistant would show it before FamilyFi does.
+Merge this after familyfi, since Home Assistant would otherwise show it first.
 
-## 9. Write the store text and release it
+## 9. Write the store text
 
 Write `store/<store>.sv.md` beside each English listing in both apps: `app-store.sv.md` and `play.sv.md` in FamilyFi,
 `app-store.sv.md` and `amazon.sv.md` in FamilyFi Me. Keep the English headings, and quote buttons and Siri's
@@ -183,12 +182,3 @@ phrases as the app says them in the language. Then, in each app:
 4. Say which store language each file goes in: in FamilyFi's `store/submission.md` and FamilyFi Me's `store/README.md`.
 
 Entering the text in a store is the operator's step.
-
-When every step above is done and the operator has chosen the release:
-
-1. Set the language's `status` to `"released"` in `src/i18n/languages.ts`, and take "draft" out of its word list.
-2. `pnpm run i18n:check` now names every entry still missing, in any area.
-3. Add the tag to the released languages in `tests/unit/i18n-languages.test.ts`, which are listed by hand so that none is released
-   by accident. The first language released also changes `i18n-render.test.ts` and `translation-help.test.ts`, which expect a release to be in English alone.
-4. In each app, move `vendor/familyfi` again. Its builds now hold the language. Tests that expect a
-   release to hold English alone, such as `i18n-native.test.ts`, fail until you change what they expect.

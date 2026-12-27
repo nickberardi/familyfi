@@ -222,8 +222,6 @@ describe("FamilyFi's MCP address", () => {
   });
 
   it("says why a change failed in English, whatever language the assistant's request names", async () => {
-    // German is still a draft, offered outside production.
-    vi.stubEnv("FAMILYFI_MODE", "test");
     const admin = await pairingAdminAuth();
     const { access_token: token } = await signIn(admin);
     const { id } = await prisma().changeResult.create({ data: { requestedRevision: 1, scope: "household", status: "failed", error: JSON.stringify(say("errors.gatewayKeyRejected")) } });

@@ -116,8 +116,6 @@ describe("route guards", () => {
   });
 
   it.each(Object.keys(GUARDS) as (keyof typeof GUARDS)[])("%s runs the handler in the language its request asks for", async (guard) => {
-    // German is still a draft, offered outside production.
-    vi.stubEnv("FAMILYFI_MODE", "test");
     const auth = await pairingAdminAuth();
     const locale = async (language: string) => {
       const response = await GUARDS[guard](request(PATH, { method: "POST", auth, headers: { "accept-language": language } }), async () => Response.json({ locale: currentWords().locale }));

@@ -78,7 +78,6 @@ const syncReaders = (changeId: string) => ({
 
 describe("saved errors", () => {
   beforeEach(async () => {
-    // German is still a draft, offered outside production.
     vi.stubEnv("FAMILYFI_MODE", "dev");
     await resetDatabase();
     await configureConnectedHousehold();
