@@ -3,7 +3,6 @@ import { AssignmentState, RuleKind, type Household } from "@prisma/client";
 import { ENGLISH } from "@/i18n/english";
 import { searchText } from "@/i18n/format";
 import { messageText } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { MAX_RULE_NAME, MAX_RULE_WINDOWS, type RulePlan, type FilterPluginOffer as ReaderOffer, type RulePolicyChange, type RulePolicyProblem } from "@/lib/rules";
 import { isSuspended } from "@/lib/schedule";
 import { prisma } from "./db";
@@ -11,6 +10,7 @@ import { devicesApart } from "./device-overrides";
 import { deviceScope } from "./devices";
 import { familyfiMac } from "./familyfi-computer";
 import { loadHousehold } from "./household";
+import { currentWords } from "./language";
 import { ruleFilterRows, ruleFilterValues } from "./plugin-values";
 import { anyFilterItem, filterItem, filterOffer, filterPlugin, filterPluginName, notOfferedIds, type FilterPluginName, type FilterSite } from "./plugins/filter/active";
 import type { FilterItem, RulePolicyChange as PluginChange, RulePolicyProblem as PluginProblem } from "./plugins/filter/plugin";
@@ -46,20 +46,20 @@ const isOn = (value: unknown) => value === true || (Array.isArray(value) && valu
 const searched = (item: FilterItem) => item.type === "pick" && (item.section === "apps" || item.section === "more");
 
 /** An item, a problem and a change as a reader gets them: in their language, without the stored row. */
-const readItem = ({ pluginValue: _row, name, description, ...item }: FilterItem, words: Words): ReaderOffer["items"][number] => ({
+const readItem = ({ pluginValue: _row, name, description, ...item }: FilterItem): ReaderOffer["items"][number] => ({
   ...item,
-  name: messageText(name, words),
-  ...(description === undefined ? {} : { description: messageText(description, words) }),
+  name: messageText(name, currentWords()),
+  ...(description === undefined ? {} : { description: messageText(description, currentWords()) }),
 });
-const readProblem = (problem: PluginProblem, words: Words): RulePolicyProblem => ({ ...problem, message: messageText(problem.message, words) });
-const readChange = ({ name, change, kind, impact }: PluginChange, words: Words): RulePolicyChange => ({ name, change, kind: messageText(kind, words), impact });
+const readProblem = (problem: PluginProblem): RulePolicyProblem => ({ ...problem, message: messageText(problem.message, currentWords()) });
+const readChange = ({ name, change, kind, impact }: PluginChange): RulePolicyChange => ({ name, change, kind: messageText(kind, currentWords()), impact });
 
 /**
  * What saving a filter rule will set up: the offer with the draft's selections, its problems, and
  * its changes. The offer holds the plugin's fixed items, every item the draft has on, and the first
  * items the search finds among the rest.
  */
-export async function planRule(body: z.infer<typeof RulePlanBody>, words: Words): Promise<RulePlan> {
+export async function planRule(body: z.infer<typeof RulePlanBody>): Promise<RulePlan> {
   const household = await loadHousehold();
   const plugin = filterPluginName(household);
   const values = effectiveValues(normalizeFilterValues(body.filterValues), plugin);
@@ -71,6 +71,7 @@ export async function planRule(body: z.infer<typeof RulePlanBody>, words: Words)
     applications: await dpiCatalog(identity, "applications", client!),
   });
   const full = client ? (await filterPlugin({ name: plugin, client, connectionIdentity: identity, siteId: household.unifiSiteId!, catalog }).offer()).items : filterOffer(plugin).items;
+  const words = currentWords();
   const search = searchText(body.search?.trim() ?? "", words);
   const shown = full.filter((item) => !searched(item) || isOn(values[item.id]));
   const listed = new Set(shown.map((item) => item.id));
@@ -84,7 +85,7 @@ export async function planRule(body: z.infer<typeof RulePlanBody>, words: Words)
   if (search) shown.push(...full.filter((item) => searched(item) && !isOn(values[item.id]) && found(item)).slice(0, SEARCH_MATCHES));
   const offer = {
     name: filterOffer(plugin).name,
-    items: shown.map((item) => ({ ...readItem(item, words), value: values[item.id] ?? item.defaultValue })),
+    items: shown.map((item) => ({ ...readItem(item), value: values[item.id] ?? item.defaultValue })),
     schedules: [...filterOffer(plugin).schedules],
   };
   // Selections another plugin offers and this one doesn't: kept on the rule, shown apart, never sent.
@@ -92,11 +93,11 @@ export async function planRule(body: z.infer<typeof RulePlanBody>, words: Words)
     .filter((id) => isOn(values[id]))
     .flatMap((id) => {
       const item = anyFilterItem(id, plugin);
-      return item ? [{ ...readItem(item, words), value: values[id] }] : [];
+      return item ? [{ ...readItem(item), value: values[id] }] : [];
     });
   const scope = body.scope ?? "group";
   const networkIds = scope === "network" ? (body.networkIds ?? []) : [];
-  const problems = ruleProblems(values, plugin, scope === "network" ? networkIds : null).map((problem) => readProblem(problem, words));
+  const problems = ruleProblems(values, plugin, scope === "network" ? networkIds : null).map((problem) => readProblem(problem));
   const windows = body.windows ?? [];
   if (problems.length > 0 || !client || (body.mode === "scheduled" && windows.length === 0)) {
     return { offer, problems, entries: [], ...(notOffered.length > 0 ? { notOffered } : {}) };
@@ -127,7 +128,7 @@ export async function planRule(body: z.infer<typeof RulePlanBody>, words: Words)
   return {
     offer,
     problems,
-    entries: changes.filter((change) => change.ruleId === draftId).map((change) => readChange(change, words)),
+    entries: changes.filter((change) => change.ruleId === draftId).map((change) => readChange(change)),
     ...(notOffered.length > 0 ? { notOffered } : {}),
   };
 }
@@ -195,7 +196,7 @@ async function planStoredRules(
 /** What a switch to another plugin does to each saved filter rule. Writes nothing. */
 export type PluginPreview = { rules: { ruleId: string; notOffered: ReaderOffer["items"]; problems: RulePolicyProblem[]; entries: RulePolicyChange[] }[] };
 
-export async function previewFilterPlugin(to: FilterPluginName, words: Words): Promise<PluginPreview> {
+export async function previewFilterPlugin(to: FilterPluginName): Promise<PluginPreview> {
   const household = await loadHousehold();
   const from = filterPluginName(household);
   const stored = await prisma().rule.findMany({ where: { kind: RuleKind.filter }, select: { id: true }, orderBy: { createdAt: "asc" } });
@@ -213,10 +214,10 @@ export async function previewFilterPlugin(to: FilterPluginName, words: Words): P
           .filter((item) => isOn(ruleValues[item]))
           .flatMap((item) => {
             const found = anyFilterItem(item, to);
-            return found ? [{ ...readItem(found, words), value: ruleValues[item] }] : [];
+            return found ? [{ ...readItem(found), value: ruleValues[item] }] : [];
           }),
-        problems: ruleProblems(ruleValues, to).map((problem) => readProblem(problem, words)),
-        entries: changes.filter((change) => change.ruleId === id).map((change) => readChange(change, words)),
+        problems: ruleProblems(ruleValues, to).map((problem) => readProblem(problem)),
+        entries: changes.filter((change) => change.ruleId === id).map((change) => readChange(change)),
       };
     }),
   };

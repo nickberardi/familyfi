@@ -1,10 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { say } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { parseHm } from "@/lib/schedule";
 import { prisma } from "../db";
 import { ApiError } from "../http";
+import { currentWords } from "../language";
 import { DEFAULT_WEEKLY_DAYS, DEFAULT_WEEKLY_TIME, nextWeeklyRunAt } from "../weekly-schedule";
 import { refreshResolverContexts, writeContext, type WrittenContext } from "./discovery";
 import { ResolverConfigError, normalizeResolverUrl } from "./resolver-settings";
@@ -65,8 +65,8 @@ function serialize(household: {
  * than a credential, and an operator who mistyped a profile id needs to be able to see
  * that rather than stare at a mask while every category reports unknown.
  */
-export async function getHouseholdResolver(words: Words) {
-  const context = writeContext((await refreshResolverContexts()).household, words);
+export async function getHouseholdResolver() {
+  const context = writeContext((await refreshResolverContexts()).household, currentWords());
   const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() }, select: SELECT });
   return serialize(
     household ?? {
@@ -84,7 +84,6 @@ export async function getHouseholdResolver(words: Words) {
 
 export async function setHouseholdResolver(
   input: { url?: string; probeEnabled?: boolean; probeTime?: string; probeDays?: number[]; timeoutMs?: number },
-  words: Words,
 ) {
   let url: string | undefined;
   if (input.url !== undefined) {
@@ -124,7 +123,7 @@ export async function setHouseholdResolver(
     });
   });
   rescheduleUpstreamProbe();
-  const context = writeContext((await refreshResolverContexts()).household, words);
+  const context = writeContext((await refreshResolverContexts()).household, currentWords());
   return serialize(household, context);
 }
 

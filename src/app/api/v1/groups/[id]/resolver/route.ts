@@ -3,7 +3,6 @@ import { jsonWithETag } from "@/server/http";
 import { z } from "zod";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { clearGroupResolver, getGroupResolver, setGroupResolver } from "@/server/upstream/group-resolver";
-import { wordsForRequest } from "@/server/language";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,7 +11,7 @@ const Body = z.object({ url: z.string().min(1) });
 export async function GET(request: Request, ctx: Ctx) {
   return withSession(request, async () => {
     const { id } = await ctx.params;
-    return jsonWithETag(request, { resolver: await getGroupResolver(id, wordsForRequest(request)) });
+    return jsonWithETag(request, { resolver: await getGroupResolver(id) });
   });
 }
 

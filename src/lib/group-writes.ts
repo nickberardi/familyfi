@@ -1,6 +1,6 @@
 import type { Words } from "@/i18n/words";
 import { formatClock } from "./display";
-import { groupAddedNotice, groupEditBody, newGroupBody, type GroupEditDraft, type NewGroupDraft } from "./group-form";
+import { groupEditBody, newGroupBody, type GroupEditDraft, type NewGroupDraft } from "./group-form";
 import { groupPath, type GroupRuleRun, type GroupRun } from "./group-actions";
 import type { GroupPauseSheetTarget, GroupSheetTarget } from "./group-pause-sheet";
 import { TransportError, type ApiRequest } from "./api-client";
@@ -260,7 +260,7 @@ export function createGroup(mutate: Mutate, draft: NewGroupDraft, words: Words) 
   const body = newGroupBody(draft);
   if (!body) return Promise.resolve(undefined);
   return mutate((send) => send<{ group: Group; change: { changeId: string } }>("/api/v1/groups", { method: "POST", body }), {
-    feedback: { notice: groupAddedNotice(body.name, words) },
+    feedback: { notice: words.t("groups.newAdded", { name: body.name }) },
   });
 }
 

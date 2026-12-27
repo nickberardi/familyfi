@@ -1,8 +1,8 @@
 import { UpstreamSource, type UpstreamCategory, type UpstreamCheck, type UpstreamDomain } from "@prisma/client";
 import { asMessage, messageText, say, type Message } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { curatedSlotOfCategory } from "@/lib/rules";
 import { estimateProbeSeconds, gatewayHasDomain, UPSTREAM_PROBE_NOTICE_DOMAINS } from "@/lib/upstream-domains";
+import { currentWords } from "./language";
 import { MessageError } from "./message-error";
 
 export type PublicUpstreamDomain = {
@@ -105,20 +105,20 @@ function probeCost(activeDomains: number): Message {
  * Removed domains are included on purpose: the customer needs to see what they took
  * out of a seeded list in order to put it back.
  */
-export function publicUpstreamCategory(category: CategoryWithChildren, words: Words): PublicUpstreamCategory {
+export function publicUpstreamCategory(category: CategoryWithChildren): PublicUpstreamCategory {
   const domains = publicDomains(category, categoryBlocksWebsites(category));
   const activeDomainCount = domains.filter((domain) => !domain.removed).length;
   return {
     id: category.id,
     slug: category.slug,
-    label: messageText(categoryLabel(category), words),
+    label: messageText(categoryLabel(category), currentWords()),
     monogram: category.monogram,
     source: category.source === UpstreamSource.seed ? "seed" : "user",
     enabled: category.enabled,
     domains,
     activeDomainCount,
-    costNote: messageText(probeCost(activeDomainCount), words),
-    checks: (category.checks ?? []).filter((check) => checkIsFresh(check)).map((check) => publicUpstreamCheck(check, words)),
+    costNote: messageText(probeCost(activeDomainCount), currentWords()),
+    checks: (category.checks ?? []).filter((check) => checkIsFresh(check)).map((check) => publicUpstreamCheck(check)),
   };
 }
 
@@ -176,13 +176,13 @@ function parseDomainResults(value: unknown): PublicUpstreamDomainResult[] {
 }
 
 /** An error from a Json column, in the reader's language: an object is a message, and text is shown as it is. */
-function savedError(value: unknown, words: Words): string | null {
+function savedError(value: unknown): string | null {
   if (typeof value === "string") return value;
   const message = asMessage(value);
-  return message && messageText(message, words);
+  return message && messageText(message, currentWords());
 }
 
-export function publicUpstreamCheck(check: UpstreamCheck, words: Words): PublicUpstreamCheck {
+export function publicUpstreamCheck(check: UpstreamCheck): PublicUpstreamCheck {
   const context = check.resolverContext && typeof check.resolverContext === "object" && !Array.isArray(check.resolverContext)
     ? check.resolverContext as Record<string, unknown> : {};
   const source = context.source === "doh" || context.source === "dhcp" ? context.source : "unknown";
@@ -195,10 +195,10 @@ export function publicUpstreamCheck(check: UpstreamCheck, words: Words): PublicU
       if (!server || typeof server !== "object" || Array.isArray(server)) return [];
       const value = server as Record<string, unknown>;
       return typeof value.address === "string"
-        ? [{ address: value.address, verdict: validVerdict(value.verdict), error: savedError(value.error, words) }]
+        ? [{ address: value.address, verdict: validVerdict(value.verdict), error: savedError(value.error) }]
         : [];
     }) : [];
-    return [{ id: row.id, name: row.name, verdict, error: savedError(row.error, words), servers }];
+    return [{ id: row.id, name: row.name, verdict, error: savedError(row.error), servers }];
   }) : [];
   return {
     verdict: check.verdict,

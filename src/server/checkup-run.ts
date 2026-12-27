@@ -1,7 +1,6 @@
 import type { Household } from "@prisma/client";
 import { z } from "zod";
 import { say } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { checkupState, runCheckup } from "./checkup";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
@@ -22,10 +21,10 @@ async function connectedHousehold(): Promise<Household & { unifiSiteId: string }
 }
 
 /** Check now: run the network checkup against the gateway and return what it found. It only reads. */
-export async function runCheckupNow(words: Words) {
+export async function runCheckupNow() {
   const household = await connectedHousehold();
   await runCheckup(household, syncClient(household));
-  return checkupState(words);
+  return checkupState();
 }
 
 /**
@@ -34,7 +33,7 @@ export async function runCheckupNow(words: Words) {
  * skipped, never deleted; one the gateway refuses to delete is `failed`. Then the checkup runs again
  * so the finding follows.
  */
-export async function removeConfirmedLeftovers(policyIds: string[], words: Words) {
+export async function removeConfirmedLeftovers(policyIds: string[]) {
   const household = await connectedHousehold();
   const client = syncClient(household);
   let result;
@@ -53,5 +52,5 @@ export async function removeConfirmedLeftovers(policyIds: string[], words: Words
     throw error;
   }
   await runCheckup(household, client);
-  return { checkup: await checkupState(words), ...result };
+  return { checkup: await checkupState(), ...result };
 }

@@ -11,6 +11,7 @@ import KNOWN_NAMES from "@/i18n/known-names.json";
 import { windowSign } from "@/lib/ask-alert";
 
 import { androidStrings, appShortcuts, knownNameSigns, render, summaries, xcstrings } from "../../scripts/i18n/render.mjs";
+import { writeValues } from "../../scripts/i18n/values.mjs";
 
 const root = path.resolve(__dirname, "../..");
 const script = path.join(root, "scripts/i18n/render.mjs");
@@ -31,6 +32,15 @@ afterEach(() => folders.splice(0).forEach((dir) => fs.rmSync(dir, { recursive: t
 const run = (...args: string[]) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
 const apple = (text: string, languages: string[], key: string) =>
   JSON.parse(xcstrings(["a"], languages, text)).strings[key].localizations;
+
+it("types what each entry takes, its count first and as a number", () => {
+  const dir = folder({ "src/i18n/en/a.json": { hello: "Hello, {{name}}", left_one: "{{name}} has {{count}} left", left_other: "{{name}} has {{count}} left", ok: "OK" } });
+  writeValues(dir);
+  const written = fs.readFileSync(path.join(dir, "src/i18n/values.ts"), "utf8");
+  expect(written).toContain('"a.hello": { name: Shown };');
+  expect(written).toContain('"a.left": { count: number; name: Shown };');
+  expect(written).toContain('"a.ok": Nothing;');
+});
 
 /** The Swift and Kotlin under `native`, by path there. */
 const nativeSource = Object.fromEntries(
@@ -311,29 +321,16 @@ describe("native string files", () => {
     expect(Object.keys(strings)).toHaveLength(7);
   });
 
-  it("matches the committed files", () => {
-    for (const { file, content } of render(manifest)) expect(fs.readFileSync(file, "utf8"), file).toBe(content);
-    expect(run(manifest, "--check")).toMatchObject({ status: 0, stderr: "" });
-  });
-
-  it("checks, writes and clears its files from the command line", () => {
+  it("writes and clears its files from the command line", () => {
     const out = folder();
-    const german = path.join(out, "familyfi-alerts/android/src/main/res/values-de/familyfi_words.xml");
-    const missing = run(manifest, "--check", "--out-root", out);
-    expect(missing.status).toBe(1);
-    expect(missing.stderr).toContain("values/familyfi_words.xml");
-
+    const res = path.join(out, "familyfi-alerts/android/src/main/res");
+    const german = path.join(res, "values-de/familyfi_words.xml");
     // Only its own lines: Node's warnings would hide a real problem.
     expect(run(manifest, "--include-draft", "--out-root", out)).toMatchObject({ status: 0, stderr: "" });
     expect(fs.readFileSync(german, "utf8")).toContain("Stunden");
-    expect(run(manifest, "--include-draft", "--check", "--out-root", out).status).toBe(0);
-
     // German left from that render would ship in the next build.
-    const left = run(manifest, "--check", "--out-root", out);
-    expect(left.status).toBe(1);
-    expect(left.stderr).toContain("values-de/familyfi_words.xml");
     expect(run(manifest, "--out-root", out).status).toBe(0);
     expect(fs.existsSync(german)).toBe(false);
-    expect(run(manifest, "--check", "--out-root", out).status).toBe(0);
+    expect(fs.readFileSync(path.join(res, "values/familyfi_words.xml"), "utf8")).toContain("hour");
   });
 });

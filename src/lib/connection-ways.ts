@@ -63,10 +63,6 @@ const WAY_NAME: Record<WayIn, PlainKey> = {
   cloudflareAdvanced: "connect.wayCloudflareAdvanced",
 };
 
-export function wayName(way: WayIn, { t }: Words): string {
-  return t(WAY_NAME[way]);
-}
-
 /** A route's address without its scheme, as a person reads it: `192.168.1.20:7003`, `calm-river.trycloudflare.com`. */
 export function wayAddress(route: Pick<ConnectionRoute, "url">): string {
   try {
@@ -159,7 +155,7 @@ export function connectionHeadline(state: ReachState, way: WayIn | null, hasHome
 export function connectionRowDetail(state: ReachState, way: WayIn | null, words: Words): string {
   if (state === "trying") return words.t("connect.rowOffline");
   if (state === "checking" || !way) return "";
-  return wayName(way, words);
+  return words.t(WAY_NAME[way]);
 }
 
 /**
@@ -257,7 +253,7 @@ export function wayRows(
         : state === "connected" && route.id === activeId
           ? { label: copy.inUse, tone: "green" as const }
           : null;
-    return { id: route.id, way, name: wayName(way, words), tag, body: route.enabled ? wayBody(way, route.edgeAuth, away, device, words) : t("connect.wayUnused"), address: wayAddress(route) };
+    return { id: route.id, way, name: t(WAY_NAME[way]), tag, body: route.enabled ? wayBody(way, route.edgeAuth, away, device, words) : t("connect.wayUnused"), address: wayAddress(route) };
   });
   const lookup = { id: "lookup", way: "lookup", name: copy.findingHome, address: null } as const;
   const lookupRow: WayRow = !options.lookup
@@ -345,7 +341,7 @@ export function securityRows(
     ...options.routes
       .filter((route) => route.enabled)
       .map((route) => {
-        const label = t("connect.wayCertificate", { way: wayName(wayIn(route), words) });
+        const label = t("connect.wayCertificate", { way: t(WAY_NAME[wayIn(route)]) });
         return route.trustMode === "pinned" && route.spkiSha256
           ? { id: route.id, label, detail: t("connect.certificatePinned", { device }), value: shortPin(route.spkiSha256) }
           : { id: route.id, label, detail: t("connect.certificateSystem"), value: null };

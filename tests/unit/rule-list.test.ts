@@ -16,7 +16,6 @@ import {
   rulesScopeHref,
   ruleToggleNotice,
   ruleWhenLines,
-  unruledLine,
 } from "@/lib/rule-list";
 import type { Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -127,7 +126,7 @@ describe("the Rules list", () => {
   it("says a group without rules stays online", () => {
     expect(noRulesFor(group("g2", "Cameras", "things"), ENGLISH)).toBe("No rules for Cameras yet. Its devices stay online and unfiltered.");
     expect(noRulesFor(group("g1", "A child"), ENGLISH)).toContain("Their devices");
-    expect(unruledLine(["A", "B"], ENGLISH)).toBe("No rules: A, B. They stay online and unfiltered.");
+    expect(ENGLISH.t("rules.unruled", { names: "A, B", count: 2 })).toBe("No rules: A, B. They stay online and unfiltered.");
   });
 });
 

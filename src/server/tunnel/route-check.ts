@@ -2,12 +2,12 @@ import { request } from "node:http";
 import { isIP } from "node:net";
 import { connect, type TLSSocket } from "node:tls";
 import { say, saveMessage, type Message } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { ROUTE_CHECK_HEADER } from "@/lib/constants";
 import { ConnectionTrustMode, RouteCheckResult, type ConnectionEndpoint } from "@prisma/client";
 import { ensureConnectionIdentity, httpsOrigin } from "../connection";
 import { prisma } from "../db";
 import { storedServiceToken } from "../edge-auth";
+import { currentWords } from "../language";
 import { MessageError, savedText } from "../message-error";
 import { spkiSha256 } from "../spki";
 
@@ -25,12 +25,12 @@ type CheckedRoute = Pick<ConnectionEndpoint, "url" | "trustMode" | "spkiSha256">
 
 type Evidence = Pick<ConnectionEndpoint, "reachedAt" | "checkedAt" | "checkResult" | "checkMessage">;
 
-export function reachabilityOf(route: Evidence, words: Words): RouteReachability {
+export function reachabilityOf(route: Evidence): RouteReachability {
   return {
     reachedAt: route.reachedAt?.toISOString() ?? null,
     checkedAt: route.checkedAt?.toISOString() ?? null,
     result: route.checkResult,
-    message: savedText(route.checkMessage, words),
+    message: savedText(route.checkMessage, currentWords()),
   };
 }
 

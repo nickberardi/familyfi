@@ -16,6 +16,7 @@ import { changeRemoteAccess, householdRoutePublished, noteRouteReached, RemoteAc
 import { answered } from "../helpers/answered";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
+import { inLanguage } from "../helpers/language";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const FAKE = path.join(process.cwd(), "tests/fixtures/cloudflared/cloudflared");
@@ -98,12 +99,12 @@ describe("remote access", () => {
   async function put(body: unknown) {
     // A body the request schema refuses goes through the route, whose refusal that is.
     const parsed = RemoteAccessBody.safeParse(body);
-    if (parsed.success) return answered("PUT /api/v1/connection/tunnel", async () => ({ tunnel: await changeRemoteAccess(parsed.data, ENGLISH) }));
+    if (parsed.success) return answered("PUT /api/v1/connection/tunnel", async () => ({ tunnel: await changeRemoteAccess(parsed.data) }));
     return setTunnelRoute(request("/api/v1/connection/tunnel", { method: "PUT", auth, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
   }
 
   async function state(): Promise<Tunnel> {
-    return ((await (await answered("GET /api/v1/connection/tunnel", async () => ({ tunnel: await remoteAccessState(ENGLISH) }))).json()) as { tunnel: Tunnel }).tunnel;
+    return ((await (await answered("GET /api/v1/connection/tunnel", async () => ({ tunnel: await remoteAccessState() }))).json()) as { tunnel: Tunnel }).tunnel;
   }
 
   /** The routes phones are handed: every enabled one, which must be the published one or none. */
@@ -608,7 +609,7 @@ describe("remote access", () => {
     vi.stubEnv("FAMILYFI_MODE", "demo");
     try {
       await setRemoteAccess({ mode: "quick" });
-      expect(await remoteAccessState(ENGLISH)).toMatchObject({ status: "unavailable", error: "cloudflared is not installed on this server.", cloudflared: null });
+      expect(await inLanguage("en", remoteAccessState)).toMatchObject({ status: "unavailable", error: "cloudflared is not installed on this server.", cloudflared: null });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -688,7 +689,7 @@ describe("remote access", () => {
   it("never reports running beside a route read before the tunnel went live", async () => {
     await heldQuickTunnel();
     const runtime = (globalThis as { familyfiRemoteAccess?: { status: string } }).familyfiRemoteAccess!;
-    const pending = remoteAccessState(ENGLISH);
+    const pending = inLanguage("en", remoteAccessState);
     // The tunnel saves its route and goes live while the state is still reading the database.
     runtime.status = "running";
     expect(await pending).toMatchObject({ status: "starting", endpointId: null });
@@ -698,7 +699,7 @@ describe("remote access", () => {
     await put({ mode: "quick" });
     await waitFor((t) => t.status === "running" && t.endpointId !== null, "the quick tunnel");
     const runtime = (globalThis as { familyfiRemoteAccess?: { switches: number } }).familyfiRemoteAccess!;
-    const pending = remoteAccessState(ENGLISH);
+    const pending = inLanguage("en", remoteAccessState);
     // A whole switch, ending with another tunnel running, completes while the state is still reading the database.
     runtime.switches += 1;
     expect(await pending).toMatchObject({ status: "starting" });

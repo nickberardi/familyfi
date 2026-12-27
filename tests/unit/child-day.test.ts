@@ -5,15 +5,13 @@ import YAML from "yaml";
 import { ENGLISH } from "@/i18n/english";
 import { lengthText } from "@/lib/alert-copy";
 import { bandTimes, timelineLegend } from "@/lib/day-timeline";
+import { minutesText } from "@/lib/lengths";
 import type { Rule } from "@/lib/rules";
 
 import {
   ASK_LENGTH_STEP,
   ASK_MINUTES,
   askLengths,
-  askLengthTitle,
-  askOtherLength,
-  askLengthChosenLabel,
   askLengthShort,
   internetVoice,
   askLengthAllowed,
@@ -39,8 +37,8 @@ type Spec = { paths: Record<string, { post: { requestBody: { content: { "applica
 const spec = YAML.parse(readFileSync(path.resolve(__dirname, "../../openapi/familyfi.v1.yaml"), "utf8")) as Spec;
 
 const ASK_LENGTHS = askLengths(ENGLISH);
-const ASK_LENGTH_TITLE = askLengthTitle(ENGLISH);
-const ASK_OTHER_LENGTH = askOtherLength(ENGLISH);
+const ASK_LENGTH_TITLE = ENGLISH.t("child.askLengthTitle");
+const ASK_OTHER_LENGTH = ENGLISH.t("child.askOtherLength");
 const INTERNET_VOICE = internetVoice(ENGLISH);
 const PHONE_VOICE = phoneVoice(ENGLISH);
 const THING_VOICE = thingVoice(ENGLISH);
@@ -979,7 +977,7 @@ describe("a length of the child's own", () => {
     expect(Math.max(...askLengthChoices(ENGLISH).map((choice) => askLengthShort(choice.value, ENGLISH).length))).toBeLessThanOrEqual(6);
     expect(ASK_OTHER_LENGTH).toBe("Other…");
     expect(ASK_LENGTH_TITLE).toBe("How long");
-    expect(askLengthChosenLabel(105, ENGLISH)).toBe("Change length, 1 hour 45 minutes chosen");
+    expect(ENGLISH.t("child.askLengthChosen", { length: minutesText(105, ENGLISH) })).toBe("Change length, 1 hour 45 minutes chosen");
   });
 
   it("keeps the limits the HTTP contract states", () => {

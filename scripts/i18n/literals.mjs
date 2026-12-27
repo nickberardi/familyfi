@@ -1,5 +1,5 @@
 /**
- * The text a source file writes itself, which `check.mjs` refuses in a file whose text has moved.
+ * The text a source file writes itself, which `check.mjs` refuses.
  * TypeScript is read by its parser. Neither a Swift nor a Kotlin compiler is in this repository's
  * CI, so their string literals are picked out here.
  *
@@ -18,6 +18,9 @@ const VALUE = "{…}";
 
 /** `// not shown: <reason>`, or JSX's `{/* not shown: <reason> *\/}`, for the literals on its line. */
 const NOT_SHOWN = /\/\/\s*not shown:\s*\S|\{\s*\/\*\s*not shown:(?!\s*\*\/)\s*\S.*?\*\/\s*\}/;
+
+/** What a person says to Siri, and an action's sentence in Shortcuts: Swift takes both only as literals. */
+const SIRI = /^\s*"[^"]*\\\(\.applicationName\)[^"]*",?$|^\s*Summary\("/;
 
 /** Literals only a program reads, wherever they are. */
 const CODE = [
@@ -288,6 +291,6 @@ export function literalText(file, source) {
   return literals
     // A developer's message written as a sentence is shown where the error is caught.
     .filter(({ text, developer }) => !developer || SENTENCE.test(text))
-    .filter(({ line, text, piece }) => isText(text, piece) && !NOT_SHOWN.test(lines[line - 1]))
+    .filter(({ line, text, piece }) => isText(text, piece) && !NOT_SHOWN.test(lines[line - 1]) && !(native?.[1] === "swift" && SIRI.test(lines[line - 1])))
     .map(({ line, text }) => ({ line, text: text.trim().replace(/\s+/g, " ") }));
 }

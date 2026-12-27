@@ -16,16 +16,6 @@ export type AlertText = { title: string; body: string };
 
 export { lengthText, minutesText };
 
-/** The line iOS shows when it cannot decrypt an alert (the relay sends only the code `A0` for it). */
-export function alertFallbackText({ t }: Words): string {
-  return t("alerts.fallback");
-}
-
-/** FamilyFi Me's line for the same: a child has nothing to look after. */
-export function meAlertFallbackText({ t }: Words): string {
-  return t("alerts.fallbackMe");
-}
-
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }

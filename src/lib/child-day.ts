@@ -53,16 +53,6 @@ export type DayPause = { by?: string; from: Clock; to: Clock; open?: boolean };
  */
 export const PAUSE_NAME = "Blocked"; // not shown: a block's `pause`, or its `kind`, says it is one
 
-/** The ask button's words, on the day and on the heads-up's countdown (`headsUpWords`). */
-export function askForMoreTime({ t }: Words): string {
-  return t("child.askMoreTime");
-}
-
-/** What a pause with no end time says where a time would go. */
-export function noEndTime({ t }: Words): string {
-  return t("child.dayNoEndTime");
-}
-
 /** "Until 5 PM". */
 function untilTime(minutes: Clock, words: Words): string {
   return words.t("child.dayUntil", { time: clock(minutes, words) });
@@ -70,7 +60,7 @@ function untilTime(minutes: Clock, words: Words): string {
 
 /** "Until 5 PM", or for a pause with no end "No end time". */
 function pauseUntil(pause: DayPause, words: Words): string {
-  return pause.open ? noEndTime(words) : untilTime(pause.to, words);
+  return pause.open ? words.t("child.dayNoEndTime") : untilTime(pause.to, words);
 }
 
 /** A pause band's times, mid-sentence: only its end ("until 6 PM", "no end time"), never a start. */
@@ -211,21 +201,6 @@ export const ASK_MINUTES = { min: 5, max: 240 } as const;
 
 /** A length of the child's own is picked in steps this long. */
 export const ASK_LENGTH_STEP = 15;
-
-/** The third segment, beside the presets, that opens a length of the child's own; it opens a list, so it ends in an ellipsis. */
-export function askOtherLength({ t }: Words): string {
-  return t("child.askOtherLength");
-}
-
-/** The title of that list. */
-export function askLengthTitle({ t }: Words): string {
-  return t("child.askLengthTitle");
-}
-
-/** What a screen reader says of the third segment once the child picked a length there: "Change length, 1 hour 30 minutes chosen". */
-export function askLengthChosenLabel(minutes: number, words: Words): string {
-  return words.t("child.askLengthChosen", { length: minutesText(minutes, words) });
-}
 
 /** Whether FamilyFi takes this many minutes as an ask. */
 export function askLengthAllowed(minutes: number): boolean {
@@ -601,7 +576,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
       tone: comeBack!.pause ? "paused" : "window",
       sign: comeBack!.pause ? "pause" : "window",
       title,
-      detail: comeBack!.to !== undefined ? untilTime(comeBack!.to, words) : comeBack!.open ? noEndTime(words) : t("child.dayRestOfToday"),
+      detail: comeBack!.to !== undefined ? untilTime(comeBack!.to, words) : comeBack!.open ? t("child.dayNoEndTime") : t("child.dayRestOfToday"),
     });
   // Only once a break's pause is over is the other rule the one to tell; until then the first lifted rule is.
   const pauseOver = (at: Clock) => Boolean(liftedAlways?.pause) && againTo !== undefined && againTo <= at;
@@ -647,7 +622,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
       tone: liftedAlways!.pause ? "paused" : "window",
       sign: liftedAlways!.pause ? "pause" : "window",
       title: againLabel(liftedAlways!),
-      detail: againTo !== undefined ? untilTime(againTo, words) : liftedAlways!.ends !== undefined ? untilTime(liftedAlways!.ends, words) : liftedAlways!.open ? noEndTime(words) : t("child.dayRestOfToday"),
+      detail: againTo !== undefined ? untilTime(againTo, words) : liftedAlways!.ends !== undefined ? untilTime(liftedAlways!.ends, words) : liftedAlways!.open ? t("child.dayNoEndTime") : t("child.dayRestOfToday"),
     });
   // A lifted rule blocks again from `at`; a pause's break only until the pause's end, and what comes after is told on.
   const blocksAgain = (at: Clock): DayItem[] => [alwaysAgain(at), ...(againTo !== undefined ? onwards(againTo) : [])];
@@ -732,7 +707,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   const lift = window?.allowed && now < window.allowed.until ? window.allowed : undefined;
   // The Now block: askable with no request, else the request's state under it.
   // A pause's ask has a length too, but keeps its own words: "Ask to unblock".
-  const withAskFor = (request: DayAsk | undefined, item: DayItem, withLength: boolean, label = withLength ? askForMoreTime(words) : voice.endAsk): DayItem => {
+  const withAskFor = (request: DayAsk | undefined, item: DayItem, withLength: boolean, label = withLength ? t("child.askMoreTime") : voice.endAsk): DayItem => {
     const ask = request;
     const askable = { withLength, label };
     if (!ask) return { ...item, ask: askable };
@@ -1013,14 +988,6 @@ export function thingVoice({ t }: Words): DayVoice {
     unpaused: (name) => (name ? t("child.thingUnpausedBy", { name }) : t("child.thingUnblocked")),
     unpausedLine: t("child.thingUnblockedNow"),
   };
-}
-
-/**
- * Apple keeps these working whatever FamilyFi Me blocks; a general statement, not a list we read.
- * iPhone and iPad only: the home screen adds it under a blocked answer there.
- */
-export function alwaysWork({ t }: Words): string {
-  return t("child.topAlwaysWork");
 }
 
 export type TopAnswer = {

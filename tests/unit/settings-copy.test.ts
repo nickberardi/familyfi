@@ -3,7 +3,7 @@ import { ENGLISH } from "@/i18n/english";
 import { tableFor } from "@/i18n/tables";
 import { createWords } from "@/i18n/words";
 import { houseAreaCopy, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
-import { createLoginLede, createLoginTitle, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, recoveryNote, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
+import { createLoginLede, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
 const unifi: UnifiSettings = {
@@ -96,8 +96,8 @@ describe("settings copy", () => {
   });
 
   it("names the recovery admin, a new login and removing one", () => {
-    expect(recoveryNote({ username: "admin" }, ENGLISH)).toBe("Recovery admin · username admin · password is FAMILYFI_DEFAULT_PASSWORD on the server");
-    expect(createLoginTitle({ name: "An adult" }, ENGLISH)).toBe("Create login for An adult");
+    expect(ENGLISH.t("settings.recovery", { username: "admin", setting: "FAMILYFI_DEFAULT_PASSWORD" })).toBe("Recovery admin · username admin · password is FAMILYFI_DEFAULT_PASSWORD on the server");
+    expect(ENGLISH.t("settings.loginCreateTitle", { name: "An adult" })).toBe("Create login for An adult");
     expect(createLoginLede({ name: "An adult" }, ENGLISH)).toMatch(/^An adult becomes an administrator and can change every rule\. /);
     expect(removeLoginConfirm({ username: "adult" }, { name: "An adult" }, ENGLISH)).toEqual({
       title: "Remove login?",

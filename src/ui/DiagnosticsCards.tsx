@@ -5,7 +5,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { isEnglish, linkParts } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
-import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, loadTone, requestFigure, requestWindow, splitDevices } from "@/lib/diagnostics-copy";
+import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, loadTone, requestFigure, splitDevices } from "@/lib/diagnostics-copy";
 import type { GatewayDeviceHealth, GatewayHealth } from "@/lib/types";
 
 import { Button } from "./Button";
@@ -172,7 +172,7 @@ export function ConsoleRequestsCard({ requests }: { requests: GatewayHealth["req
   const ui = useUI();
   const text = useText();
   return (
-    <Card title={COPY.requests} sub={requestWindow(requests, words)} testID="diagnostics-requests">
+    <Card title={COPY.requests} sub={words.t("settings.diagnosticsWindow", { minutes: requests.windowSec / 60 })} testID="diagnostics-requests">
       <View style={styles.counts}>
         {REQUEST_FIGURES.map((kind) => {
           const figure = requestFigure(kind, requests, words);

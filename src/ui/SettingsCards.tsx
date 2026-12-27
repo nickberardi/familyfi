@@ -7,7 +7,7 @@ import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { HOUSE_RADIUS_DEFAULT_METERS, asksCardCopy, houseAreaChanged, houseAreaCopy, houseWifiLine, routeLookupCopy, settingsCopy, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, recoveryNote, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
+import { HOUSE_RADIUS_DEFAULT_METERS, asksCardCopy, houseAreaChanged, houseAreaCopy, houseWifiLine, routeLookupCopy, settingsCopy, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
 import { alertsCardCopy } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole, setRouteLookup } from "@/lib/settings-writes";
 import type { HouseArea } from "@/lib/house-area";
@@ -461,7 +461,7 @@ export function HouseholdCard({
           {avatar(initials(recovery.displayName))}
           <View style={styles.grow}>
             <Text style={[text(14, 20, "ink"), styles.bold]}>{recovery.displayName}</Text>
-            <Text style={[text(14, 20, "muted"), styles.memberNote]}>{recoveryNote(recovery, words)}</Text>
+            <Text style={[text(14, 20, "muted"), styles.memberNote]}>{words.t("settings.recovery", { username: recovery.username, setting: "FAMILYFI_DEFAULT_PASSWORD" })}</Text>
           </View>
         </View>
       ) : null}

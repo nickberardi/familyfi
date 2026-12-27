@@ -181,8 +181,3 @@ export function rulesCopy({ t }: Words) {
 export function noRulesFor({ name, kind }: Pick<Group, "name" | "kind">, { t }: Words): string {
   return t(kind === "things" ? "rules.noRulesThings" : "rules.noRulesPerson", { name });
 }
-
-/** The groups no rule covers, in a sentence. */
-export function unruledLine(names: string[], { t }: Words): string {
-  return t("rules.unruled", { names: names.join(", "), count: names.length });
-}

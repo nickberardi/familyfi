@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
-import { alertActions, alertFallbackText, alertKindLabels, alertsCardCopy, alertText, meAlertFallbackText } from "@/lib/alert-copy";
+import { alertActions, alertKindLabels, alertsCardCopy, alertText } from "@/lib/alert-copy";
 import { ALERT_KINDS, isAlertKind } from "@/lib/alert-kinds";
 
 describe("alert copy", () => {
@@ -162,7 +162,7 @@ describe("alert copy", () => {
   });
 
   it("says Unassigned to parents, never quarantined", () => {
-    const words = JSON.stringify([alertFallbackText(ENGLISH), meAlertFallbackText(ENGLISH), alertActions(ENGLISH), alertKindLabels(ENGLISH), alertsCardCopy(ENGLISH), ...ALERT_KINDS.map((kind) => alertText(kind, { n: 2 }, null, ENGLISH))]);
+    const words = JSON.stringify([ENGLISH.t("alerts.fallback"), ENGLISH.t("alerts.fallbackMe"), alertActions(ENGLISH), alertKindLabels(ENGLISH), alertsCardCopy(ENGLISH), ...ALERT_KINDS.map((kind) => alertText(kind, { n: 2 }, null, ENGLISH))]);
     expect(words.toLowerCase()).not.toContain("quarantin");
   });
 });

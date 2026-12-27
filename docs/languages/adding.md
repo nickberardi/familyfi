@@ -61,21 +61,27 @@ file in src/i18n, so none is translated but never shown".
 
 ```bash
 pnpm run i18n
-pnpm run i18n:accept sv
 pnpm run i18n:check
 ```
 
-The first adds the names of FamilyFi's own rules to `known-names.json`. The second records the English your text was made from.
-The third names no problem when all is well. Otherwise it says:
+The first adds the names of FamilyFi's own rules to `known-names.json`. The second names no problem when all is well. Otherwise it says:
 
 | It says | Do this |
 | --- | --- |
 | `sv rules.listTitle: missing` | Translate it. An area a draft hasn't begun isn't named. |
 | `sv lengths.hours: plural form "one" is missing` | Add `hours_one`. |
 | `placeholder {{length}} is missing` or `is not in the English` | Spell it as the English does. |
-| `no record of the English it was made from` | Run `i18n:accept`. |
+| `out of date` | Its English changed on your branch. Update it, then run the command it gives. |
 | `bedtime lacks "Läggdags"` | Run `pnpm run i18n`. |
 | `names bedtime and homework` | Give one of the two rules another name. |
+
+The check can't see English that `main` changes while your language is only on your branch. Before you merge `main`, and again
+before you open the pull request, list it, and update your text to match:
+
+```bash
+git fetch origin main
+git diff HEAD...origin/main -- src/i18n/en
+```
 
 If the language has a formal address FamilyFi avoids, or marks of its own, add them to `tests/unit/i18n-address.test.ts`.
 
@@ -132,20 +138,18 @@ pnpm test
 
 In FamilyFi, also run `pnpm run test:watch` and `tests/wear/gradlew -p tests/wear test`.
 
-The committed native files hold no draft, except the names of FamilyFi's own rules in FamilyFi's `targets/ask-alert/FFKnownNames.swift`, which you commit.
-So make a development build that does:
+A build holds no draft unless you ask for them:
 
 ```bash
 FAMILYFI_DRAFT_LANGUAGES=1 npx expo prebuild --clean   # add --platform android or ios for one of them
-pnpm run ios      # or: pnpm run android
-pnpm run i18n     # afterwards: takes the draft out of the committed files again
+FAMILYFI_DRAFT_LANGUAGES=1 pnpm run ios                # or: pnpm run android
 ```
 
 For the Wear OS app, also run `./gradlew :wear:assembleDebug` in `android/`; a watch shows only "Set up on phone" until it is paired. The next build
 holds the draft too, until you run `prebuild --clean` without the variable.
 
 Set the phone to the language. Look at the main screens, a watch, a widget, an alert and, on an iPhone, Siri's shortcuts, at the
-largest text size too. If you skip the last command, `i18n-native.test.ts` fails at "holds no draft language".
+largest text size too.
 
 ## 8. Add it to Home Assistant
 
@@ -183,9 +187,8 @@ Entering the text in a store is the operator's step.
 When every step above is done and the operator has chosen the release:
 
 1. Set the language's `status` to `"released"` in `src/i18n/languages.ts`, and take "draft" out of its word list.
-2. Run `pnpm run i18n` and commit the native files it adds. Without them "matches the committed files" fails.
-   `pnpm run i18n:check` now names every entry still missing, in any area.
+2. `pnpm run i18n:check` now names every entry still missing, in any area.
 3. Add the tag to the released languages in `tests/unit/i18n-languages.test.ts`, which are listed by hand so that none is released
    by accident. The first language released also changes `i18n-render.test.ts` and `translation-help.test.ts`, which expect a release to be in English alone.
-4. In each app, move `vendor/familyfi` again and run `pnpm run i18n`. Its native files now hold the language. Tests that expect a
+4. In each app, move `vendor/familyfi` again. Its builds now hold the language. Tests that expect a
    release to hold English alone, such as `i18n-native.test.ts`, fail until you change what they expect.

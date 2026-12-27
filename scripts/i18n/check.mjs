@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
- * Check that the translations in `src/i18n` are complete and current, that `values.ts` there matches
- * the English and `known-names.json` every language's names, that a file whose text has moved there
- * holds none of its own, and that every file with text has moved.
+ * Check that the translations in `src/i18n` are complete and current, that `known-names.json` there
+ * has every language's names, and that no other file holds text of its own.
  *
  *   node scripts/i18n/check.mjs     print each problem and fail if there is one
  *   node scripts/i18n/check.mjs --text
@@ -11,15 +10,15 @@
  *   node scripts/i18n/check.mjs --accept <language> [<key>...]
  *                                   record the current English as what that language's text was made
  *                                   from, for the keys named (`waits.off`) or, with none, for all
- *   node scripts/i18n/check.mjs --root <app folder> --moved <file>
- *                                   fail on text in the files an app has moved, which `<file>` lists
- *                                   by their paths in that folder; an app runs this from
+ *   node scripts/i18n/check.mjs --root <app folder>
+ *                                   fail on text in an app's own code; an app runs this from
  *                                   `vendor/familyfi`, and its text is this repository's
  *
- * `src/i18n/fingerprints/<language>.json` holds that record, a hash for each entry, so a change to
- * the English shows which translations need another look. A region's files have none: they hold only
- * what differs from their language. `moved.json` lists the files whose text has moved; it only grows.
- * `literals.mjs` says what counts as text.
+ * `src/i18n/fingerprints.json` holds that record: a hash of each English entry, and in `behind` the
+ * translations made from earlier English, by language. So a change to the English shows which
+ * translations need another look. A region's files have no record: they hold only what differs from
+ * their language. `scripts/i18n/not-shown.json`, here and in an app, lists the files whose text no
+ * one but a developer reads. `literals.mjs` says what counts as text.
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -28,8 +27,8 @@ import { parseArgs } from "node:util";
 
 import { knownNameProblems } from "./known-names.mjs";
 import { literalText } from "./literals.mjs";
+import { GENERATED } from "./render.mjs";
 import { entriesOf, LANGUAGES, readJson, readText, regionsOf, valueNames } from "./text.mjs";
-import { valueProblems } from "./values.mjs";
 
 /** The names i18next's `t` reads as its own options (`TOptionsBase`); `count` is meant to be one. */
 const OPTIONS = new Set(
@@ -63,15 +62,13 @@ function pluralForms(language) {
 
 function fingerprint(forms) {
   const sorted = Object.entries(forms).sort(([a], [b]) => (a < b ? -1 : 1));
-  return createHash("sha256").update(JSON.stringify(sorted)).digest("hex").slice(0, 16);
+  return createHash("sha256").update(JSON.stringify(sorted)).digest("hex").slice(0, 8);
 }
 
-const fingerprintFile = (text, language) => path.join(text, "fingerprints", `${language}.json`);
+const recordFile = (text) => path.join(text, "fingerprints.json");
 
-function readFingerprints(text, language) {
-  const file = fingerprintFile(text, language);
-  return fs.existsSync(file) ? readJson(file) : {};
-}
+/** The English on record, `{ english: { key: hash }, behind: { language: [key] } }`. */
+const readRecord = (text) => ({ english: {}, behind: {}, ...(fs.existsSync(recordFile(text)) ? readJson(recordFile(text)) : {}) });
 
 /** The English entries whose placeholders `t` would take for its options and not show; the other languages follow them. */
 function optionProblems(english) {
@@ -126,45 +123,47 @@ function overrides(tag, text) {
 }
 
 function staleProblems(tag, entries, english, text) {
-  const recorded = readFingerprints(text, tag);
+  const record = readRecord(text);
+  const behind = new Set(record.behind[tag]);
   const regionsWith = overrides(tag, text);
   return [...entries.keys()].flatMap((key) => {
     const source = english.get(key);
-    if (!source || recorded[key] === fingerprint(source)) return [];
-    const why = recorded[key] ? "out of date; its English is now" : "no record of the English it was made from, which is now";
+    if (!source || (record.english[key] === fingerprint(source) && !behind.has(key))) return [];
+    const why = record.english[key] ? "out of date; its English is now" : "no record of the English it was made from, which is now";
     const regions = regionsWith(key);
     const update = regions ? `Update the translation, and its own text in ${regions},` : "Update the translation";
     return [`${tag} ${key}: ${why} ${quoted(source)}. ${update} if it needs it, then run node scripts/i18n/check.mjs --accept ${tag} ${key}`];
   });
 }
 
-/** Text written in the files `list` names, which are paths under `root`. */
-function literalProblems(root, list, folder = "familyfi's src/i18n") {
-  const listed = path.relative(ROOT, list).startsWith("..") ? list : path.relative(ROOT, list);
-  return readJson(list).flatMap((name) => {
-    const file = path.join(root, name);
-    if (!fs.existsSync(file)) return [`${name}: not found; if it was renamed, correct ${listed}`];
-    return literalText(file, fs.readFileSync(file, "utf8")).map(
-      ({ line, text }) => `${name}:${line}: literal text "${text}"; move it to ${folder} and read it from there`,
-    );
+/** Where text would be, in this repository or an app. */
+const CODE_FOLDERS = ["src", "native", "modules", "targets"];
+/** The files whose text only a developer reads, or which only looks like text, by their paths under the root. */
+const NOT_SHOWN = "scripts/i18n/not-shown.json";
+
+/** The code files under `folder`. One linked in from elsewhere is checked where it is. */
+function codeFiles(root, folder) {
+  return fs.readdirSync(path.join(root, folder), { withFileTypes: true }).flatMap((entry) => {
+    const name = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) return ["build", "node_modules"].includes(entry.name) ? [] : codeFiles(root, name);
+    return entry.isFile() && /\.(tsx?|swift|kt)$/.test(name) && !name.endsWith(".d.ts") ? [name] : [];
   });
 }
 
-/** Where this repository keeps the text a person reads; the API's own files answer apps, not people. */
-const TEXT_FOLDERS = ["src/app", "src/components", "src/lib", "src/ui"];
-const API_FOLDER = "src/app/api/";
-
-/** The files with text of their own that `list` doesn't name, so a new file joins it with its first words. */
-function unlistedProblems(root, list) {
-  const listed = new Set(readJson(list));
-  return TEXT_FOLDERS.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) =>
-    fs.readdirSync(path.join(root, folder), { recursive: true }).sort().flatMap((inside) => {
-      const name = path.posix.join(folder, ...inside.split(path.sep));
-      if (!/\.tsx?$/.test(name) || name.startsWith(API_FOLDER) || listed.has(name)) return [];
-      const [first] = literalText(name, fs.readFileSync(path.join(root, name), "utf8"));
-      return first ? [`${name}:${first.line}: text "${first.text}" in a file scripts/i18n/moved.json doesn't list; move its text to src/i18n and add it there`] : [];
+/** Text written in the code under `root`. */
+function literalProblems(root, folder = "familyfi's src/i18n") {
+  const list = path.join(root, NOT_SHOWN);
+  const notShown = new Set(fs.existsSync(list) ? readJson(list) : []);
+  const gone = [...notShown].filter((name) => !fs.existsSync(path.join(root, name)));
+  const files = CODE_FOLDERS.filter((name) => fs.existsSync(path.join(root, name))).flatMap((name) => codeFiles(root, name)).sort();
+  return [
+    ...gone.map((name) => `${name}: not found; correct or remove it in ${NOT_SHOWN}`),
+    ...files.filter((name) => !notShown.has(name)).flatMap((name) => {
+      const source = fs.readFileSync(path.join(root, name), "utf8");
+      if (source.startsWith(GENERATED)) return [];
+      return literalText(name, source).map(({ line, text }) => `${name}:${line}: literal text "${text}"; move it to ${folder} and read it from there`);
     }),
-  );
+  ];
 }
 
 export { literalText };
@@ -176,7 +175,6 @@ export function textProblems(root, languages = LANGUAGES) {
   return [
     ...blankProblems(text, "en", "write its text"),
     ...optionProblems(english),
-    ...valueProblems(root),
     ...knownNameProblems(root),
     ...languages.flatMap((language) => {
       const { tag } = language;
@@ -198,16 +196,13 @@ export function textProblems(root, languages = LANGUAGES) {
 
 /** What is wrong with the text under `root`, that written in the code included. */
 export function problems(root, languages = LANGUAGES) {
-  return [
-    ...textProblems(root, languages),
-    ...literalProblems(root, path.join(root, "scripts/i18n/moved.json"), "src/i18n"),
-    ...unlistedProblems(root, path.join(root, "scripts/i18n/moved.json")),
-  ];
+  return [...textProblems(root, languages), ...literalProblems(root, "src/i18n")];
 }
 
 /**
  * Record the current English for the entries `language` has: those `named`, or all of them. Returns
- * the keys whose record changed.
+ * the keys whose record changed. The other languages' translations of an entry whose English changed
+ * are then behind.
  */
 export function accept(root, language, named = [], languages = LANGUAGES) {
   const translated = languages.map(({ tag }) => tag).filter((tag) => tag !== "en");
@@ -224,17 +219,27 @@ export function accept(root, language, named = [], languages = LANGUAGES) {
     return entries.has(key) ? [] : [`${key} has no ${language} translation`];
   });
   if (refused.length) throw new Error(`Nothing accepted: ${refused.join("; ")}`);
-  const before = readFingerprints(text, language);
+  const record = readRecord(text);
   const accepted = named.length ? named : [...entries.keys()].filter((key) => english.has(key));
-  const current = Object.fromEntries(accepted.map((key) => [key, fingerprint(english.get(key))]));
-  // With no keys named, the record of an entry that is gone goes too.
-  const all = named.length ? { ...before, ...current } : current;
-  const keys = Object.keys(all).sort();
-  const after = Object.fromEntries(keys.map((key) => [key, all[key]]));
-  const file = fingerprintFile(text, language);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify(after, null, 2)}\n`);
-  return keys.filter((key) => after[key] !== before[key]);
+  const behind = Object.fromEntries(translated.map((tag) => [tag, new Set(record.behind[tag])]));
+  const others = translated.filter((tag) => tag !== language).map((tag) => ({ tag, has: readEntries(text, tag) }));
+  const changed = accepted.filter((key) => {
+    const hash = fingerprint(english.get(key));
+    const caughtUp = behind[language].delete(key);
+    if (record.english[key] === hash) return caughtUp;
+    // One with no record is new in every language, made from the English it has now.
+    if (record.english[key]) for (const { tag, has } of others) if (has.has(key)) behind[tag].add(key);
+    record.english[key] = hash;
+    return true;
+  });
+  // An entry that is gone leaves the record too.
+  const sorted = (keys) => [...keys].filter((key) => english.has(key)).sort();
+  const after = {
+    english: Object.fromEntries(sorted(Object.keys(record.english)).map((key) => [key, record.english[key]])),
+    behind: Object.fromEntries(translated.map((tag) => [tag, sorted(behind[tag])]).filter(([, keys]) => keys.length)),
+  };
+  fs.writeFileSync(recordFile(text), `${JSON.stringify(after, null, 2)}\n`);
+  return changed.sort();
 }
 
 const report = (found) => {
@@ -261,21 +266,20 @@ function runText(root) {
 export function main(args, root = ROOT) {
   let parsed;
   try {
-    const options = { accept: { type: "string" }, root: { type: "string" }, moved: { type: "string" }, text: { type: "boolean" } };
+    const options = { accept: { type: "string" }, root: { type: "string" }, text: { type: "boolean" } };
     parsed = parseArgs({ args, options, allowPositionals: true });
-    const { accept, root: app, moved } = parsed.values;
+    const { accept, root: app } = parsed.values;
     if (accept === undefined && parsed.positionals.length) throw new Error("Keys go after --accept <language>");
-    if ((app === undefined) !== (moved === undefined)) throw new Error("--root and --moved go together");
     if (parsed.values.text && (accept ?? app) !== undefined) throw new Error("--text goes alone");
     if (app !== undefined && accept !== undefined) throw new Error("--accept records familyfi's own text; leave out --root");
   } catch (error) {
-    console.error(`${error.message}\nusage: check.mjs [--text | --accept <language> [<key>...] | --root <app folder> --moved <file>]`);
+    console.error(`${error.message}\nusage: check.mjs [--text | --accept <language> [<key>...] | --root <app folder>]`);
     return 2;
   }
   try {
-    const { accept: language, root: app, moved, text } = parsed.values;
+    const { accept: language, root: app, text } = parsed.values;
     if (text) return runText(root);
-    return app === undefined ? run(language, parsed.positionals, root) : report(literalProblems(app, moved));
+    return app === undefined ? run(language, parsed.positionals, root) : report(literalProblems(app));
   } catch (error) {
     console.error(error.message);
     return 2;
