@@ -88,7 +88,3 @@ export function requestFigure(figure: (typeof REQUEST_FIGURES)[number], requests
 export function requestFigures(requests: GatewayHealth["requests"], words: Words): { value: string; label: string }[] {
   return REQUEST_FIGURES.map((figure) => requestFigure(figure, requests, words));
 }
-
-export function requestWindow(requests: GatewayHealth["requests"], { t }: Words): string {
-  return t("settings.diagnosticsWindow", { minutes: requests.windowSec / 60 });
-}

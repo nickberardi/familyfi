@@ -159,10 +159,6 @@ export function meAppStoresFor(release: StoreRelease) {
   ] as const satisfies readonly AppStore[];
 }
 
-export function showAllLabel(count: number, { t }: Words): string {
-  return t("connect.showAllDevices", { count });
-}
-
 export function revokedToggleLabel(open: boolean, count: number, { t }: Words): string {
   return open ? t("connect.hideRevoked", { count }) : t("connect.showRevoked", { count });
 }
@@ -392,10 +388,6 @@ export function pairingSheetCopy(
     copy: t("connect.copy"),
     copied: t("connect.copied"),
   };
-}
-
-export function expiresLine(countdownText: string, { t }: Words): string {
-  return t("connect.codeExpiresIn", { time: countdownText });
 }
 
 /** Whether a pairing code can no longer be used: past its expiry, or the server says so. */

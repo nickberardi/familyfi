@@ -1,6 +1,5 @@
 import { Prisma } from "@prisma/client";
 import { say } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { prisma } from "../db";
 import { groupInclude, publicGroup } from "../groups";
 import { ApiError } from "../http";
@@ -8,6 +7,7 @@ import { refreshResolverContexts, writeContext } from "./discovery";
 import { ResolverConfigError, normalizeResolverUrl } from "./resolver-settings";
 import { withUpstreamLock } from "./transaction";
 import { currentHouseholdId } from "../household-context";
+import { currentWords } from "../language";
 
 /**
  * A group's own DNS-over-HTTPS endpoint — "Own endpoint" in the web's Edit sheet, "Override for this group" in the app.
@@ -29,10 +29,10 @@ async function householdTimezone() {
   return household?.timezone ?? "UTC";
 }
 
-export async function getGroupResolver(id: string, words: Words) {
+export async function getGroupResolver(id: string) {
   await requireGroup(id);
   const contexts = await refreshResolverContexts();
-  const context = writeContext(contexts.groups.get(id)!, words);
+  const context = writeContext(contexts.groups.get(id)!, currentWords());
   return {
     configured: context.source !== "unknown" && !context.reason,
     source: context.source,

@@ -71,11 +71,11 @@ describe("checking a route the household runs", () => {
   const pinned = (spkiSha256 = pin) => ({ url: origin, trustMode: "pinned" as const, spkiSha256, edgeAuth: "none" as const, edgeTokenCiphertext: null, edgeTokenIv: null, edgeTokenAuthTag: null, edgeTokenVersion: 0, edgeTokenRotatedAt: null });
 
   async function check(id: string) {
-    return answered("POST /api/v1/connection/endpoints/{id}/check", async () => ({ reachability: await checkEndpoint(id, ENGLISH) }));
+    return answered("POST /api/v1/connection/endpoints/{id}/check", async () => ({ reachability: await checkEndpoint(id) }));
   }
 
   async function state() {
-    return ((await (await answered("GET /api/v1/connection/tunnel", async () => ({ tunnel: await remoteAccessState(ENGLISH) }))).json()) as { tunnel: { status: string; reachability: unknown } }).tunnel;
+    return ((await (await answered("GET /api/v1/connection/tunnel", async () => ({ tunnel: await remoteAccessState() }))).json()) as { tunnel: { status: string; reachability: unknown } }).tunnel;
   }
 
   it("counts a route reached only when it answers as this household", async () => {
@@ -126,7 +126,7 @@ describe("checking a route the household runs", () => {
 
   it("checks a published route on publish and on request, and shows what it found until the route changes", async () => {
     const route = await prisma().connectionEndpoint.create({ data: { url: origin, transport: "lan", trustMode: "pinned", spkiSha256: pin, enabled: false } });
-    expect((await answered("PUT /api/v1/connection/tunnel", async () => ({ tunnel: await changeRemoteAccess({ mode: "named", endpointId: route.id }, ENGLISH) }))).status).toBe(200);
+    expect((await answered("PUT /api/v1/connection/tunnel", async () => ({ tunnel: await changeRemoteAccess({ mode: "named", endpointId: route.id }) }))).status).toBe(200);
     await publishCheckForTests();
     const published = await state();
     expect(published.status).toBe("running");

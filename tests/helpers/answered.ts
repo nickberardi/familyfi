@@ -1,4 +1,5 @@
 import { ApiError, jsonCaughtError } from "@/server/http";
+import { inLanguage } from "./language";
 import { assertDocumentedResponse } from "./openapi-responses";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -16,7 +17,7 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export async function answered(operation: `${Method} /api/v1/${string}`, work: () => Promise<unknown>, status = 200): Promise<Response> {
   let response: Response;
   try {
-    response = Response.json(await work(), { status });
+    response = Response.json(await inLanguage("en", work), { status });
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     response = jsonCaughtError(new Request("http://localhost/api/v1"), error);

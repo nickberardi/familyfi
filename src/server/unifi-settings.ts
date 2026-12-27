@@ -1,6 +1,6 @@
+import { currentWords } from "./language";
 import { z } from "zod";
 import { say } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { encryptSecret } from "./crypto";
 import { prisma } from "./db";
 import { unifiMockEnabled } from "./env";
@@ -294,7 +294,6 @@ export function publicUnifiSettings(
     connectionError: string | null;
   },
   networks: PublicUnifiNetwork[],
-  words: Words,
 ) {
   return {
     configured: Boolean(household.unifiKeyLastFour),
@@ -309,7 +308,7 @@ export function publicUnifiSettings(
     managedNetworkIds: household.unifiManagedNetworkIds,
     networks,
     connectionStatus: household.connectionStatus,
-    connectionError: savedText(household.connectionError, words),
+    connectionError: savedText(household.connectionError, currentWords()),
   };
 }
 
@@ -352,7 +351,7 @@ export const UnifiTestBody = z
   });
 
 /** The saved household row with its site's networks; a console that cannot be reached lists none. */
-async function settingsWithNetworks(always: boolean, words: Words) {
+async function settingsWithNetworks(always: boolean) {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   let networks: PublicUnifiNetwork[] = [];
   if (always || household.unifiKeyLastFour) {
@@ -362,7 +361,7 @@ async function settingsWithNetworks(always: boolean, words: Words) {
       networks = [];
     }
   }
-  return publicUnifiSettings(household, networks, words);
+  return publicUnifiSettings(household, networks);
 }
 
 function unifiInvalid(error: unknown) {
@@ -373,14 +372,13 @@ function unifiInvalid(error: unknown) {
   return new ApiError(400, "unifi_invalid", message);
 }
 
-export async function getUnifiSettings(words: Words) {
-  return settingsWithNetworks(false, words);
+export async function getUnifiSettings() {
+  return settingsWithNetworks(false);
 }
 
 /** Saves a new connection when an API key is sent, otherwise the managed network selection. Whatever fails is the caller's 400. */
 export async function updateUnifiSettings(
   input: Partial<Parameters<typeof saveUnifiConnection>[0]> & Parameters<typeof saveManagedNetworks>[0],
-  words: Words,
 ) {
   try {
     const change = input.apiKey
@@ -395,7 +393,7 @@ export async function updateUnifiSettings(
           forgetPrevious: input.forgetPrevious,
         })
       : await saveManagedNetworks({ manageAllNetworks: input.manageAllNetworks, managedNetworkIds: input.managedNetworkIds });
-    return { unifi: await settingsWithNetworks(true, words), change };
+    return { unifi: await settingsWithNetworks(true), change };
   } catch (error) {
     if (error instanceof PreviousTargetError) throw new ApiError(409, "previous_gateway_unreachable", error.text);
     throw unifiInvalid(error);

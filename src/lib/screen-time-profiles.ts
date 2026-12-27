@@ -60,13 +60,9 @@ export function countsText(counts: ScreenTimeCounts, words: Words): string {
   return listText(parts, words);
 }
 
-export function noAppsYet({ t }: Words): string {
-  return t("child.pickNone");
-}
-
 /** A profile's first line on the card: "Blocks 6 apps and 2 categories", "Allows only 4 apps". */
 export function profileSummary(profile: Pick<ScreenTimeProfile, "mode" | "counts">, words: Words): string {
-  if (!picked(profile.counts)) return noAppsYet(words);
+  if (!picked(profile.counts)) return words.t("child.pickNone");
   const summary = { picked: countsText(profile.counts, words) };
   return profile.mode === "block" ? words.t("child.profileBlocks", summary) : words.t("child.profileAllowsOnly", summary);
 }
@@ -184,7 +180,7 @@ export function screenTimeCopy(words: Words) {
       title: t("child.alwaysAllowedTitle"),
       sub: (name: string) => t("child.alwaysAllowedSub", { name }),
       summary: (counts: ScreenTimeCounts | null) =>
-        counts && picked(counts) ? t("child.alwaysAllowedStays", { count: countsTotal(counts), picked: countsText(counts, words) }) : noAppsYet(words),
+        counts && picked(counts) ? t("child.alwaysAllowedStays", { count: countsTotal(counts), picked: countsText(counts, words) }) : t("child.pickNone"),
       note: (name: string) => t("child.alwaysAllowedNote", { name }),
       hint: (name: string) => t("child.alwaysAllowedHint", { name }),
       onApple: (name: string) => t("child.alwaysAllowedChange", { name }),
@@ -211,7 +207,7 @@ export function screenTimeCopy(words: Words) {
         noteElsewhere: (name: string) => t("child.profileAppsElsewhere", { name }),
         choose: t("child.profileAppsChoose"),
         change: t("child.profileAppsChange"),
-        noneTitle: noAppsYet(words),
+        noneTitle: t("child.pickNone"),
         noneApple: t("child.profileAppsNoneApple"),
         noneElsewhere: t("child.profileAppsNoneElsewhere"),
         noneNew: t("child.profileAppsNoneNew"),

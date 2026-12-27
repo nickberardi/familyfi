@@ -280,7 +280,7 @@ export type InternetRulePreset = { id: string; name: string; days: number[]; sta
 export function internetRulePresets(group: { kind: "family" | "things"; familyRole: string | null }, words: Words): InternetRulePreset[] {
   if (group.kind !== "family") return [];
   const { t } = words;
-  const preset = (id: string, name: string, days: number[], start: string, end: string, times = clockRange(start, end, words)) => ({
+  const preset = (id: string, name: string, days: number[], start: string, end: string, times = words.t("time.range", { from: formatHhmm(start, words), to: formatHhmm(end, words) })) => ({
     id, name, days, start, end, label: t("rules.presetLabel", { name, times }),
   });
   const bedtime = preset("Bedtime", t("rules.presetBedtime"), [0, 1, 2, 3, 4, 5, 6], "21:00", "07:00"); // not shown: an id
@@ -293,10 +293,6 @@ export function internetRulePresets(group: { kind: "family" | "things"; familyRo
     return [bedtime, preset("School nights", t("rules.presetSchoolNights"), [0, 1, 2, 3, 4], "23:00", "06:00")]; // not shown: an id
   }
   return [];
-}
-
-function clockRange(start: string, end: string, words: Words): string {
-  return words.t("time.range", { from: formatHhmm(start, words), to: formatHhmm(end, words) });
 }
 
 function lifting(pause: Pick<RulePause, "active" | "until">, now: Date): boolean {

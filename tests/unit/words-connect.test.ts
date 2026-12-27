@@ -45,7 +45,6 @@ import {
   childPhonesCopy,
   deviceFilterChoices,
   deviceFilterCopy,
-  expiresLine,
   matchesDeviceFilter,
   meAppStoresFor,
   mePageCopy,
@@ -60,7 +59,6 @@ import {
   removeConfirm,
   revokeConfirm,
   revokedToggleLabel,
-  showAllLabel,
   tvPairCopy,
 } from "@/lib/pair-device";
 import { meChooseCopy, meChooseLoadCopy, meNetworkCopy, pairedAppCopy, pairedAppMark } from "@/lib/paired-app";
@@ -190,7 +188,7 @@ function everything(words: Words): string[] {
     called(tvPairCopy(words)),
     [...appStoresFor("full"), ...meAppStoresFor("full"), ...HOME_ASSISTANT_STORES].map((store) => t(store.label)),
     [playBeta(words).title, playBeta(words).sub, playBeta(words).more, playBeta(words).done, playBeta(words).steps.map((step) => step.text)],
-    [0, 1, 12].flatMap((count) => [showAllLabel(count, words), revokedToggleLabel(true, count, words), revokedToggleLabel(false, count, words), removeAllConfirm(count, words)]),
+    [0, 1, 12].flatMap((count) => [words.t("connect.showAllDevices", { count: count }), revokedToggleLabel(true, count, words), revokedToggleLabel(false, count, words), removeAllConfirm(count, words)]),
     clients.flatMap((clientType) => [
       [null, { id: "g", name: "Emma" }].map((person) => revokeConfirm(phone({ clientType, person }), words)),
       removeConfirm(phone({ clientType }), words),
@@ -203,7 +201,7 @@ function everything(words: Words): string[] {
     [true, false].flatMap((child) =>
       [true, false].flatMap((claimed) => [null, { displayName: "Old" }].flatMap((replacing) => [null, "New"].map((claimedName) => pairingSheetCopy({ child, claimed, replacing, claimedName, home: claimed }, words)))),
     ),
-    expiresLine("4:59", words),
+    words.t("connect.codeExpiresIn", { time: "4:59" }),
     [1, 3].flatMap((count) => [0, 1, count].map((me) => pairedHereLabel(count, me, words).replace(" · ", ""))),
     childPhoneName({ name: "Emma" }, words),
     childPhoneName(undefined, words),

@@ -104,16 +104,16 @@ describe("the guide's own commands", () => {
   it("run in a copy with nothing installed, and change nothing when the text hasn't changed", () => {
     const guide = fs.readFileSync(path.join(root, "docs/languages/README.md"), "utf8");
     const commands = [...guide.matchAll(/^node (scripts\/i18n\/.+)$/gm)].map((match) => match[1]!.replace("rules.someKey", "rules.listTitle").split(" "));
-    expect(commands).toHaveLength(4);
+    expect(commands).toHaveLength(3);
     const copy = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-guide-"));
     try {
-      for (const name of ["src/i18n", "scripts/i18n", "native/i18n.json", "native/familyfi-alerts/android/src/main/res"]) fs.cpSync(path.join(root, name), path.join(copy, name), { recursive: true });
+      for (const name of ["src/i18n", "scripts/i18n"]) fs.cpSync(path.join(root, name), path.join(copy, name), { recursive: true });
       const files = () => fs.readdirSync(copy, { recursive: true, withFileTypes: true }).filter((file) => file.isFile()).map((file) => path.join(file.parentPath, file.name)).sort().map((file) => [file, fs.readFileSync(file, "utf8")]);
       const before = files();
       const results = commands.map((command) => spawnSync(process.execPath, command, { cwd: copy, encoding: "utf8" }));
       expect(results.map(({ status, stderr }) => [status, stderr])).toEqual(commands.map(() => [0, ""]));
       const said = "Nothing is wrong with the translations.";
-      expect(results[2]!.stdout.trim()).toBe(said);
+      expect(results[1]!.stdout.trim()).toBe(said);
       expect(guide.replace(/\s+/g, " ")).toContain(said);
       expect(files()).toEqual(before);
     } finally {

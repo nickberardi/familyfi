@@ -25,13 +25,12 @@ import {
   type CheckupFinding,
   type CheckupState,
 } from "@/lib/checkup";
-import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, requestFigure, requestFigures, requestWindow } from "@/lib/diagnostics-copy";
+import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, requestFigure, requestFigures } from "@/lib/diagnostics-copy";
 import {
   asksCardCopy,
   connectionStatusLabel,
   consoleTimezoneHint,
   createLoginLede,
-  createLoginTitle,
   gatewayFacts,
   gatewayFormCopy,
   houseAreaCopy,
@@ -43,7 +42,6 @@ import {
   loginFormState,
   parseHousePlace,
   pastedKeyLine,
-  recoveryNote,
   removeAdminConfirm,
   removeLoginConfirm,
   routeLookupCopy,
@@ -168,7 +166,7 @@ describe("Settings", () => {
 
   it("shows a name a family typed as it is", () => {
     for (const name of ODD) {
-      expect(createLoginTitle({ name }, ENGLISH)).toBe(`Create login for ${name}`);
+      expect(ENGLISH.t("settings.loginCreateTitle", { name })).toBe(`Create login for ${name}`);
       expect(removeLoginConfirm({ username: name }, { name }, ENGLISH).message).toBe(
         `${name} is signed out and can no longer sign in, and the phones, Watches and agents acting as ${name} are removed. ${name} stays in the household.`,
       );
@@ -427,7 +425,7 @@ describe("the settings area's text", () => {
       [null, unifi, { ...unifi, connectionStatus: "error" as const }].map((each) => [keyState(each, words).label, keyStatusLine(each, words)]),
       members,
       [consoleTimezoneHint("UTC", "UTC", "UTC", words), consoleTimezoneHint(NY, "UTC", "UTC", words)],
-      [recoveryNote(account(), words), createLoginTitle({ name: "Sam" }, words), createLoginLede({ name: "Sam" }, words)],
+      [words.t("settings.recovery", { username: account().username, setting: "FAMILYFI_DEFAULT_PASSWORD" }), words.t("settings.loginCreateTitle", { name: "Sam" }), createLoginLede({ name: "Sam" }, words)],
       [loginFormState("sam", "", "", words).hint, loginFormState("sam", "longenough", "", words).hint, loginFormState("sam", "longenough", "longenough", words).hint],
       [removeAdminConfirm(account(), { name: "Sam" }, words), removeLoginConfirm(account(), { name: "Sam" }, words)],
       asksCardCopy(words),
@@ -491,7 +489,7 @@ describe("the settings area's text", () => {
       diagnosticsCopy(words),
       [59, 11_100, 1_300_000].map((seconds) => formatUptime(seconds, words)),
       [0, 5, 150].map((minutes) => checkedAgo(new Date(NOW.getTime() - minutes * 60_000).toISOString(), NOW, words)),
-      [formatPercent(18, words), requestFigures({ windowSec: 300, total: 1, errors: 0, endpoints: [] }, words).map((figure) => figure.label), requestWindow({ windowSec: 300, total: 1, errors: 0, endpoints: [] }, words)],
+      [formatPercent(18, words), requestFigures({ windowSec: 300, total: 1, errors: 0, endpoints: [] }, words).map((figure) => figure.label), words.t("settings.diagnosticsWindow", { minutes: 5 })],
     ];
   }
 

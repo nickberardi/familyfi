@@ -50,18 +50,18 @@ const json = { "content-type": "application/json" };
 let session: Awaited<ReturnType<typeof adminSession>>;
 
 async function checkup(): Promise<CheckupState> {
-  const response = await answered("GET /api/v1/checkup", async () => ({ checkup: await checkupState(ENGLISH) }));
+  const response = await answered("GET /api/v1/checkup", async () => ({ checkup: await checkupState() }));
   expect(response.status).toBe(200);
   return ((await response.json()) as { checkup: CheckupState }).checkup;
 }
 
-const checkNow = () => answered("POST /api/v1/checkup/run", async () => ({ checkup: await runCheckupNow(ENGLISH) }));
+const checkNow = () => answered("POST /api/v1/checkup/run", async () => ({ checkup: await runCheckupNow() }));
 
 const dismiss = (id: string, dismissed: boolean) =>
-  answered("PATCH /api/v1/checkup/findings/{id}", async () => ({ checkup: await dismissFinding(id, dismissed, ENGLISH) }));
+  answered("PATCH /api/v1/checkup/findings/{id}", async () => ({ checkup: await dismissFinding(id, dismissed) }));
 
 async function problems(): Promise<number> {
-  return ((await (await answered("GET /api/v1/sync", () => syncStatus({}, ENGLISH))).json()) as { checkupProblems: number }).checkupProblems;
+  return ((await (await answered("GET /api/v1/sync", () => syncStatus({}))).json()) as { checkupProblems: number }).checkupProblems;
 }
 
 async function rules(): Promise<Rule[]> {

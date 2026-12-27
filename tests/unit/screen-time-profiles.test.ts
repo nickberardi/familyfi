@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import { API_VERSION } from "@/lib/api-compat";
 import {
-  noAppsYet,
   screenTimeCopy,
   blankProfileDraft,
   countsText,
@@ -20,7 +19,7 @@ import {
   type ScreenTimeProfile,
 } from "@/lib/screen-time-profiles";
 
-const NO_APPS_YET = noAppsYet(ENGLISH);
+const NO_APPS_YET = ENGLISH.t("child.pickNone");
 const SCREEN_TIME_COPY = screenTimeCopy(ENGLISH);
 
 const homework: ScreenTimeProfile = { id: "p1", name: "Homework", mode: "block", counts: { apps: 6, categories: 0, websites: 0 }, ruleIds: ["r2", "r1"] };

@@ -33609,7 +33609,7 @@
         "rules": [],
         "now": "2026-11-17T03:30:00Z"
       },
-      "expected": "Asked for 30 minutes more"
+      "expected": "Asked for 30 minutes"
     },
     {
       "fn": "groupAskLine",
@@ -33628,7 +33628,7 @@
         "rules": [],
         "now": "2026-11-17T03:30:00Z"
       },
-      "expected": "Asked to be unpaused"
+      "expected": "Asked to be unblocked"
     },
     {
       "fn": "groupAskLine",
@@ -33722,7 +33722,7 @@
         "rules": [],
         "now": "2026-11-17T03:30:00Z"
       },
-      "expected": "Asked to be unpaused for 30 minutes"
+      "expected": "Asked to be unblocked for 30 minutes"
     },
     {
       "fn": "groupAskLine",
@@ -33824,7 +33824,7 @@
         },
         "rules": []
       },
-      "expected": "Emma asked to be unpaused"
+      "expected": "Emma asked to be unblocked"
     },
     {
       "fn": "askSheetTitle",
@@ -42418,7 +42418,7 @@
         "rules": [],
         "now": "2026-11-17T03:30:00Z"
       },
-      "expected": "Demande la fin de la pause"
+      "expected": "Demande un déblocage"
     },
     {
       "fn": "unblockSheetCustom",
@@ -45040,7 +45040,7 @@
         "rules": [],
         "now": "2026-11-17T03:30:00Z"
       },
-      "expected": "Pide quitar la pausa"
+      "expected": "Pide desbloquear internet"
     },
     {
       "fn": "unblockSheetCustom",
@@ -47662,7 +47662,7 @@
         "rules": [],
         "now": "2026-11-17T03:30:00Z"
       },
-      "expected": "Ha chiesto di togliere la pausa"
+      "expected": "Ha chiesto di togliere il blocco"
     },
     {
       "fn": "unblockSheetCustom",

@@ -36,22 +36,6 @@ export function setupActions({ t }: Words) {
   } as const;
 }
 
-export function scanNote({ t }: Words): string {
-  return t("child.setupScanNote");
-}
-export function pairingCodeLabel({ t }: Words): string {
-  return t("child.setupCodeLabel");
-}
-export function scanVerifying({ t }: Words): string {
-  return t("child.setupVerifying");
-}
-export function cameraOff({ t }: Words): string {
-  return t("child.setupCameraOff");
-}
-export function scanUnavailable({ t }: Words): string {
-  return t("child.setupScanUnavailable");
-}
-
 export type PendingRow = { id: string; label: string; value: string; mono: boolean; secret?: boolean };
 
 /**

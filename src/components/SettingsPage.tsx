@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useAppData } from "@/components/AppDataProvider";
 import { BackupCard } from "@/components/BackupCard";
 import { HomeAccessCard } from "@/components/pair/HomeAccessCard";
-import { createLoginLede, createLoginTitle, gatewayFormCopy, loginFormState, pastedKeyLine, settingsCopy, settingsTab, usernameFromName, type SettingsTab } from "@/lib/settings-copy";
+import { createLoginLede, gatewayFormCopy, loginFormState, pastedKeyLine, settingsCopy, settingsTab, usernameFromName, type SettingsTab } from "@/lib/settings-copy";
 import { createLogin } from "@/lib/settings-writes";
 import type { Group } from "@/lib/types";
 import { installedVersion } from "@/lib/update-copy";
@@ -431,7 +431,7 @@ function Settings({ translationPrompt }: { translationPrompt: string | null }) {
 
       {loginFor ? (
         <SheetFrame
-          title={createLoginTitle(loginFor, words)}
+          title={words.t("settings.loginCreateTitle", { name: loginFor.name })}
           sub={createLoginLede(loginFor, words)}
           size="form"
           onClose={() => setLoginFor(null)}

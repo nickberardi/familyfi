@@ -7,7 +7,6 @@ import { z } from "zod";
 import path from "node:path";
 import { ConnectionTransport, ConnectionTrustMode, RouteKind, type ConnectionEndpoint } from "@prisma/client";
 import { messageText, say, type Message } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { ensureConnectionIdentity, isUniqueViolation } from "../connection";
 import { type AssistantAddress, assistantAddress } from "../assistant-access";
 import type { Assistant } from "../edge-auth";
@@ -32,6 +31,7 @@ import {
 } from "./cloudflared";
 import { deleteTunnelDnsRecords } from "./cloudflare-dns";
 import { homeRoute, isHomeRoute } from "./home-route";
+import { currentWords } from "../language";
 import { lookupPublisher } from "../lookup";
 import { type Admission, atAssistantAddress, startPhoneGateway } from "./phone-gateway";
 import { NO_EVIDENCE, checkRoute, reachabilityOf, type RouteReachability } from "./route-check";
@@ -602,7 +602,7 @@ function modeOf(route: ConnectionEndpoint | null): RemoteAccessMode {
   return runtime.wanted === RouteKind.quick ? "quick" : "off";
 }
 
-export async function remoteAccessState(words: Words): Promise<RemoteAccessState> {
+export async function remoteAccessState(): Promise<RemoteAccessState> {
   // The tunnel's status is read on both sides of the database reads, and "running" only when both say so
   // and no switch came between. goLive saves its route before it reports running, and every switch leaves
   // running before it unpublishes one, so "running" only ever comes back with the route that tunnel published.
@@ -621,13 +621,13 @@ export async function remoteAccessState(words: Words): Promise<RemoteAccessState
     // the tunnel is actually doing — including a setup that failed after nothing was published — rather than "off".
     status: own ? "running" : !tunnelWanted && status !== "error" ? "off" : status,
     url: own ? route.url : url,
-    error: own || !error ? null : error.map((sentence) => messageText(sentence, words)).join(" "),
+    error: own || !error ? null : error.map((sentence) => messageText(sentence, currentWords())).join(" "),
     endpointId: route?.id ?? null,
     cloudflared: findCloudflared()?.version ?? null,
     hostname: domain ? new URL(domain.url).hostname : null,
     loginUrl,
     // The demo's route is the website every visitor is using, and nothing there can record or check it.
-    reachability: own && !demoModeEnabled() ? reachabilityOf(route, words) : null,
+    reachability: own && !demoModeEnabled() ? reachabilityOf(route) : null,
     homeEndpointId: (await homeRoute())?.id ?? null,
   };
 }
@@ -893,7 +893,7 @@ export async function resumeRemoteAccess() {
 }
 
 /** Switches remote access and answers with its state as it now stands. */
-export async function changeRemoteAccess(change: RemoteAccessChange, words: Words): Promise<RemoteAccessState> {
+export async function changeRemoteAccess(change: RemoteAccessChange): Promise<RemoteAccessState> {
   try {
     await setRemoteAccess(change);
   } catch (error) {
@@ -901,5 +901,5 @@ export async function changeRemoteAccess(change: RemoteAccessChange, words: Word
     // coverage-exempt: only a database or process failure reaches here.
     throw error;
   }
-  return remoteAccessState(words);
+  return remoteAccessState();
 }

@@ -1,6 +1,5 @@
 import { RuleKind, RuleScope, type Household, type Prisma } from "@prisma/client";
 import { asMessage, messageText, say, saveMessage } from "@/i18n/message";
-import { ENGLISH } from "@/i18n/english";
 import {
   CHECK_KIND,
   CHECKUP_CHECKS,
@@ -27,6 +26,7 @@ import { consoleHouseArea } from "@/lib/house-area";
 import { prisma } from "./db";
 import { recordCheckupFindings, type AppearedFinding } from "./alerts/producers";
 import { ApiError } from "./http";
+import { currentWords } from "./language";
 import { errorText, savedText } from "./message-error";
 import type { GatewayDriftChange } from "./unifi/drift";
 import { normalizeMac } from "./mac";
@@ -43,7 +43,6 @@ import { getUpdateCheckSnapshot } from "./update-check";
 import { currentHouseholdId } from "./household-context";
 import { connect } from "node:net";
 import { demoModeEnabled } from "./env";
-import type { Words } from "@/i18n/words";
 
 /**
  * The network checkup (`src/lib/checkup.ts` holds the checks): it reads what sync already read, plus
@@ -474,7 +473,7 @@ const dismissed = (row: Pick<FindingRow, "check" | "dismissedAt" | "dismissedSub
  * A finding's details in the reader's language. Only an object is FamilyFi's own words: text is a name
  * the family typed, or what an earlier version saved. A message this version doesn't know is left out.
  */
-function readDetails(saved: Prisma.JsonValue, words: Words): CheckupDetails {
+function readDetails(saved: Prisma.JsonValue): CheckupDetails {
   const { policies, ...details } = saved as CheckupDetails<SavedCheckupPolicy>;
   if (!policies) return details;
   return {
@@ -482,13 +481,13 @@ function readDetails(saved: Prisma.JsonValue, words: Words): CheckupDetails {
     policies: policies.map((policy) => {
       const { copyOf, ...rest } = policy;
       const name = typeof copyOf === "string" ? copyOf : asMessage(copyOf);
-      return name ? { ...policy, copyOf: messageText(name, words) } : rest;
+      return name ? { ...policy, copyOf: messageText(name, currentWords()) } : rest;
     }),
   };
 }
 
 /** The checkup as `GET /checkup` returns it. */
-export async function checkupState(words: Words, update: UpdateCheck = getUpdateCheckSnapshot()): Promise<CheckupState> {
+export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot()): Promise<CheckupState> {
   await recordUpdateFinding(update);
   const [household, rows] = await Promise.all([
     prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }),
@@ -496,13 +495,13 @@ export async function checkupState(words: Words, update: UpdateCheck = getUpdate
   ]);
   const findings = rows
     .filter((row) => knownCheck(row.check))
-    .map((row) => ({ ...row, details: readDetails(row.details, words) }))
+    .map((row) => ({ ...row, details: readDetails(row.details) }))
     .map((row) => ({
       id: row.key,
       check: row.check as CheckupCheck,
       kind: CHECK_KIND[row.check as CheckupCheck],
       details: row.details,
-      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details }, words),
+      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details }, currentWords()),
       firstSeenAt: row.firstSeenAt.toISOString(),
       lastSeenAt: row.lastSeenAt.toISOString(),
       dismissed: dismissed(row),
@@ -516,7 +515,7 @@ export async function checkupState(words: Words, update: UpdateCheck = getUpdate
   const passed = CHECKUP_CHECKS.filter((check) =>
     check === "update_available" ? upToDate && !found.has(check) : ran && !found.has(check) && !household.checkupSkipped.includes(check),
   );
-  return { ranAt: household.checkupRanAt?.toISOString() ?? null, error: savedText(household.checkupError, words), findings, passed };
+  return { ranAt: household.checkupRanAt?.toISOString() ?? null, error: savedText(household.checkupError, currentWords()), findings, passed };
 }
 
 /** The open problems, for the nav badge on `GET /sync`. */
@@ -540,7 +539,7 @@ export async function setFindingDismissed(key: string, value: boolean): Promise<
 }
 
 /** Dismiss a finding ("Dismiss", or "This is intended" for a note), or show it again, and answer with the checkup as it now stands. */
-export async function dismissFinding(id: string, dismissed: boolean, words: Words) {
+export async function dismissFinding(id: string, dismissed: boolean) {
   if (!(await setFindingDismissed(id, dismissed))) throw new ApiError(404, "not_found", say("errors.checkupFindingNotFound"));
-  return checkupState(words);
+  return checkupState();
 }

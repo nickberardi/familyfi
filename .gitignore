@@ -58,3 +58,7 @@ next-env.d.ts
 
 # local release credentials (scripts/release.sh)
 .release.env
+
+# Written from src/i18n by scripts/i18n (values.mjs, render.mjs)
+/src/i18n/values.ts
+/native/**/familyfi_words.xml

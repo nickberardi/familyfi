@@ -43,7 +43,6 @@ import {
   revokeConfirm,
   revokePhone,
   revokedToggleLabel,
-  showAllLabel,
   splitPhones,
   deviceFilterChoices,
   devicePerson,
@@ -123,7 +122,7 @@ describe("pair device", () => {
     expect(revokeConfirm(phone({ clientType: "app-watch", displayName: "A Watch" }), ENGLISH)).toMatchObject({ title: "Revoke A Watch?", message: "It is signed out now and must be paired again." });
     expect(removeConfirm(phone(), ENGLISH)).toMatchObject({ title: "Remove A phone from the list?", message: "This can't be undone. You would need to set it up again." });
     expect(removeAllConfirm(3, ENGLISH)).toMatchObject({ title: "Remove all 3 revoked devices from the list?", message: "This can't be undone." });
-    expect(showAllLabel(12, ENGLISH)).toBe("Show all 12 devices");
+    expect(ENGLISH.t("connect.showAllDevices", { count: 12 })).toBe("Show all 12 devices");
     expect(revokedToggleLabel(false, 2, ENGLISH)).toBe("Show revoked (2)");
     expect(revokedToggleLabel(true, 2, ENGLISH)).toBe("Hide revoked (2)");
   });

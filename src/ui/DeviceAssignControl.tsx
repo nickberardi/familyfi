@@ -3,7 +3,8 @@
 import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
-import { deviceGroupLabel, deviceGroupOptions, familyfiComputerCopy } from "@/lib/device-list";
+import { knownDeviceName } from "@/lib/device-assign";
+import { deviceGroupOptions, familyfiComputerCopy } from "@/lib/device-list";
 import { assignDevice } from "@/lib/group-writes";
 import { pairedAppCopy, pairedAppLocked, pairedAppMark } from "@/lib/paired-app";
 import type { HouseholdStore } from "@/lib/household-store";
@@ -54,7 +55,7 @@ export function DeviceAssignControl({
   }
   return (
     <ui.Select
-      label={deviceGroupLabel(device, words)}
+      label={words.t("devices.groupFor", { device: knownDeviceName(device) ?? device.mac })}
       value={device.groupId ?? ""}
       options={deviceGroupOptions(groups, words)}
       onChange={(next) => void assignDevice(mutate, device, next || null)}

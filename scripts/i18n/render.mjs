@@ -4,12 +4,12 @@
  * string resources, and the Swift and Kotlin that know FamilyFi's own rule names.
  *
  *   node scripts/i18n/render.mjs <manifest.json>    write every file
- *     --check              write nothing; fail when a file differs from its render
- *     --include-draft      draft languages too, to try one out; never commit the result
+ *     --include-draft      draft languages too, to try one out in a development build; so does
+ *                          FAMILYFI_DRAFT_LANGUAGES=1, which the apps' builds are given
  *     --out-root <dir>     write under this folder instead of the manifest's
  *
- * The apps run this file from `vendor/familyfi` with their own manifest; the text is always this
- * repository's. It uses only Node's own modules, so it runs before any install. A manifest lists
+ * Nothing it writes is committed: an app's build and tests run it first. The apps run this file from
+ * `vendor/familyfi` with their own manifest; the text is always this repository's. It uses only Node's own modules, so it runs before any install. A manifest lists
  * outputs; paths are relative to the manifest:
  *
  *   { "outputs": [
@@ -33,6 +33,8 @@ import { entriesOf, LANGUAGES, PLACEHOLDER, readJson, readTable, regionsOf, valu
 
 const TEXT = path.resolve(import.meta.dirname, "../../src/i18n");
 const ANDROID_FILE = "familyfi_words.xml";
+/** How the code it writes starts, which `check.mjs` leaves alone. */
+export const GENERATED = "// Written by familyfi's scripts/i18n/render.mjs";
 /** The names with a sign of their own, as `windowSign` in `src/lib/ask-alert.ts` gives them. */
 const SIGNS = { bedtime: "moon", homeworkTime: "book" };
 
@@ -150,7 +152,7 @@ export function knownNameSigns(language, text = TEXT) {
   const quoted = (name) => (language === "swift" ? JSON.stringify(name) : JSON.stringify(name).replaceAll("$", "\\$"));
   const cases = Object.entries(SIGNS).map(([name, sign]) => [known[name].map(quoted).join(", "), JSON.stringify(sign)]);
   const about = [
-    "// Written by familyfi's scripts/i18n/render.mjs from src/i18n/known-names.json.",
+    `${GENERATED} from src/i18n/known-names.json.`,
     "/// The sign of a rule or window FamilyFi named itself, by the name it was saved with, in any language.",
   ];
   if (language === "swift") {
@@ -268,23 +270,16 @@ function main(args) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { check: { type: "boolean" }, "include-draft": { type: "boolean" }, "out-root": { type: "string" } },
+    options: { "include-draft": { type: "boolean" }, "out-root": { type: "string" } },
   });
   const [manifest] = positionals;
   if (!manifest) {
-    console.error("usage: render.mjs <manifest.json> [--check] [--include-draft] [--out-root <dir>]");
+    console.error("usage: render.mjs <manifest.json> [--include-draft] [--out-root <dir>]");
     return 2;
   }
-  let failed = 0;
-  for (const { file, content } of render(manifest, { includeDraft: values["include-draft"], outRoot: values["out-root"] })) {
+  for (const { file, content } of render(manifest, { includeDraft: values["include-draft"] || process.env.FAMILYFI_DRAFT_LANGUAGES === "1", outRoot: values["out-root"] })) {
     const name = path.relative(process.cwd(), file);
-    const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
-    if (values.check) {
-      if (current === content) continue;
-      failed++;
-      const why = current === null ? "is missing" : content === null ? "is for a language not written here" : "differs from its render";
-      console.error(`${name} ${why}; run node scripts/i18n/render.mjs ${manifest}`);
-    } else if (content === null) {
+    if (content === null) {
       fs.rmSync(file);
       console.log(`${name} removed`);
     } else {
@@ -293,7 +288,7 @@ function main(args) {
       console.log(name);
     }
   }
-  return failed ? 1 : 0;
+  return 0;
 }
 
 if (import.meta.main) {

@@ -161,7 +161,7 @@
       },
       "ciphertext": "ATAxMjM0NTY3ODk6O8gXR-LTXmYhQxG0zmOuSVD5Hm174UpmPxaJaHjfi0kNcVAgRkfioYXPV3lnFKOkD4JuOWsRyudAj3pDM3FqfdY-RIStx8haHdw5-HRcTQyhSapVIf64PleBDk-fD2LIVfOs__zrAA",
       "text": {
-        "title": "Sam asked to be unpaused",
+        "title": "Sam asked to be unblocked",
         "body": "Open FamilyFi to answer."
       },
       "texts": {
@@ -170,15 +170,15 @@
           "body": "Öffne FamilyFi, um zu antworten."
         },
         "fr": {
-          "title": "Sam demande la fin de la pause",
+          "title": "Sam demande un déblocage",
           "body": "Ouvre FamilyFi pour répondre."
         },
         "es": {
-          "title": "Sam pide quitar la pausa",
+          "title": "Sam pide desbloquear internet",
           "body": "Abre FamilyFi para responder."
         },
         "it": {
-          "title": "Sam ha chiesto di togliere la pausa",
+          "title": "Sam ha chiesto di togliere il blocco",
           "body": "Apri FamilyFi per rispondere."
         }
       }

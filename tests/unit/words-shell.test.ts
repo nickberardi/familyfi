@@ -3,7 +3,7 @@ import { FILES, tableFor, wordsFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import knownNames from "@/i18n/known-names.json";
 import { createWords, type Words } from "@/i18n/words";
-import { alertActions, alertFallbackText, alertKindLabels, alertsCardCopy, alertSoundCopy, alertText, meAlertFallbackText } from "@/lib/alert-copy";
+import { alertActions, alertKindLabels, alertsCardCopy, alertSoundCopy, alertText } from "@/lib/alert-copy";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
 import { ApiMismatchError, apiCompatCopy } from "@/lib/api-compat";
 import type { ApiRequest } from "@/lib/api-client";
@@ -88,7 +88,7 @@ describe("a phone's alerts", () => {
     for (const name of ODD) {
       expect(alertText("device.new", { n: 1, h: name }, ENGLISH)!.body).toBe(`${name} is waiting in Unassigned.`);
       expect(alertText("ask.new", { n: name, t: name, a: "pause", m: 30 }, ENGLISH)!.title).toBe(`${name} asked to unblock ${name} for 30 minutes`);
-      expect(askCard({ n: name, a: "pause", m: 30 }, "UTC", new Date(0), ENGLISH)).toMatchObject({ line: `${name} is paused`, body: `Yes unpauses ${name} for 30 minutes.` });
+      expect(askCard({ n: name, a: "pause", m: 30 }, "UTC", new Date(0), ENGLISH)).toMatchObject({ line: `${name} is blocked`, body: `Yes unblocks ${name} for 30 minutes.` });
     }
   });
 
@@ -101,7 +101,7 @@ describe("a phone's alerts", () => {
 
   it("have a label for each kind", () => {
     expect(Object.keys(alertKindLabels(ENGLISH)).sort()).toEqual([...ALERT_KINDS].sort());
-    fromTheFiles((words) => [alertFallbackText(words), meAlertFallbackText(words), alertActions(words), alertKindLabels(words), alertsCardCopy(words), called(alertSoundCopy(words)), askCardCopy(words)]);
+    fromTheFiles((words) => [words.t("alerts.fallback"), words.t("alerts.fallbackMe"), alertActions(words), alertKindLabels(words), alertsCardCopy(words), called(alertSoundCopy(words)), askCardCopy(words)]);
   });
 });
 

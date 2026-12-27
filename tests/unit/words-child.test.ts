@@ -3,15 +3,10 @@ import { tableFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import { createWords } from "@/i18n/words";
 import {
-  alwaysWork,
   askLengthChoices,
-  askLengthChosenLabel,
-  askLengthRefusal,
   askLengths,
   askLengthShort,
-  askLengthTitle,
   askNote,
-  askOtherLength,
   internetVoice,
   meDaySubject,
   phoneVoice,
@@ -25,21 +20,17 @@ import {
 } from "@/lib/child-day";
 import type { PendingEnrollment } from "@/lib/companion-pairing";
 import {
-  cameraOff,
   connectionCopy,
-  pairingCodeLabel,
   pendingHouseholdNote,
   pendingHouseholdSections,
-  scanNote,
-  scanUnavailable,
-  scanVerifying,
   setupActions,
   setupSteps,
   trustExplanation,
 } from "@/lib/companion-setup";
 import { headsUpBlocks, headsUpNotices, headsUpTimeline, headsUpWords } from "@/lib/heads-up";
 import { houseAddedNotice, houseAddedTitle, houseLocationCopy, houseName, housesCopy } from "@/lib/house-copy";
-import { countsText, deleteProfileConfirm, noAppsYet, profileSummary, profileWhen, screenTimeCopy } from "@/lib/screen-time-profiles";
+import { minutesText } from "@/lib/lengths";
+import { countsText, deleteProfileConfirm, profileSummary, profileWhen, screenTimeCopy } from "@/lib/screen-time-profiles";
 import { watchCopy, watchGroupsLine } from "@/lib/watch";
 import { meWatchAppCopy, watchAppCopy, watchNoun, watchPhoneNoun } from "@/lib/watch-app-copy";
 import { MARKED, outsideMarks, strings, unmarked } from "../helpers/marked-words";
@@ -96,39 +87,39 @@ describe("a child's day in its three voices", () => {
   it("says each voice's own whole sentences", () => {
     const says = (subject: DaySubject) => Object.keys(VOICES).map((voice) => told(subject, NOW, voice as keyof typeof VOICES).top);
     expect(says(pausedBy("Dad")).map((top) => [top.title, top.sentence])).toEqual([
-      ["Paused until 5 PM", "Dad paused your apps."],
-      ["Paused until 5 PM", "Dad paused your internet."],
-      ["Blocked until 5 PM", "Dad paused it."],
+      ["Blocked until 5 PM", "Dad blocked your apps."],
+      ["Blocked until 5 PM", "Dad blocked your internet."],
+      ["Blocked until 5 PM", "Dad blocked it."],
     ]);
-    expect(says(pausedBy()).map((top) => top.sentence)).toEqual(["Your apps are paused.", "Your internet is paused.", "It is blocked."]);
+    expect(says(pausedBy()).map((top) => top.sentence)).toEqual(["Your apps are blocked.", "Your internet is blocked.", "It is blocked."]);
     expect(says(endedBy("Dad")).map((top) => top.sentence)).toEqual([
-      "Dad unpaused your apps. Bedtime starts at 9 PM.",
-      "Dad unpaused your internet. Bedtime starts at 9 PM.",
-      "Dad unpaused it. Bedtime starts at 9 PM.",
+      "Dad unblocked your apps. Bedtime starts at 9 PM.",
+      "Dad unblocked your internet. Bedtime starts at 9 PM.",
+      "Dad unblocked it. Bedtime starts at 9 PM.",
     ]);
     expect(says(endedBy()).map((top) => top.sentence)).toEqual([
-      "Your apps are unpaused. Bedtime starts at 9 PM.",
-      "Your internet is unpaused. Bedtime starts at 9 PM.",
+      "Your apps are unblocked. Bedtime starts at 9 PM.",
+      "Your internet is unblocked. Bedtime starts at 9 PM.",
       "It is unblocked. Bedtime starts at 9 PM.",
     ]);
   });
 
   it("asks and answers in each voice", () => {
     const voices = Object.values(VOICES).map((voice) => voice(ENGLISH));
-    expect(voices.map((voice) => voice.endAsk)).toEqual(["Ask to unpause", "Ask to unpause", "Ask to unblock"]);
+    expect(voices.map((voice) => voice.endAsk)).toEqual(["Ask to unblock", "Ask to unblock", "Ask to unblock"]);
     expect(voices.map((voice) => voice.endWaiting("5 PM"))).toEqual([
-      "You asked to be unpaused at 5 PM. Waiting for an answer.",
-      "You asked to be unpaused at 5 PM. Waiting for an answer.",
+      "You asked to be unblocked at 5 PM. Waiting for an answer.",
+      "You asked to be unblocked at 5 PM. Waiting for an answer.",
       "You asked to unblock it at 5 PM. Waiting for an answer.",
     ]);
-    expect(voices.map((voice) => voice.endDone("Dad", "5 PM"))).toEqual(["Dad unpaused your apps at 5 PM.", "Dad unpaused your internet at 5 PM.", "Dad unblocked it at 5 PM."]);
-    expect(voices.map((voice) => voice.endDone(undefined, "5 PM"))).toEqual(["Your apps were unpaused at 5 PM.", "Your internet was unpaused at 5 PM.", "It was unblocked at 5 PM."]);
+    expect(voices.map((voice) => voice.endDone("Dad", "5 PM"))).toEqual(["Dad unblocked your apps at 5 PM.", "Dad unblocked your internet at 5 PM.", "Dad unblocked it at 5 PM."]);
+    expect(voices.map((voice) => voice.endDone(undefined, "5 PM"))).toEqual(["Your apps were unblocked at 5 PM.", "Your internet was unblocked at 5 PM.", "It was unblocked at 5 PM."]);
   });
 
   it("shows a name a family typed as it is, in every sentence that holds one", () => {
     for (const name of ODD) {
-      expect(told(pausedBy(name), NOW, "phone").top.sentence).toBe(`${name} paused your apps.`);
-      expect(told(pausedBy(name), NOW, "phone").story.items[0]!.title).toBe(`Paused by ${name}`);
+      expect(told(pausedBy(name), NOW, "phone").top.sentence).toBe(`${name} blocked your apps.`);
+      expect(told(pausedBy(name), NOW, "phone").story.items[0]!.title).toBe(`Blocked by ${name}`);
       expect(told({ windows: [{ ...BEDTIME, label: name }] }, 22 * 60, "thing").note).toBe(`${name} until 7 AM. Ask here and your parents decide.`);
       expect(watchGroupsLine([name, "TV"], false, ENGLISH)).toBe(`Shows ${name} and TV`);
       expect(screenTimeCopy(ENGLISH).line(name)).toBe(`Profiles turn apps off on ${name}’s iPhone or iPad while a rule is on, at home and away.`);
@@ -137,9 +128,9 @@ describe("a child's day in its three voices", () => {
   });
 
   it("puts the words in the order the language wants", () => {
-    const other = wordsWith({ dayUntil: "bis {{time}}", noteWindowUntil: "Bis {{time}}: {{window}}.", appsPausedBy: "Pausiert von {{name}}." });
+    const other = wordsWith({ dayUntil: "bis {{time}}", noteWindowUntil: "Bis {{time}}: {{window}}.", appsPausedBy: "Blockiert von {{name}}." });
     expect(told({ windows: [BEDTIME] }, 22 * 60, "thing", other).note).toMatch(/^Bis 7 AM: Bedtime\. /);
-    expect(told(pausedBy("Dad"), NOW, "phone", other).top.sentence).toBe("Pausiert von Dad.");
+    expect(told(pausedBy("Dad"), NOW, "phone", other).top.sentence).toBe("Blockiert von Dad.");
     expect(told({ windows: [BEDTIME] }, 22 * 60, "thing", other).tile.line).toBe("bis 7 AM");
   });
 });
@@ -151,8 +142,7 @@ describe("a length to ask for", () => {
       { value: "30", label: "30 minutes", short: "30m" },
       { value: "60", label: "1 hour", short: "1h" },
     ]);
-    expect(askLengthChosenLabel(90, ENGLISH)).toBe("Change length, 1 hour 30 minutes chosen");
-    expect(askLengthRefusal(ENGLISH)).toBe("You can ask for 5 minutes to 4 hours.");
+    expect(ENGLISH.t("child.askLengthChosen", { length: minutesText(90, ENGLISH) })).toBe("Change length, 1 hour 30 minutes chosen");
   });
 });
 
@@ -171,8 +161,8 @@ describe("the heads-up", () => {
     expect(headsUpNotices(blocks, EVENING, NY, "apps", undefined, ENGLISH).map((notice) => notice.lateTitle)).toEqual(["Bedtime starts at 9 PM", "Bedtime ends at 7 AM"]);
     expect(headsUpTimeline(blocks, EVENING, NY, undefined, ENGLISH).map((entry) => entry.short)).toEqual(["Bedtime starts in", "Bedtime ends in", "Not blocked · Nothing planned"]);
     const pause = headsUpBlocks(paused, EVENING, 1);
-    expect(headsUpNotices(pause, EVENING, NY, "apps", undefined, ENGLISH).map((notice) => notice.lateTitle)).toEqual(["Your pause ends at 8:30 PM"]);
-    expect(headsUpTimeline(pause, EVENING, NY, undefined, ENGLISH)[0]!.short).toBe("Your pause ends in");
+    expect(headsUpNotices(pause, EVENING, NY, "apps", undefined, ENGLISH).map((notice) => notice.lateTitle)).toEqual(["You're unblocked at 8:30 PM"]);
+    expect(headsUpTimeline(pause, EVENING, NY, undefined, ENGLISH)[0]!.short).toBe("Unblocked in");
   });
 });
 
@@ -241,12 +231,12 @@ describe("the child area's text", () => {
       }),
       askLengths(words).map(({ label, short }) => [label, short]),
       askLengthChoices(words).map((choice) => choice.label),
-      [askLengthChosenLabel(90, words), askLengthRefusal(words), askLengthTitle(words), askOtherLength(words), alwaysWork(words)],
+      [words.t("child.askLengthChosen", { length: minutesText(90, words) }), words.t("child.askLengthTitle"), words.t("child.askOtherLength"), words.t("child.topAlwaysWork")],
       headsUpWords(words),
       blocks.map((each) => (["apps", "internet"] as const).map((voice) => headsUpNotices(each, EVENING, NY, voice, undefined, words).map(({ title, lateTitle, body }) => [title, lateTitle, body]))),
       blocks.map((each) => [false, true].map((recurs) => headsUpTimeline(each, EVENING, NY, recurs, words).map(({ title, line, name, short }) => [title, line, name, short]))),
       called(screenTime),
-      [noAppsYet(words), profileSummary({ mode: "block", counts: some }, words), profileSummary({ mode: "allowOnly", counts: some }, words)],
+      [words.t("child.pickNone"), profileSummary({ mode: "block", counts: some }, words), profileSummary({ mode: "allowOnly", counts: some }, words)],
       [profileWhen({ ruleIds: [] }, [], words), profileWhen({ ruleIds: ["a"] }, [{ id: "a", name: "Dinner" }], words)],
       strings(deleteProfileConfirm({ name: "Homework", ruleIds: [] }, "Sam", [], words)),
       (["apple", "wear"] as const).map((platform) => [watchNoun(platform, words), watchPhoneNoun(platform, words), watchAppCopy(platform, words), meWatchAppCopy(platform, words), watchCopy(platform, words)]),
@@ -254,7 +244,7 @@ describe("the child area's text", () => {
       housesCopy(words),
       houseLocationCopy(words),
       [houseName(null, words), houseAddedTitle("added", words), houseAddedTitle("already_paired", words), houseAddedNotice("added", null, words), houseAddedNotice("already_paired", null, words)],
-      [setupSteps(words), setupActions(words), connectionCopy(words), scanNote(words), pairingCodeLabel(words), scanVerifying(words), cameraOff(words), scanUnavailable(words)],
+      [setupSteps(words), setupActions(words), connectionCopy(words), words.t("child.setupScanNote"), words.t("child.setupCodeLabel"), words.t("child.setupVerifying"), words.t("child.setupCameraOff"), words.t("child.setupScanUnavailable")],
       (["pinned", "system"] as const).map((mode) => [
         pendingHouseholdSections(PENDING(mode), words).map((section) => [section.title, section.rows.map((row) => row.label)]),
         pendingHouseholdNote(PENDING(mode), words),

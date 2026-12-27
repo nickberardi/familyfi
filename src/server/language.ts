@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { headers } from "next/headers";
 
 import { ENGLISH } from "@/i18n/english";
@@ -43,8 +44,29 @@ export function wordsForRequest(request: Request): Words {
   return wordsFor(locale, prefersHour12(locale));
 }
 
+const requestWords = new AsyncLocalStorage<Words>();
+
+/** Runs work, and everything it awaits, with `currentWords()` in the request's language. The guards do this for every route they let in. */
+export function withRequestWords<T>(request: Request, work: () => Promise<T>): Promise<T> {
+  return requestWords.run(wordsForRequest(request), work);
+}
+
 /**
- * The words for the web request being answered, for a Server Component or `generateMetadata`. Asked
+ * The words of the request being answered, for text a `src/server` function puts in the answer.
+ * Text that is saved, logged or sent to a phone never uses them: whoever reads it did not ask.
+ * Outside a request it throws, except in production, which logs the mistake and writes English.
+ */
+export function currentWords(): Words {
+  const words = requestWords.getStore();
+  if (words) return words;
+  const error = new Error("currentWords() was called outside a request. Run the work in withRequestWords(), or pass ENGLISH.");
+  if (process.env.NODE_ENV !== "production") throw error;
+  console.error(error);
+  return ENGLISH;
+}
+
+/**
+ * The words for the web page being drawn, for a Server Component or `generateMetadata`. Asked
  * for each request, and never kept: the next one may be someone else's. A Client Component uses `useWords()`.
  */
 export async function serverWords(): Promise<Words> {

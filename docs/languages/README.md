@@ -112,13 +112,12 @@ it, change the list too:
 
 ```bash
 node scripts/i18n/known-names.mjs
-node scripts/i18n/render.mjs native/i18n.json
 node scripts/i18n/check.mjs --text
 git status --short
 git diff
 ```
 
-The first two update files made from the text, and usually change nothing. The third must print "Nothing is
+The first updates a file made from the text, and usually changes nothing. The second must print "Nothing is
 wrong with the translations." Fix what it names in your own change. If it prints nothing at all, Node is too old.
 
 The check may say your entry is "out of date", because its English has changed since it was translated.
@@ -135,7 +134,7 @@ If Node can't run here, compare the placeholders with the English yourself, make
 valid JSON, and say in the pull request that the check wasn't run.
 
 `git diff` must show only the correction. `git status` must list no other file, but on Windows it can list the
-two files made from the text with nothing in `git diff`, which is no change. Then see whether a test expects the old text:
+file made from the text with nothing in `git diff`, which is no change. Then see whether a test expects the old text:
 
 ```bash
 git grep -nF "old text" -- tests
@@ -169,7 +168,7 @@ Commit to a new branch, push it to the person's own fork, and open the pull requ
 
 ```bash
 git switch -c translation-de-short-name
-git add src/i18n docs/languages native scripts/i18n/countries.mjs
+git add src/i18n docs/languages scripts/i18n/countries.mjs
 git commit -m "Correct the German for <what it is>"
 gh repo fork nickberardi/familyfi --clone=false
 git fetch --depth=2147483647

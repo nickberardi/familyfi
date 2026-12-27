@@ -183,7 +183,7 @@
         "line": "School nights started at 9 PM",
         "title": "Cassie asked for more time on TV",
         "asked": "15 more minutes",
-        "body": "Yes lifts School nights on TV until 9:37 PM.",
+        "body": "Yes lifts all of School nights on TV until 9:37 PM.",
         "allow": "Allow 15 minutes"
       },
       "texts": {
@@ -192,7 +192,7 @@
           "line": "School nights gilt seit 21:00",
           "title": "Cassie bittet um mehr Zeit für TV",
           "asked": "15 weitere Minuten",
-          "body": "Ein Ja hebt „School nights“ für TV bis 21:37 auf.",
+          "body": "Ein Ja hebt die ganze Regel „School nights“ für TV bis 21:37 auf.",
           "allow": "15 Minuten erlauben"
         },
         "fr": {
@@ -200,7 +200,7 @@
           "line": "« School nights » a commencé à 21:00",
           "title": "Cassie demande plus de temps pour TV",
           "asked": "15 minutes de plus",
-          "body": "Un oui suspend la règle « School nights » pour TV jusqu’à 21:37.",
+          "body": "Un oui suspend toute la règle « School nights » pour TV jusqu’à 21:37.",
           "allow": "Autoriser 15 minutes"
         },
         "es": {
@@ -208,7 +208,7 @@
           "line": "“School nights” empezó a las 21:00",
           "title": "Cassie pide más tiempo para TV",
           "asked": "15 minutos más",
-          "body": "Con un sí, la regla “School nights” no se aplica a TV hasta las 21:37.",
+          "body": "Un sí levanta toda la regla “School nights” para TV hasta las 21:37.",
           "allow": "Permitir 15 minutos"
         },
         "it": {
@@ -216,7 +216,7 @@
           "line": "La regola “School nights” è in corso dalle 21:00",
           "title": "Cassie ha chiesto più tempo per TV",
           "asked": "15 minuti in più",
-          "body": "Con un sì, la regola “School nights” è sospesa per TV fino alle 21:37.",
+          "body": "Con un sì, tutta la regola “School nights” è sospesa per TV fino alle 21:37.",
           "allow": "Consenti 15 minuti"
         }
       }
@@ -233,16 +233,16 @@
       "now": "2026-11-22T02:22:00Z",
       "card": {
         "sign": "pause",
-        "line": "Emma is paused",
-        "title": "Emma asked to be unpaused",
+        "line": "Emma is blocked",
+        "title": "Emma asked to be unblocked",
         "asked": "for 30 minutes",
-        "body": "Yes unpauses Emma for 30 minutes.",
+        "body": "Yes unblocks Emma for 30 minutes.",
         "allow": "Allow 30 minutes"
       },
       "texts": {
         "de": {
           "sign": "pause",
-          "line": "Emma ist pausiert",
+          "line": "Emma ist blockiert",
           "title": "Emma bittet um Freigabe",
           "asked": "für 30 Minuten",
           "body": "Mit einem Ja hat Emma für 30 Minuten wieder Internet.",
@@ -250,26 +250,26 @@
         },
         "fr": {
           "sign": "pause",
-          "line": "Internet est en pause pour Emma",
-          "title": "Emma demande la fin de la pause",
+          "line": "Le blocage est actif pour Emma",
+          "title": "Emma demande un déblocage",
           "asked": "Durée : 30 minutes",
-          "body": "Un oui interrompt la pause pour Emma pendant 30 minutes.",
+          "body": "Un oui lève le blocage pour Emma pendant 30 minutes.",
           "allow": "Autoriser 30 minutes"
         },
         "es": {
           "sign": "pause",
-          "line": "En pausa: Emma",
-          "title": "Emma pide quitar la pausa",
+          "line": "Bloqueo activo para Emma",
+          "title": "Emma pide desbloquear internet",
           "asked": "durante 30 minutos",
-          "body": "Un sí quita la pausa de Emma durante 30 minutos.",
+          "body": "Un sí desbloquea internet para Emma durante 30 minutos.",
           "allow": "Permitir 30 minutos"
         },
         "it": {
           "sign": "pause",
-          "line": "Emma è in pausa",
-          "title": "Emma ha chiesto di togliere la pausa",
+          "line": "Blocco attivo per Emma",
+          "title": "Emma ha chiesto di togliere il blocco",
           "asked": "per 30 minuti",
-          "body": "Con un sì, Emma ha 30 minuti senza pausa.",
+          "body": "Con un sì, Emma ha 30 minuti senza blocco.",
           "allow": "Consenti 30 minuti"
         }
       }
@@ -341,8 +341,8 @@
       "now": "2026-11-22T02:22:00Z",
       "card": {
         "sign": "pause",
-        "line": "Emma is paused",
-        "title": "Emma asked to be unpaused",
+        "line": "Emma is blocked",
+        "title": "Emma asked to be unblocked",
         "asked": "for 1 hour",
         "body": "Open FamilyFi to answer.",
         "allow": null
@@ -350,7 +350,7 @@
       "texts": {
         "de": {
           "sign": "pause",
-          "line": "Emma ist pausiert",
+          "line": "Emma ist blockiert",
           "title": "Emma bittet um Freigabe",
           "asked": "für 1 Stunde",
           "body": "Öffne FamilyFi, um zu antworten.",
@@ -358,24 +358,24 @@
         },
         "fr": {
           "sign": "pause",
-          "line": "Internet est en pause pour Emma",
-          "title": "Emma demande la fin de la pause",
+          "line": "Le blocage est actif pour Emma",
+          "title": "Emma demande un déblocage",
           "asked": "Durée : 1 heure",
           "body": "Ouvre FamilyFi pour répondre.",
           "allow": null
         },
         "es": {
           "sign": "pause",
-          "line": "En pausa: Emma",
-          "title": "Emma pide quitar la pausa",
+          "line": "Bloqueo activo para Emma",
+          "title": "Emma pide desbloquear internet",
           "asked": "durante 1 hora",
           "body": "Abre FamilyFi para responder.",
           "allow": null
         },
         "it": {
           "sign": "pause",
-          "line": "Emma è in pausa",
-          "title": "Emma ha chiesto di togliere la pausa",
+          "line": "Blocco attivo per Emma",
+          "title": "Emma ha chiesto di togliere il blocco",
           "asked": "per 1 ora",
           "body": "Apri FamilyFi per rispondere.",
           "allow": null
@@ -393,8 +393,8 @@
       "now": "2026-11-22T02:22:00Z",
       "card": {
         "sign": "pause",
-        "line": "Emma is paused",
-        "title": "Emma asked to be unpaused",
+        "line": "Emma is blocked",
+        "title": "Emma asked to be unblocked",
         "asked": null,
         "body": "Open FamilyFi to answer.",
         "allow": null
@@ -402,7 +402,7 @@
       "texts": {
         "de": {
           "sign": "pause",
-          "line": "Emma ist pausiert",
+          "line": "Emma ist blockiert",
           "title": "Emma bittet um Freigabe",
           "asked": null,
           "body": "Öffne FamilyFi, um zu antworten.",
@@ -410,24 +410,24 @@
         },
         "fr": {
           "sign": "pause",
-          "line": "Internet est en pause pour Emma",
-          "title": "Emma demande la fin de la pause",
+          "line": "Le blocage est actif pour Emma",
+          "title": "Emma demande un déblocage",
           "asked": null,
           "body": "Ouvre FamilyFi pour répondre.",
           "allow": null
         },
         "es": {
           "sign": "pause",
-          "line": "En pausa: Emma",
-          "title": "Emma pide quitar la pausa",
+          "line": "Bloqueo activo para Emma",
+          "title": "Emma pide desbloquear internet",
           "asked": null,
           "body": "Abre FamilyFi para responder.",
           "allow": null
         },
         "it": {
           "sign": "pause",
-          "line": "Emma è in pausa",
-          "title": "Emma ha chiesto di togliere la pausa",
+          "line": "Blocco attivo per Emma",
+          "title": "Emma ha chiesto di togliere il blocco",
           "asked": null,
           "body": "Apri FamilyFi per rispondere.",
           "allow": null

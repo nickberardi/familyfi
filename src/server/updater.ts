@@ -2,13 +2,13 @@ import { readFileSync, statSync } from "node:fs";
 import type { UpdateStatus } from "@prisma/client";
 import { z } from "zod";
 import { say, saveMessage, type Message } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import type { UpdateRun, UpdateSettings } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { parseHm } from "@/lib/schedule";
 import { prisma } from "./db";
 import { recordUpdateInstalled } from "./alerts/producers";
 import { ApiError } from "./http";
+import { currentWords } from "./language";
 import { unrefTimer } from "./unref-timer";
 import { compareSemver, getUpdateCheckSnapshot, parseSemver, refreshStaleUpdateCheck, refreshUpdateCheck, type UpdateCheckSnapshot } from "./update-check";
 import { dueWeeklyRunAt, nextWeeklyRunAt, parseWeeklyCron, weeklyCron } from "./weekly-schedule";
@@ -138,12 +138,12 @@ async function latestUpdate(db: Db = prisma()): Promise<LatestUpdate | null> {
   return { requestedAt: row.updateRequestedAt, targetVersion: row.updateTargetVersion, status: row.updateStatus, error: row.updateError };
 }
 
-export function publicUpdateRun(latest: LatestUpdate, words: Words): UpdateRun {
+export function publicUpdateRun(latest: LatestUpdate): UpdateRun {
   return {
     targetVersion: latest.targetVersion,
     status: latest.status,
     requestedAt: latest.requestedAt.toISOString(),
-    error: savedText(latest.error, words),
+    error: savedText(latest.error, currentWords()),
   };
 }
 
@@ -375,7 +375,7 @@ export async function requestUpdate(
   return run;
 }
 
-async function updateSettings(words: Words, options: UpdaterOptions = {}): Promise<UpdateSettings> {
+async function updateSettings(options: UpdaterOptions = {}): Promise<UpdateSettings> {
   const settings = options.settings === undefined ? updaterSettings() : options.settings;
   const household = await prisma().household.findUnique({
     where: { id: currentHouseholdId() },
@@ -392,7 +392,7 @@ async function updateSettings(words: Words, options: UpdaterOptions = {}): Promi
       configured && schedule.enabled
         ? nextWeeklyRunAt(now, household?.timezone ?? "America/New_York", schedule.time, schedule.days).toISOString()
         : null,
-    lastRun: lastRun ? publicUpdateRun(lastRun, words) : null,
+    lastRun: lastRun ? publicUpdateRun(lastRun) : null,
   };
 }
 
@@ -525,7 +525,7 @@ export const UpdateScheduleBody = z
   .strict();
 
 /** Saves when updates install on their own, and answers with the update settings as they now stand. */
-export async function setUpdateSchedule(input: { enabled: boolean; days: number[]; time: string }, words: Words): Promise<UpdateSettings> {
+export async function setUpdateSchedule(input: { enabled: boolean; days: number[]; time: string }): Promise<UpdateSettings> {
   try {
     parseHm(input.time);
   } catch (error) {
@@ -536,7 +536,7 @@ export async function setUpdateSchedule(input: { enabled: boolean; days: number[
     data: { updateScheduleEnabled: input.enabled, updateSchedule: weeklyCron(input) },
   });
   rescheduleAutoUpdate();
-  return updateSettings(words);
+  return updateSettings();
 }
 
 const INSTALL_STATUS = {
@@ -547,9 +547,9 @@ const INSTALL_STATUS = {
 } as const;
 
 /** Asks the updater to install the release the last check found. */
-export async function installUpdate(words: Words) {
+export async function installUpdate() {
   try {
-    return publicUpdateRun(await requestUpdate({ update: getUpdateCheckSnapshot() }), words);
+    return publicUpdateRun(await requestUpdate({ update: getUpdateCheckSnapshot() }));
   } catch (error) {
     if (error instanceof UpdaterError) throw new ApiError(INSTALL_STATUS[error.code], error.code, error.text);
     throw error;
@@ -560,8 +560,8 @@ export async function installUpdate(words: Words) {
  * The update settings for an administrator looking at them, who sees a release published or promoted
  * since the hourly check. Not while an install is under way: its five-second polls must not wait on GitHub.
  */
-export async function viewUpdateSettings(words: Words): Promise<UpdateSettings> {
-  const settings = await updateSettings(words);
+export async function viewUpdateSettings(): Promise<UpdateSettings> {
+  const settings = await updateSettings();
   if (settings.lastRun?.status !== "requested") await refreshStaleUpdateCheck();
   return settings;
 }
