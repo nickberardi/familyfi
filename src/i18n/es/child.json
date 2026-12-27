@@ -64,7 +64,7 @@
   "thingBlocked": "Con bloqueo",
   "thingBlockedUntil": "Bloqueo hasta las {{time}}",
   "thingBlockedBy": "Bloqueo activo, por {{name}}",
-  "thingBlockedAgain": "Con bloqueo otra vez",
+  "thingBlockedAgain": "Bloqueo otra vez",
   "thingBlockedAgainAt": "El bloqueo vuelve a las {{time}}.",
   "thingAsk": "Pedir desbloqueo",
   "thingAskWaiting": "A las {{time}} pediste el desbloqueo. Esperando respuesta.",
