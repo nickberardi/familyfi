@@ -74,7 +74,7 @@ depend on its gender, its number or its last letter.
 | Lift (a rule, for a time), unblock a rule | aufheben, aufgehoben | "„Schlafenszeit“ ist für Sam bis 20:00 aufgehoben." (Bedtime is unblocked for Sam until 8 PM.) | Always with "für …", "bis …" or "vorübergehend": alone it means abolishing the rule. Not freigeben, which sounds like approving the rule. |
 | Put a rule back | gilt wieder, wieder in Kraft setzen, fortsetzen | "„Schlafenszeit“ gilt wieder für Sam." (Bedtime blocked again for Sam.) | Not "wieder blockieren", which blocks the rule. |
 | Limited (the badge) | Eingeschränkt | "Eingeschränkt" | Not begrenzt or limitiert. |
-| All internet | Gesamtes Internet | "Gesamtes Internet · alle Geräte" (all internet, all devices) | Not alles Internet. |
+| All internet | Gesamtes Internet | "Gesamtes Internet · alle Geräte" (all internet, all devices) | Not alles Internet. As a choice of what a rule blocks, only "Internet": the full words are cut off on a phone. |
 | No internet | Kein Internet | "Kein Internet · nach Zeitplan" (no internet, on schedule) | Not offline for a person. A device can be offline. |
 | On, off | Ein, aus. In a sentence also "ist an", einschalten, ausschalten | "Schalte den Fernzugriff ein." (Turn on remote access.) | Not aktivieren or deaktivieren. |
 | Ask, an ask | bitten, die Anfrage | "Sam bittet um mehr Zeit" (Sam asks for more time) | Not der Antrag, which is a form at an office. A child's own button is "Fragen, ob es geht" (ask to unblock), not "um Freigabe bitten". |
@@ -115,7 +115,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | English | German | Example | Not, and why |
 | --- | --- | --- | --- |
 | Family | die Familie | "Familie" (the page) | |
-| Things | Gerätegruppen, one is eine Gerätegruppe | "Personen und Gerätegruppen" (people and Things) | Not Dinge or Sachen, which say nothing in German. After a name in a narrow menu: "Fernseher (Gruppe)" (TVs (group)). On a child's watch: Gemeinsame Geräte (shared devices). |
+| Things | Gerätegruppen, one is eine Gerätegruppe | In a narrow choice: "Personen und Gruppen" (people and Things) | Not Dinge or Sachen, which say nothing in German. After a name in a narrow menu: "Fernseher (Gruppe)" (TVs (group)). On a child's watch: Gemeinsame Geräte (shared devices). |
 | Group (either kind) | die Gruppe | "Alle Gruppen" (all groups) | |
 | Household | der Haushalt | "Dein Haushalt ist bereit." (Your household is ready.) | |
 | Your child, your kids | dein Kind, deine Kinder | "Dein Kind bittet um mehr Zeit" (Your child asks for more time) | Not der Nutzer. |

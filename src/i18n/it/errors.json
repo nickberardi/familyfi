@@ -43,7 +43,7 @@
   "usernameReserved": "Il nome utente admin è riservato all’admin di emergenza.",
   "usernameTaken": "Questo nome utente è già in uso.",
   "accountNeedsFamilyGroup": "L’account di un adulto deve essere collegato a una persona della famiglia.",
-  "accountAdultsOnly": "Solo le persone della famiglia nella fascia d’età “Adulti” possono avere un account. Le persone nelle fasce “Bambini” e “Adolescenti” e i gruppi di dispositivi non possono accedere.",
+  "accountAdultsOnly": "Solo le persone della famiglia nella fascia d’età “Adulti” possono avere un account. Le persone nelle fasce “Bambini” e “Ragazzi” e i gruppi di dispositivi non possono accedere.",
   "accountNotFound": "Account non trovato.",
   "accountFields": "Servono username, displayName, password e groupId.",
   "accountUpdateInvalid": "La modifica dell’account non è valida.",

@@ -206,10 +206,10 @@ These stand alone beside a name, so they never agree with it. Each is a noun, or
 | Put a rule back, block a rule again | Rétablir, s’applique à nouveau | "« Heure du coucher » s’applique à nouveau pour Emma." (Bedtime applies to Emma again.) | Not "bloquer la règle", which blocks the rule itself. |
 | Off for now (a rule, said to a child) | ne s’applique pas pour l’instant | "« {{name}} » ne s’applique pas pour l’instant." (… is off for now.) | An app that is off for now is "en pause pour l’instant". |
 | Time off a rule | sans la règle « … » | "Emma demande 30 minutes sans la règle « Devoirs »" (Emma asked for 30 minutes off Homework) | Not "sans « Jeux »", which says the child wants no games. |
-| All internet | tout Internet | "Tout Internet · tous les appareils" (All internet · every device) | In a question or a sentence "Internet" alone is enough: "Bloquer Internet pour …". |
+| All internet | tout Internet | "Tout Internet · tous les appareils" (All internet · every device) | In a question or a sentence "Internet" alone is enough: "Bloquer Internet pour …". As a choice of what a rule blocks too: the full words are cut off on a phone. |
 | Everything else stays on | Le reste fonctionne. | "Bloque seulement cette catégorie. Le reste fonctionne." (Only this category. Everything else stays on.) | Not "reste allumé". |
 | No internet | Pas d’Internet | "Pas d’Internet de la journée" (No internet all day) | Not hors ligne for a person. A device can be hors ligne. |
-| On, off (a switch or a setting's value) | Oui, Non. With our noun: activé, désactivé | "La quarantaine est désactivée." (Quarantine is off.), "Activée · bloque en ce moment" (On · Blocking now, under a rule) | Apple writes "Non" for the value Off. Never "activé" where the noun is not known. Under "Internet", a rule that is off is "Libre": "Internet, Non" would say there is no internet. |
+| On, off (a switch or a setting's value) | Oui, Non. With our noun: activé, désactivé | "La quarantaine est désactivée." (Quarantine is off.), "Bloque en ce moment" (On · Blocking now, under a rule) | Apple writes "Non" for the value Off. Never "activé" where the noun is not known. Under "Internet", a rule that is off is "Libre": "Internet, Non" would say there is no internet. |
 | Turn on, turn off | activer, désactiver | "Active l’accès à distance." (Turn on remote access.) | Not allumer or éteindre, except a TV or another device itself. |
 | Ask, an ask | demander, la demande | "Emma demande plus de temps" (Emma asked for more time) | Present tense while it waits for an answer. A child's button is "Demander" with what for: "Demander plus de temps". |
 | Answer | répondre, la réponse | "Demande envoyée. En attente d’une réponse." (You asked. Waiting for an answer.) | |
@@ -260,7 +260,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | English | French | Example | Not, and why |
 | --- | --- | --- | --- |
 | Family | la famille | "Famille" (the page) | |
-| Things | le groupe d’appareils, les groupes d’appareils. The page and its tab: Groupes | "Personnes et groupes d’appareils" (People and things) | Not Choses, Objets or Things. The full words are too long for a tab, and beside "Famille" and "Appareils" the tab "Groupes" is clear. "Groupes" alone names only that page. In a sentence, "groupe" alone is either kind, so write groupe d’appareils for a Thing. After a name in a narrow menu: "Télé (groupe)" (TV (group)). To a child: Appareils partagés (shared devices). |
+| Things | le groupe d’appareils, les groupes d’appareils. The page and its tab: Groupes | In a narrow choice: "Famille et groupes" (People and things) | Not Choses, Objets or Things. The full words are too long for a tab, and beside "Famille" and "Appareils" the tab "Groupes" is clear. "Groupes" alone names only that page. In a sentence, "groupe" alone is either kind, so write groupe d’appareils for a Thing. After a name in a narrow menu: "Télé (groupe)" (TV (group)). To a child: Appareils partagés (shared devices). |
 | Group (either kind) | le groupe | "Tous les groupes" (all groups) | |
 | Household | le foyer | "Ton foyer est prêt." (Your household is ready.) | Netflix says foyer in France and in Canada. Google Home says maison, which is a house here. Not le ménage, which is also housework. |
 | Your child, your kids | ton enfant, tes enfants | "Ton enfant demande plus de temps" (Your child asked for more time) | Not l’utilisateur. |
@@ -374,7 +374,7 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | Nothing planned | Rien de prévu | | |
 | Extra time (a child's) | le temps en plus | "Ton temps en plus se termine dans 5 minutes." (Your extra time ends in …) | |
 | Asks for more time (a list of them) | Demandes de temps en plus | | |
-| Starts in, ends in (a heads-up's title) | début dans, fin dans, after a colon | "Devoirs : début dans 10 minutes" (Homework starts in 10 minutes) | The colon keeps a rule's name from needing a gender or a plural. |
+| Starts in, ends in (a heads-up's title) | début dans, fin dans, after a colon | "Devoirs : début dans 10 minutes" (Homework starts in 10 minutes) | The colon keeps a rule's name from needing a gender or a plural. On a small widget, right before the time left: "Devoirs dans". |
 | This is intended | C’est voulu | | |
 | Countdown | le compte à rebours | | |
 | Applying, applied, pending, partial, failed, superseded (a change) | Mise en place…, En place, En attente, En partie, Échec, Modification remplacée | | Not Appliqué or Remplacé alone, which agree. |
