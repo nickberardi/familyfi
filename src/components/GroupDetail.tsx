@@ -8,6 +8,7 @@ import { groupDetailCopy, groupDetailSub, groupEditCopy } from "@/lib/group-form
 import { runGroupCardAction, type GroupCardRun } from "@/lib/group-writes";
 import { groupBadge, groupDetailColor, groupStatusParts } from "@/lib/group-actions";
 import { StatusBadge } from "@/ui/StatusBadge";
+import { Unbroken } from "@/ui/Unbroken";
 import type { GroupSheetTarget } from "@/lib/group-pause-sheet";
 import { groupCardControls } from "@/ui/group-card-controls";
 import { AskStrip } from "@/ui/AskStrip";
@@ -73,7 +74,7 @@ export function GroupDetail({ kind, id, demo = false }: { kind: "family" | "thin
                 <StatusBadge badge={status.badge} />
                 {status.detail ? <span style={{ color: groupDetailColor(status.change) }}>{status.detail}</span> : null}
               </h2>
-              <p className="mt-0.5 text-[14px] text-[var(--ff-ink-3)]">{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now, words).badge, words)}</p>
+              <p className="mt-0.5 text-[14px] text-[var(--ff-ink-3)]"><Unbroken>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now, words).badge, words)}</Unbroken></p>
             </div>
             {header.pageMenu.length ? (
               // Its rules each have their own Pause below, so the dropdown holds only More time and Block internet.

@@ -351,7 +351,7 @@ function CustomPausePicker<R>({
       <button
         type="submit"
         disabled={!option}
-        className={PRIMARY_BUTTON}
+        className={`${PRIMARY_BUTTON} [&:not(:lang(en))]:ml-auto`}
       >
         {confirm}
       </button>

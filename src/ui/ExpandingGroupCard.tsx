@@ -21,6 +21,7 @@ import { GroupCardMarks } from "./GroupCardMarks";
 import { GroupSchedule, ScheduleLink, groupScheduleCopy } from "./GroupSchedule";
 import { InternetPresets } from "./InternetPresets";
 import { useUI } from "./UIContext";
+import { Unbroken } from "./Unbroken";
 
 /** What a mark opens in the filter sheet: a category by its key, or an app rule by its id. */
 export type FilterTarget = { category: string } | { rule: string };
@@ -162,7 +163,7 @@ export function ExpandedGroupBody({
 
   return (
     <>
-      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now, words).badge, words)}</Text> : null}
+      {note ? <Text style={[styles.note, { fontFamily: ui.font, color: ui.color("ink-3") }]}><Unbroken>{cardNoteLine(group, windows, devices, now, (device) => deviceStatus(device, group, rules, timezone, now, words).badge, words)}</Unbroken></Text> : null}
       <View style={styles.schedule}>
         <GroupSchedule
           group={group}

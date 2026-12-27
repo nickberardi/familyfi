@@ -1,6 +1,6 @@
 "use client";
 
-import { linkParts } from "@/i18n/format";
+import { isEnglish, linkParts } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -50,6 +50,11 @@ export function SyncContent({
   // At large text the column would squeeze the action, so the line takes its place at any width.
   const large = useLargeText();
   const whoColumn = !large && (logWidth ?? (Platform.OS === "web" ? WHO_COLUMN_AT : screen.width)) >= WHO_COLUMN_AT;
+  // A longer language's "Fehlgeschlagen" needs a wider Result, and in a narrow log the action takes the line under it.
+  const longer = !isEnglish(words);
+  const actionUnder = longer && !whoColumn;
+  const whenColumn = actionUnder ? styles.action : styles.when;
+  const resultColumn = [styles.result, longer && styles.resultWide];
   const problem = syncProblem(sync, words);
 
   return (
@@ -93,39 +98,45 @@ export function SyncContent({
 
       <View style={[styles.card, styles.log, card]} testID="sync-log" onLayout={(event) => setLogWidth(event.nativeEvent.layout.width)}>
         <View style={[styles.row, styles.head, { backgroundColor: ui.color("field-soft") }]}>
-          <Text style={[text(14, 20, "muted"), styles.when, styles.bold]}>{COPY.when}</Text>
-          <Text style={[text(14, 20, "muted"), styles.action, styles.bold]}>{COPY.action}</Text>
+          <Text style={[text(14, 20, "muted"), whenColumn, styles.bold]}>{COPY.when}</Text>
+          {actionUnder ? null : <Text style={[text(14, 20, "muted"), styles.action, styles.bold]}>{COPY.action}</Text>}
           {whoColumn ? <Text style={[text(14, 20, "muted"), styles.who, styles.bold]}>{COPY.who}</Text> : null}
-          <Text style={[text(14, 20, "muted"), styles.result, styles.bold]}>{COPY.result}</Text>
+          <Text style={[text(14, 20, "muted"), resultColumn, styles.bold]}>{COPY.result}</Text>
         </View>
         {rows.length === 0 ? (
           <Text style={[text(14, 20, "muted"), styles.empty]}>{COPY.empty}</Text>
         ) : (
-          rows.map((row) => (
-            <View key={row.key} style={[styles.entry, { borderTopColor: ui.color("hairline") }]} testID={`sync-row-${row.key}`}>
-              <View style={[styles.row, styles.entryRow]}>
-              <Text style={[text(14, 20, "muted"), styles.when]}>{row.when}</Text>
-              <View style={styles.action}>
+          rows.map((row) => {
+            const action = (
+              <View style={actionUnder ? styles.actionLine : styles.action}>
                 <Text style={text(14, 20, "ink")}>{row.action}</Text>
                 {row.detail ? (
                   <Text style={[text(14, 20, tokenOf(row.detailInk)), styles.detail, row.detailMono && { fontFamily: MONO }]}>{row.detail}</Text>
                 ) : null}
               </View>
+            );
+            return (
+            <View key={row.key} style={[styles.entry, { borderTopColor: ui.color("hairline") }]} testID={`sync-row-${row.key}`}>
+              <View style={[styles.row, styles.entryRow]}>
+              <Text style={[text(14, 20, "muted"), whenColumn]}>{row.when}</Text>
+              {actionUnder ? null : action}
               {whoColumn ? (
                 <View style={styles.who} testID={`sync-who-${row.key}`}>
                   {row.who ? <Text style={text(14, 20, "ink")}>{row.who}</Text> : null}
                   {row.whoDevice ? <Text style={[text(14, 20, "muted"), styles.detail]}>{row.whoDevice}</Text> : null}
                 </View>
               ) : null}
-              <Text style={[text(14, 20, tokenOf(row.resultInk)), styles.result, styles.bold]}>{row.result}</Text>
+              <Text style={[text(14, 20, tokenOf(row.resultInk)), resultColumn, styles.bold]}>{row.result}</Text>
               </View>
+              {actionUnder ? action : null}
               {!whoColumn && row.who ? (
                 <Text style={[text(14, 20, "muted"), styles.whoLine]} testID={`sync-who-${row.key}`}>
                   {syncLogWhoLine(row, words)}
                 </Text>
               ) : null}
             </View>
-          ))
+            );
+          })
         )}
       </View>
 
@@ -157,9 +168,11 @@ const styles = StyleSheet.create({
   // The web's grid columns minmax(92px, 128px) and minmax(80px, 96px): their widest unless the row is narrow.
   when: { flexBasis: 128, flexGrow: 0, flexShrink: 1, minWidth: 92 },
   action: { flex: 1, minWidth: 0 },
+  actionLine: { marginTop: 4, paddingHorizontal: 18 },
   // Grows to fit "Siri and Shortcuts on" a device's name on one line where the log is wide.
   who: { flexBasis: 200, flexGrow: 1, flexShrink: 1, minWidth: 120, maxWidth: 320 },
   result: { flexBasis: 96, flexGrow: 0, flexShrink: 1, minWidth: 80, textAlign: "right" },
+  resultWide: { flexBasis: 128, minWidth: 128 },
   bold: { fontWeight: "600" },
   detail: { marginTop: 2 },
   empty: { paddingHorizontal: 18, paddingVertical: 16 },

@@ -203,7 +203,7 @@ function StatusRow({
         style={{ background: expanded ? "var(--ff-accent-tint)" : "transparent" }}
       >
         <span aria-hidden className="h-2 w-2 flex-none rounded-full" style={{ background: dot }} />
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 flex-1 truncate [&:not(:lang(en))]:whitespace-normal">{title}</span>
         <Icon name="caret-right" size={14} />
       </button>
       {expanded ? (

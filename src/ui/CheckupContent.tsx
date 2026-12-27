@@ -1,5 +1,6 @@
 "use client";
 
+import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -58,7 +59,12 @@ export function ProtectionCard({
   const on = rules.filter((rule) => rule.enabled).length;
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="checkup-protection">
-      <CardHead title={page.protection.title} trailing={<Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{page.protection.on(on, rules.length)}</Text>} />
+      {/* A longer language's count goes under the title, which it would break beside. */}
+      {isEnglish(words) ? (
+        <CardHead title={page.protection.title} trailing={<Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink-3") }]}>{page.protection.on(on, rules.length)}</Text>} />
+      ) : (
+        <CardHead title={page.protection.title} sub={page.protection.on(on, rules.length)} />
+      )}
       {rules.map((rule) => (
         <Row
           key={rule.id}
@@ -385,6 +391,20 @@ function DriftRow({
   const text = page.network.drift;
   const body = [styles.body, { fontFamily: ui.font }];
   const failing = !drift.putBack;
+  // In a longer language the two values go under their label where all three don't fit on a line.
+  const longer = !isEnglish(words);
+  const cells = (familyfi: ReactNode, gateway: ReactNode) =>
+    longer ? (
+      <View style={styles.driftCells}>
+        {familyfi}
+        {gateway}
+      </View>
+    ) : (
+      <>
+        {familyfi}
+        {gateway}
+      </>
+    );
   const cell = (value: string, changed = false) => <Text style={[body, styles.cell, { color: ui.color(changed ? "paused" : "ink-2") }, changed && styles.strong]}>{value}</Text>;
   return (
     <Row icon={copy.icon} tone={finding.dismissed || !failing ? "muted" : "paused"} testID={`checkup-finding-${finding.id}`}>
@@ -393,16 +413,17 @@ function DriftRow({
         <Text style={[body, { color: ui.color("ink-2") }]}>{copy.seen}</Text>
         <Text style={[body, styles.gap, { color: ui.color("ink-3") }]}>{copy.why}</Text>
         <View style={[styles.policies, { borderColor: ui.color("hairline-card") }]} testID={`checkup-drift-${finding.id}`}>
-          <View style={[styles.driftRow, { backgroundColor: ui.color("field-soft") }]}>
-            <Text style={[body, styles.driftLabel]} />
-            {cell(text.inFamilyFi)}
-            {cell(failing ? text.onGateway : text.wasOnGateway)}
+          <View style={[styles.driftRow, longer && styles.driftRowLonger, { backgroundColor: ui.color("field-soft") }]}>
+            {longer ? <View style={styles.driftLabelLonger} /> : <Text style={[body, styles.driftLabel]} />}
+            {cells(
+              cell(text.inFamilyFi),
+              cell(failing ? text.onGateway : text.wasOnGateway),
+            )}
           </View>
           {driftRows(drift, words).map((row) => (
-            <View key={row.label} style={[styles.driftRow, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
-              <Text style={[body, styles.driftLabel, styles.strong, { color: ui.color("ink") }]}>{row.label}</Text>
-              {cell(row.familyfi)}
-              {cell(row.gateway, true)}
+            <View key={row.label} style={[styles.driftRow, longer && styles.driftRowLonger, { borderTopWidth: 1, borderTopColor: ui.color("hairline") }]}>
+              <Text style={[body, longer ? styles.driftLabelLonger : styles.driftLabel, styles.strong, { color: ui.color("ink") }]}>{row.label}</Text>
+              {cells(cell(row.familyfi), cell(row.gateway, true))}
             </View>
           ))}
         </View>
@@ -529,6 +550,9 @@ const styles = StyleSheet.create({
   leftoverActions: { marginTop: 12, columnGap: 8, rowGap: 8 },
   driftRow: { flexDirection: "row", gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
   driftLabel: { width: 72, flexShrink: 0 },
+  driftRowLonger: { flexWrap: "wrap", rowGap: 2 },
+  driftLabelLonger: { width: 92, flexShrink: 0 },
+  driftCells: { flexDirection: "row", gap: 12, flexGrow: 1, flexShrink: 1, flexBasis: 168, minWidth: 168 },
   cell: { flex: 1, minWidth: 0 },
   solid: { minHeight: 36, paddingHorizontal: 14, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   danger: { minHeight: 36, paddingHorizontal: 14, borderRadius: 9, borderWidth: 1, alignItems: "center", justifyContent: "center" },

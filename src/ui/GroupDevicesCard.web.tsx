@@ -115,10 +115,14 @@ function DeviceRow({ device, group, timezone, now, block }: { device: Device; gr
               {status.detail}
             </div>
           ) : null}
-          <div className="truncate text-[14px] text-[var(--ff-muted)]">
+          <div className="text-[14px] text-[var(--ff-muted)] min-[1152px]:truncate">
             {deviceKindLabel(knownDeviceName(device), words)}
-            {/* The address columns hide when the row stacks, so the MAC tells unnamed devices apart there. */}
-            <span className="font-mono min-[1152px]:hidden"> · {device.mac.toUpperCase()}</span>
+            {/* The address columns hide when the row stacks, so the MAC tells unnamed devices apart there: it goes
+                under a longer type rather than being cut. */}
+            <span className="font-mono min-[1152px]:hidden">
+              {" "}
+              <span className="whitespace-nowrap">· {device.mac.toUpperCase()}</span>
+            </span>
           </div>
         </div>
       </DeviceLink>

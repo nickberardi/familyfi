@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { linkParts } from "@/i18n/format";
+import { isEnglish, linkParts } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, loadTone, requestFigure, requestWindow, splitDevices } from "@/lib/diagnostics-copy";
 import type { GatewayDeviceHealth, GatewayHealth } from "@/lib/types";
@@ -146,8 +146,8 @@ export function OtherDevicesCard({ devices }: { devices: GatewayDeviceHealth[] |
               {[
                 { label: COPY.cpu, value: device.cpuUtilizationPct },
                 { label: COPY.memory, value: device.memoryUtilizationPct },
-              ].map((figure) => (
-                <View key={figure.label} style={styles.mini}>
+              ].map((figure, column) => (
+                <View key={figure.label} style={[styles.mini, column === 1 && !isEnglish(words) && styles.miniWide]}>
                   <View style={styles.miniHead}>
                     <Text style={[text(14, 20, "muted"), styles.grow]}>{figure.label}</Text>
                     <Text style={text(14, 20, "ink")}>{formatPercent(figure.value, words)}</Text>
@@ -213,6 +213,8 @@ const styles = StyleSheet.create({
   name: { flexGrow: 1, flexBasis: 180, minWidth: 0 },
   minis: { flexDirection: "row", gap: 16, flexGrow: 1, flexBasis: 280 },
   mini: { flex: 1, minWidth: 0, gap: 4 },
+  // "Arbeitsspeicher" beside its percentage on a phone.
+  miniWide: { flex: 1.5 },
   miniHead: { flexDirection: "row", gap: 8 },
   counts: { flexDirection: "row", gap: 28, paddingHorizontal: 18, paddingVertical: 14 },
   endpoint: { flexDirection: "row", alignItems: "baseline", gap: 12, paddingHorizontal: 18, paddingVertical: 8, borderTopWidth: 1 },

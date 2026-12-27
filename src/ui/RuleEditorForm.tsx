@@ -232,7 +232,7 @@ export function RuleEditorForm({
             ) : null}
             <View style={styles.addRow}>
               <TextButton label={copy.when.add} onPress={() => edit(addWindow)} disabled={disabled || !canAddWindow(draft)} testID="rule-add-window" />
-              {filter ? null : <Text style={[text(14, 20), { color: ui.color("ink-2") }]}>{state.websites ? copy.when.addWebsitesNote(state.ruleCategoryCount === 1) : copy.when.addNote}</Text>}
+              {filter ? null : <Text style={[text(14, 20), styles.addNote, { color: ui.color("ink-2") }]}>{state.websites ? copy.when.addWebsitesNote(state.ruleCategoryCount === 1) : copy.when.addNote}</Text>}
             </View>
           </>
         )}
@@ -545,7 +545,7 @@ function PolicyNames({
   return (
     <View style={[styles.policyBox, { backgroundColor: ui.color("field-soft") }]} testID="rule-policy-names">
       <View style={styles.policyHead}>
-        <Text style={[styles.grow, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("ink") }]}>
+        <Text style={[styles.grow, styles.policyTitle, { fontFamily: ui.font, fontSize: 14, lineHeight: 20, fontWeight: "600", color: ui.color("ink") }]}>
           {heading}
         </Text>
         <TextButton label={generated ? copy.policyNames.useRuleName : copy.policyNames.useGenerated} onPress={onToggle} disabled={disabled} />
@@ -662,9 +662,12 @@ const styles = StyleSheet.create({
   windowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   remove: { width: 28, height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   windowControls: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
-  addRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  // What stands beside a long button goes under it rather than into a column of a word or two a line.
+  addRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },
+  addNote: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   policyBox: { borderRadius: 9, padding: 12 },
-  policyHead: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  policyHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8, rowGap: 2 },
+  policyTitle: { minWidth: 110 },
   policyList: { marginTop: 8, gap: 4 },
   policyRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   policyNote: { marginTop: 8 },

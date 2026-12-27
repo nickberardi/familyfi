@@ -48,7 +48,7 @@ export function InternetMark({
         {words.t("rules.markInternet")}
         <MarkTextBreak />
       </Text>
-      <Text style={{ fontFamily: ui.font, fontSize: 9, lineHeight: 13.5, fontWeight: "600", color: ui.color(look.wordInk) }}>{look.word}</Text>
+      <Text style={{ marginTop: "auto", textAlign: "center", fontFamily: ui.font, fontSize: 9, lineHeight: 13.5, fontWeight: "600", color: ui.color(look.wordInk) }}>{look.word}</Text>
     </Pressable>
   );
 }

@@ -1,6 +1,7 @@
 /**
  * Colours for native renderers of the shared components, by `--ff-*` token name. The web never
- * uses these: it renders every colour as its own CSS variable (`DefaultUI.web.tsx`).
+ * uses these: it renders every colour as its own CSS variable (`DefaultUI.web.tsx`), except in
+ * `src/app/manifest.ts`, which a browser reads without the page's CSS.
  *
  * LIGHT is `src/app/globals.css`'s `:root`, value for value (`tests/unit/ui-palette.test.ts`
  * holds them equal). The web has no dark theme; DARK is the native dark appearance, carried over

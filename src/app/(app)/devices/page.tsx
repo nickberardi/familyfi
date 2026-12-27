@@ -202,7 +202,7 @@ function DevicesBody() {
                 <div>{words.t("devices.columnDevice")}</div>
                 <div className="hidden xl:block">{words.t("devices.columnAddress")}</div>
                 <div className="hidden lg:block">{words.t("devices.columnHardware")}</div>
-                <div className={ticking ? "hidden md:block" : undefined}>{words.t("devices.columnBelongsTo")}</div>
+                <div className={`ff-device-owner-head ${ticking ? "hidden md:block" : ""}`}>{words.t("devices.columnBelongsTo")}</div>
                 <div aria-hidden="true" />
               </div>
               {rows.map((device) => {
@@ -272,7 +272,7 @@ function DevicesBody() {
                     <div className="hidden min-w-0 truncate font-mono text-[14px] text-[var(--ff-muted)] lg:block">
                       {device.mac.toUpperCase()}
                     </div>
-                    <div className={`min-w-0 ${ticking ? "ff-device-owner" : ""}`}>
+                    <div className="ff-device-owner min-w-0">
                       <DeviceAssignSelect device={device} groups={groups} />
                     </div>
                     {device.runsFamilyFi ? (
