@@ -28,7 +28,6 @@ describe("answers in the request's language", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllEnvs();
   });
 
   it("writes a group's status line on the request's clock, in the list and alone", async () => {

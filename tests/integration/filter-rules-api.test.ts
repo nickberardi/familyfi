@@ -2,7 +2,7 @@
  * Filter rules (#571): a rule of kind `filter` keeps its selections as PluginValue rows, and the
  * filter plugin keeps what it makes.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { deleteGroup, updateGroup } from "@/server/groups";
@@ -48,7 +48,6 @@ describe("filter rules", () => {
 
   afterEach(() => {
     setReconcileClientForTests(undefined);
-    vi.unstubAllEnvs();
   });
 
   it("a filter rule is created with its values, and reads them back and nothing else says what it blocks", async () => {

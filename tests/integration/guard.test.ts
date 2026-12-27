@@ -50,7 +50,6 @@ describe("route guards", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllEnvs();
   });
 
   it.each(Object.keys(GUARDS) as (keyof typeof GUARDS)[])("%s answers 401 without a session and never runs the handler", async (guard) => {
