@@ -37,7 +37,7 @@
   "allowedUntil": "Allowed until {{time}}",
   "allowedUntilBy": "Allowed until {{time}} by {{name}}",
   "allowed": "Allowed until you resume the schedule",
-  "allowedBy": "Allowed until you resume the schedule by {{name}}",
+  "allowedBy": "Allowed by {{name}} until you resume the schedule",
   "pausedForUntil": "Paused for {{group}} until {{time}}",
   "pausedForUntilBy": "Paused for {{group}} until {{time}} by {{name}}",
   "pausedFor": "Paused for {{group}} until resumed",

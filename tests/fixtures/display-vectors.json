@@ -5459,7 +5459,7 @@
         "timeZone": "America/New_York",
         "now": "2026-09-15T16:00:00Z"
       },
-      "expected": "Allowed until you resume the schedule by Nick"
+      "expected": "Allowed by Nick until you resume the schedule"
     },
     {
       "fn": "ruleStateLine",
