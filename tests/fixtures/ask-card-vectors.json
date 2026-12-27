@@ -20,6 +20,40 @@
         "asked": "30 more minutes",
         "body": "Yes lifts all of Bedtime for Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime gilt seit 21:00",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Ein Ja hebt die ganze Regel „Bedtime“ für Emma bis 21:52 auf.",
+          "allow": "30 Minuten erlauben"
+        },
+        "fr": {
+          "sign": "moon",
+          "line": "« Bedtime » a commencé à 21:00",
+          "title": "Emma demande",
+          "asked": "30 minutes de plus",
+          "body": "Un oui suspend toute la règle « Bedtime » pour Emma jusqu’à 21:52.",
+          "allow": "Autoriser 30 minutes"
+        },
+        "es": {
+          "sign": "moon",
+          "line": "“Bedtime” empezó a las 21:00",
+          "title": "Emma pide",
+          "asked": "30 minutos más",
+          "body": "Un sí levanta toda la regla “Bedtime” para Emma hasta las 21:52.",
+          "allow": "Permitir 30 minutos"
+        },
+        "it": {
+          "sign": "moon",
+          "line": "La regola “Bedtime” è in corso dalle 21:00",
+          "title": "Emma ha chiesto",
+          "asked": "30 minuti in più",
+          "body": "Con un sì, tutta la regola “Bedtime” è sospesa per Emma fino alle 21:52.",
+          "allow": "Consenti 30 minuti"
+        }
       }
     },
     {
@@ -41,6 +75,40 @@
         "asked": "1 hour 30 minutes more",
         "body": "Yes lifts all of Homework time for Sam until 10:30 PM.",
         "allow": "Allow 1 hour 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "book",
+          "line": "Homework time beginnt um 21:00",
+          "title": "Sam bittet um",
+          "asked": "1 Stunde 30 Minuten mehr",
+          "body": "Ein Ja hebt die ganze Regel „Homework time“ für Sam bis 22:30 auf.",
+          "allow": "1 Stunde 30 Minuten erlauben"
+        },
+        "fr": {
+          "sign": "book",
+          "line": "« Homework time » commence à 21:00",
+          "title": "Sam demande",
+          "asked": "1 heure 30 minutes de plus",
+          "body": "Un oui suspend toute la règle « Homework time » pour Sam jusqu’à 22:30.",
+          "allow": "Autoriser 1 heure 30 minutes"
+        },
+        "es": {
+          "sign": "book",
+          "line": "“Homework time” empieza a las 21:00",
+          "title": "Sam pide",
+          "asked": "1 hora y 30 minutos más",
+          "body": "Un sí levanta toda la regla “Homework time” para Sam hasta las 22:30.",
+          "allow": "Permitir 1 hora y 30 minutos"
+        },
+        "it": {
+          "sign": "book",
+          "line": "“Homework time” inizia alle 21:00",
+          "title": "Sam ha chiesto",
+          "asked": "1 ora e 30 minuti in più",
+          "body": "Con un sì, tutta la regola “Homework time” è sospesa per Sam fino alle 22:30.",
+          "allow": "Consenti 1 ora e 30 minuti"
+        }
       }
     },
     {
@@ -61,6 +129,40 @@
         "asked": "1 more hour",
         "body": "Yes lifts all of Late for your child until 10:22 PM.",
         "allow": "Allow 1 hour"
+      },
+      "texts": {
+        "de": {
+          "sign": "clock",
+          "line": "Late gilt seit 21:00",
+          "title": "Dein Kind bittet um",
+          "asked": "1 weitere Stunde",
+          "body": "Ein Ja hebt die ganze Regel „Late“ für dein Kind bis 22:22 auf.",
+          "allow": "1 Stunde erlauben"
+        },
+        "fr": {
+          "sign": "clock",
+          "line": "« Late » a commencé à 21:00",
+          "title": "Ton enfant demande",
+          "asked": "1 heure de plus",
+          "body": "Un oui suspend toute la règle « Late » pour ton enfant jusqu’à 22:22.",
+          "allow": "Autoriser 1 heure"
+        },
+        "es": {
+          "sign": "clock",
+          "line": "“Late” empezó a las 21:00",
+          "title": "Te piden",
+          "asked": "1 hora más",
+          "body": "Un sí levanta toda la regla “Late” hasta las 22:22 para quien lo pide.",
+          "allow": "Permitir 1 hora"
+        },
+        "it": {
+          "sign": "clock",
+          "line": "La regola “Late” è in corso dalle 21:00",
+          "title": "Qualcuno in famiglia ha chiesto",
+          "asked": "1 ora in più",
+          "body": "Con un sì, tutta la regola “Late” è sospesa fino alle 22:22, solo per chi ha chiesto.",
+          "allow": "Consenti 1 ora"
+        }
       }
     },
     {
@@ -83,6 +185,40 @@
         "asked": "15 more minutes",
         "body": "Yes lifts all of School nights on TV until 9:37 PM.",
         "allow": "Allow 15 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "clock",
+          "line": "School nights gilt seit 21:00",
+          "title": "Cassie bittet um mehr Zeit für TV",
+          "asked": "15 weitere Minuten",
+          "body": "Ein Ja hebt die ganze Regel „School nights“ für TV bis 21:37 auf.",
+          "allow": "15 Minuten erlauben"
+        },
+        "fr": {
+          "sign": "clock",
+          "line": "« School nights » a commencé à 21:00",
+          "title": "Cassie demande plus de temps pour TV",
+          "asked": "15 minutes de plus",
+          "body": "Un oui suspend toute la règle « School nights » pour TV jusqu’à 21:37.",
+          "allow": "Autoriser 15 minutes"
+        },
+        "es": {
+          "sign": "clock",
+          "line": "“School nights” empezó a las 21:00",
+          "title": "Cassie pide más tiempo para TV",
+          "asked": "15 minutos más",
+          "body": "Un sí levanta toda la regla “School nights” para TV hasta las 21:37.",
+          "allow": "Permitir 15 minutos"
+        },
+        "it": {
+          "sign": "clock",
+          "line": "La regola “School nights” è in corso dalle 21:00",
+          "title": "Cassie ha chiesto più tempo per TV",
+          "asked": "15 minuti in più",
+          "body": "Con un sì, tutta la regola “School nights” è sospesa per TV fino alle 21:37.",
+          "allow": "Consenti 15 minuti"
+        }
       }
     },
     {
@@ -102,6 +238,40 @@
         "asked": "for 30 minutes",
         "body": "Yes unblocks Emma for 30 minutes.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "Emma ist blockiert",
+          "title": "Emma bittet um Freigabe",
+          "asked": "für 30 Minuten",
+          "body": "Mit einem Ja hat Emma für 30 Minuten wieder Internet.",
+          "allow": "30 Minuten erlauben"
+        },
+        "fr": {
+          "sign": "pause",
+          "line": "Le blocage est actif pour Emma",
+          "title": "Emma demande un déblocage",
+          "asked": "Durée : 30 minutes",
+          "body": "Un oui lève le blocage pour Emma pendant 30 minutes.",
+          "allow": "Autoriser 30 minutes"
+        },
+        "es": {
+          "sign": "pause",
+          "line": "Bloqueo activo para Emma",
+          "title": "Emma pide desbloquear internet",
+          "asked": "durante 30 minutos",
+          "body": "Un sí desbloquea internet para Emma durante 30 minutos.",
+          "allow": "Permitir 30 minutos"
+        },
+        "it": {
+          "sign": "pause",
+          "line": "Blocco attivo per Emma",
+          "title": "Emma ha chiesto di togliere il blocco",
+          "asked": "per 30 minuti",
+          "body": "Con un sì, Emma ha 30 minuti senza blocco.",
+          "allow": "Consenti 30 minuti"
+        }
       }
     },
     {
@@ -122,6 +292,40 @@
         "asked": "for 2 hours",
         "body": "Yes unblocks TV for 2 hours.",
         "allow": "Allow 2 hours"
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "TV ist blockiert",
+          "title": "Cassie bittet um Freigabe für TV",
+          "asked": "für 2 Stunden",
+          "body": "Ein Ja gibt das Internet für TV 2 Stunden lang frei.",
+          "allow": "2 Stunden erlauben"
+        },
+        "fr": {
+          "sign": "pause",
+          "line": "Le blocage est actif pour TV",
+          "title": "Cassie demande un déblocage pour TV",
+          "asked": "Durée : 2 heures",
+          "body": "Un oui lève le blocage pour TV pendant 2 heures.",
+          "allow": "Autoriser 2 heures"
+        },
+        "es": {
+          "sign": "pause",
+          "line": "Bloqueo activo para TV",
+          "title": "Cassie pide desbloquear TV",
+          "asked": "durante 2 horas",
+          "body": "Un sí desbloquea TV durante 2 horas.",
+          "allow": "Permitir 2 horas"
+        },
+        "it": {
+          "sign": "pause",
+          "line": "Blocco attivo per TV",
+          "title": "Cassie ha chiesto di togliere il blocco per TV",
+          "asked": "per 2 ore",
+          "body": "Con un sì, 2 ore senza blocco per TV.",
+          "allow": "Consenti 2 ore"
+        }
       }
     },
     {
@@ -142,6 +346,40 @@
         "asked": "for 1 hour",
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "Emma ist blockiert",
+          "title": "Emma bittet um Freigabe",
+          "asked": "für 1 Stunde",
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        },
+        "fr": {
+          "sign": "pause",
+          "line": "Le blocage est actif pour Emma",
+          "title": "Emma demande un déblocage",
+          "asked": "Durée : 1 heure",
+          "body": "Ouvre FamilyFi pour répondre.",
+          "allow": null
+        },
+        "es": {
+          "sign": "pause",
+          "line": "Bloqueo activo para Emma",
+          "title": "Emma pide desbloquear internet",
+          "asked": "durante 1 hora",
+          "body": "Abre FamilyFi para responder.",
+          "allow": null
+        },
+        "it": {
+          "sign": "pause",
+          "line": "Blocco attivo per Emma",
+          "title": "Emma ha chiesto di togliere il blocco",
+          "asked": "per 1 ora",
+          "body": "Apri FamilyFi per rispondere.",
+          "allow": null
+        }
       }
     },
     {
@@ -160,6 +398,40 @@
         "asked": null,
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "pause",
+          "line": "Emma ist blockiert",
+          "title": "Emma bittet um Freigabe",
+          "asked": null,
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        },
+        "fr": {
+          "sign": "pause",
+          "line": "Le blocage est actif pour Emma",
+          "title": "Emma demande un déblocage",
+          "asked": null,
+          "body": "Ouvre FamilyFi pour répondre.",
+          "allow": null
+        },
+        "es": {
+          "sign": "pause",
+          "line": "Bloqueo activo para Emma",
+          "title": "Emma pide desbloquear internet",
+          "asked": null,
+          "body": "Abre FamilyFi para responder.",
+          "allow": null
+        },
+        "it": {
+          "sign": "pause",
+          "line": "Blocco attivo per Emma",
+          "title": "Emma ha chiesto di togliere il blocco",
+          "asked": null,
+          "body": "Apri FamilyFi per rispondere.",
+          "allow": null
+        }
       }
     },
     {
@@ -182,6 +454,40 @@
         "asked": "1 more hour",
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime gilt seit 21:00",
+          "title": "Emma bittet um",
+          "asked": "1 weitere Stunde",
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        },
+        "fr": {
+          "sign": "moon",
+          "line": "« Bedtime » a commencé à 21:00",
+          "title": "Emma demande",
+          "asked": "1 heure de plus",
+          "body": "Ouvre FamilyFi pour répondre.",
+          "allow": null
+        },
+        "es": {
+          "sign": "moon",
+          "line": "“Bedtime” empezó a las 21:00",
+          "title": "Emma pide",
+          "asked": "1 hora más",
+          "body": "Abre FamilyFi para responder.",
+          "allow": null
+        },
+        "it": {
+          "sign": "moon",
+          "line": "La regola “Bedtime” è in corso dalle 21:00",
+          "title": "Emma ha chiesto",
+          "asked": "1 ora in più",
+          "body": "Apri FamilyFi per rispondere.",
+          "allow": null
+        }
       }
     },
     {
@@ -205,6 +511,40 @@
         "asked": "30 more minutes",
         "body": "Yes lifts all of Bedtime for Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime gilt seit 21:00",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Ein Ja hebt die ganze Regel „Bedtime“ für Emma bis 21:52 auf.",
+          "allow": "30 Minuten erlauben"
+        },
+        "fr": {
+          "sign": "moon",
+          "line": "« Bedtime » a commencé à 21:00",
+          "title": "Emma demande",
+          "asked": "30 minutes de plus",
+          "body": "Un oui suspend toute la règle « Bedtime » pour Emma jusqu’à 21:52.",
+          "allow": "Autoriser 30 minutes"
+        },
+        "es": {
+          "sign": "moon",
+          "line": "“Bedtime” empezó a las 21:00",
+          "title": "Emma pide",
+          "asked": "30 minutos más",
+          "body": "Un sí levanta toda la regla “Bedtime” para Emma hasta las 21:52.",
+          "allow": "Permitir 30 minutos"
+        },
+        "it": {
+          "sign": "moon",
+          "line": "La regola “Bedtime” è in corso dalle 21:00",
+          "title": "Emma ha chiesto",
+          "asked": "30 minuti in più",
+          "body": "Con un sì, tutta la regola “Bedtime” è sospesa per Emma fino alle 21:52.",
+          "allow": "Consenti 30 minuti"
+        }
       }
     },
     {
@@ -227,6 +567,40 @@
         "asked": "30 more minutes",
         "body": "Yes lifts all of Bedtime for Emma until 9:52 PM.",
         "allow": "Allow 30 minutes"
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Ein Ja hebt die ganze Regel „Bedtime“ für Emma bis 21:52 auf.",
+          "allow": "30 Minuten erlauben"
+        },
+        "fr": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma demande",
+          "asked": "30 minutes de plus",
+          "body": "Un oui suspend toute la règle « Bedtime » pour Emma jusqu’à 21:52.",
+          "allow": "Autoriser 30 minutes"
+        },
+        "es": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma pide",
+          "asked": "30 minutos más",
+          "body": "Un sí levanta toda la regla “Bedtime” para Emma hasta las 21:52.",
+          "allow": "Permitir 30 minutos"
+        },
+        "it": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma ha chiesto",
+          "asked": "30 minuti in più",
+          "body": "Con un sì, tutta la regola “Bedtime” è sospesa per Emma fino alle 21:52.",
+          "allow": "Consenti 30 minuti"
+        }
       }
     },
     {
@@ -247,6 +621,40 @@
         "asked": "30 more minutes",
         "body": "Open FamilyFi to answer.",
         "allow": null
+      },
+      "texts": {
+        "de": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma bittet um",
+          "asked": "30 weitere Minuten",
+          "body": "Öffne FamilyFi, um zu antworten.",
+          "allow": null
+        },
+        "fr": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma demande",
+          "asked": "30 minutes de plus",
+          "body": "Ouvre FamilyFi pour répondre.",
+          "allow": null
+        },
+        "es": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma pide",
+          "asked": "30 minutos más",
+          "body": "Abre FamilyFi para responder.",
+          "allow": null
+        },
+        "it": {
+          "sign": "moon",
+          "line": "Bedtime",
+          "title": "Emma ha chiesto",
+          "asked": "30 minuti in più",
+          "body": "Apri FamilyFi per rispondere.",
+          "allow": null
+        }
       }
     }
   ]

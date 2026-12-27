@@ -20,6 +20,24 @@
       "text": {
         "title": "New device",
         "body": "Kids-iPad is waiting in Unassigned."
+      },
+      "texts": {
+        "de": {
+          "title": "Neues Gerät",
+          "body": "Kids-iPad ist noch nicht zugewiesen."
+        },
+        "fr": {
+          "title": "Nouvel appareil",
+          "body": "Nouvel appareil à attribuer : Kids-iPad."
+        },
+        "es": {
+          "title": "Dispositivo nuevo",
+          "body": "Kids-iPad espera en “Sin asignar”."
+        },
+        "it": {
+          "title": "Nuovo dispositivo",
+          "body": "Kids-iPad è ancora senza gruppo."
+        }
       }
     },
     {
@@ -38,6 +56,24 @@
       "text": {
         "title": "New devices",
         "body": "3 new devices are waiting in Unassigned."
+      },
+      "texts": {
+        "de": {
+          "title": "Neue Geräte",
+          "body": "3 neue Geräte sind noch nicht zugewiesen."
+        },
+        "fr": {
+          "title": "Nouveaux appareils",
+          "body": "3 nouveaux appareils sont à attribuer."
+        },
+        "es": {
+          "title": "Dispositivos nuevos",
+          "body": "Hay 3 dispositivos nuevos en “Sin asignar”."
+        },
+        "it": {
+          "title": "Nuovi dispositivi",
+          "body": "3 nuovi dispositivi sono ancora senza gruppo."
+        }
       }
     },
     {
@@ -54,6 +90,24 @@
       "text": {
         "title": "Can't reach your gateway",
         "body": "Your rules may not apply until FamilyFi reaches it again."
+      },
+      "texts": {
+        "de": {
+          "title": "Dein Gateway ist nicht erreichbar",
+          "body": "Vielleicht gelten deine Regeln nicht, bis FamilyFi es wieder erreicht."
+        },
+        "fr": {
+          "title": "Impossible de joindre ta passerelle",
+          "body": "Les règles ne s’appliquent peut-être pas tant que FamilyFi n’arrive pas à la joindre."
+        },
+        "es": {
+          "title": "No se puede conectar con tu gateway",
+          "body": "Es posible que tus reglas no se apliquen hasta que FamilyFi vuelva a conectar."
+        },
+        "it": {
+          "title": "Il gateway non risponde",
+          "body": "Le tue regole potrebbero non valere finché FamilyFi non lo raggiunge di nuovo."
+        }
       }
     },
     {
@@ -71,6 +125,24 @@
       "text": {
         "title": "Gateway reached",
         "body": "FamilyFi can reach your gateway again."
+      },
+      "texts": {
+        "de": {
+          "title": "Gateway wieder erreichbar",
+          "body": "FamilyFi erreicht dein Gateway wieder."
+        },
+        "fr": {
+          "title": "La passerelle répond à nouveau",
+          "body": "FamilyFi arrive à nouveau à joindre ta passerelle."
+        },
+        "es": {
+          "title": "Conexión con el gateway recuperada",
+          "body": "FamilyFi puede conectar otra vez con tu gateway."
+        },
+        "it": {
+          "title": "Il gateway risponde di nuovo",
+          "body": "FamilyFi raggiunge di nuovo il gateway."
+        }
       }
     },
     {
@@ -91,6 +163,24 @@
       "text": {
         "title": "Sam asked to be unblocked",
         "body": "Open FamilyFi to answer."
+      },
+      "texts": {
+        "de": {
+          "title": "Sam bittet um Freigabe",
+          "body": "Öffne FamilyFi, um zu antworten."
+        },
+        "fr": {
+          "title": "Sam demande un déblocage",
+          "body": "Ouvre FamilyFi pour répondre."
+        },
+        "es": {
+          "title": "Sam pide desbloquear internet",
+          "body": "Abre FamilyFi para responder."
+        },
+        "it": {
+          "title": "Sam ha chiesto di togliere il blocco",
+          "body": "Apri FamilyFi per rispondere."
+        }
       }
     },
     {
@@ -113,6 +203,24 @@
       "text": {
         "title": "Sam asked for 30 more minutes",
         "body": "Yes lifts all of Bedtime for Sam for 30 minutes."
+      },
+      "texts": {
+        "de": {
+          "title": "Sam bittet um 30 weitere Minuten",
+          "body": "Ein Ja hebt die ganze Regel „Bedtime“ für Sam 30 Minuten lang auf."
+        },
+        "fr": {
+          "title": "Sam demande 30 minutes de plus",
+          "body": "Un oui suspend toute la règle « Bedtime » pour Sam pendant 30 minutes."
+        },
+        "es": {
+          "title": "Sam pide 30 minutos más",
+          "body": "Un sí levanta toda la regla “Bedtime” para Sam durante 30 minutos."
+        },
+        "it": {
+          "title": "Sam ha chiesto 30 minuti in più",
+          "body": "Con un sì, tutta la regola “Bedtime” resta sospesa 30 minuti per Sam."
+        }
       }
     },
     {
@@ -134,6 +242,24 @@
       "text": {
         "title": "Sam asked to be unblocked for 1 hour",
         "body": "Yes unblocks Sam for 1 hour."
+      },
+      "texts": {
+        "de": {
+          "title": "Sam bittet um Freigabe für 1 Stunde",
+          "body": "Mit einem Ja hat Sam für 1 Stunde wieder Internet."
+        },
+        "fr": {
+          "title": "Sam demande un déblocage pendant 1 heure",
+          "body": "Un oui lève le blocage pour Sam pendant 1 heure."
+        },
+        "es": {
+          "title": "Sam pide desbloquear internet durante 1 hora",
+          "body": "Un sí desbloquea internet para Sam durante 1 hora."
+        },
+        "it": {
+          "title": "Sam ha chiesto 1 ora senza blocco",
+          "body": "Con un sì, Sam ha 1 ora senza blocco."
+        }
       }
     },
     {
@@ -157,6 +283,396 @@
       "text": {
         "title": "Sam asked for 30 more minutes on Den TV",
         "body": "Yes lifts all of Bedtime on Den TV for 30 minutes."
+      },
+      "texts": {
+        "de": {
+          "title": "Sam bittet um 30 weitere Minuten für Den TV",
+          "body": "Ein Ja hebt die ganze Regel „Bedtime“ für Den TV 30 Minuten lang auf."
+        },
+        "fr": {
+          "title": "Sam demande 30 minutes de plus pour Den TV",
+          "body": "Un oui suspend toute la règle « Bedtime » pour Den TV pendant 30 minutes."
+        },
+        "es": {
+          "title": "Sam pide 30 minutos más para Den TV",
+          "body": "Un sí levanta toda la regla “Bedtime” para Den TV durante 30 minutos."
+        },
+        "it": {
+          "title": "Sam ha chiesto 30 minuti in più per Den TV",
+          "body": "Con un sì, tutta la regola “Bedtime” resta sospesa 30 minuti per Den TV."
+        }
+      }
+    },
+    {
+      "name": "Screen Time turned off on a child's phone",
+      "nonce": "48494a4b4c4d4e4f50515253",
+      "envelope": {
+        "v": 1,
+        "i": "v1n8k2",
+        "t": 1794790000,
+        "k": "me.protection",
+        "d": {
+          "p": "Emma's iPhone",
+          "g": "g1",
+          "n": "Emma"
+        }
+      },
+      "ciphertext": "AUhJSktMTU5PUFFSU7UP_UFP0DVtsWINXxgRR0pUiCx9HK-Wl8IDitPqqpCKK_GEv-dA-F9n1RbSXHYzcwVTIj_VfDsGXOKnotcw5mTbZM2VogkUwg8tPwVDm7jG1xZS23Eow6Sf8H9cS3zfVBL-zWpRwlLdldLVmFrMcfXk6XFeLQ",
+      "text": {
+        "title": "Screen Time is off on Emma's iPhone",
+        "body": "Allow FamilyFi Me in Screen Time on that phone so it can block apps."
+      },
+      "texts": {
+        "de": {
+          "title": "Bildschirmzeit ist aus: Emma's iPhone",
+          "body": "Erlaube FamilyFi Me auf diesem Handy den Zugriff auf die Bildschirmzeit, damit es Apps blockieren kann."
+        },
+        "fr": {
+          "title": "Temps d’écran est désactivé sur Emma's iPhone",
+          "body": "Autorise FamilyFi Me dans Temps d’écran sur ce téléphone pour qu’il puisse bloquer des apps."
+        },
+        "es": {
+          "title": "Tiempo en pantalla está desactivado en Emma's iPhone",
+          "body": "Permite FamilyFi Me en Tiempo en pantalla en ese teléfono para que pueda bloquear apps."
+        },
+        "it": {
+          "title": "Tempo di utilizzo non attivo: Emma's iPhone",
+          "body": "Consenti a FamilyFi Me di usare Tempo di utilizzo su quel telefono, così può bloccare le app."
+        }
+      }
+    },
+    {
+      "name": "a child's phone not heard from",
+      "nonce": "5455565758595a5b5c5d5e5f",
+      "envelope": {
+        "v": 1,
+        "i": "v2n8k3",
+        "t": 1794790060,
+        "k": "me.quiet",
+        "d": {
+          "p": "Emma's iPhone",
+          "g": "g1",
+          "n": "Emma"
+        }
+      },
+      "ciphertext": "AVRVVldYWVpbXF1eXxXh6ZgqMVDOO8EdqG-35L5D02LY9GqNCyHSlBa-nbrPwnY7WJpPzzejXwNZ-WQEMzVh4jkmz_AaiTBf-OKXcLk8L2_1ey00tK5Yd3JoqDFO56--ysdCBhG8HpKSCFKpwg4egTlhag4k_OZs9rFTA54",
+      "text": {
+        "title": "Emma's iPhone isn't checking in",
+        "body": "It hasn't reached FamilyFi for a day. It may be off or offline."
+      },
+      "texts": {
+        "de": {
+          "title": "Emma's iPhone meldet sich nicht",
+          "body": "Es hat FamilyFi seit einem Tag nicht erreicht. Vielleicht ist es aus oder offline."
+        },
+        "fr": {
+          "title": "Emma's iPhone ne se connecte plus à FamilyFi",
+          "body": "Aucune connexion à FamilyFi depuis un jour. Le téléphone est peut-être éteint ou hors ligne."
+        },
+        "es": {
+          "title": "Emma's iPhone no se comunica con FamilyFi",
+          "body": "Lleva un día sin conectar con FamilyFi. Puede estar apagado o sin conexión."
+        },
+        "it": {
+          "title": "Emma's iPhone non raggiunge FamilyFi",
+          "body": "Non lo raggiunge da un giorno. Forse il telefono è spento o offline."
+        }
+      }
+    },
+    {
+      "name": "a rule changed in UniFi",
+      "nonce": "606162636465666768696a6b",
+      "envelope": {
+        "v": 1,
+        "i": "v3n8k4",
+        "t": 1794790120,
+        "k": "gateway.changed",
+        "d": {
+          "r": "Bedtime"
+        }
+      },
+      "ciphertext": "AWBhYmNkZWZnaGlqa5H57XeBca9NFTTDCQS-r3tNQaulphAQ45KWuVhLy8c5gKkU2s8pL4RcQJ-QabLkhOZAydFOGJbrSrTYX94fryKYKyuEfx5ukIcXeZrRW_KnTKWMTnKI4zOm5IEsww",
+      "text": {
+        "title": "Rule changed in UniFi",
+        "body": "Checkup shows what someone changed in Bedtime."
+      },
+      "texts": {
+        "de": {
+          "title": "Regel in UniFi geändert",
+          "body": "Im Check-up siehst du, was an „Bedtime“ geändert wurde."
+        },
+        "fr": {
+          "title": "Règle modifiée dans UniFi",
+          "body": "Le Check-up montre ce qui a été modifié dans la règle « Bedtime »."
+        },
+        "es": {
+          "title": "Una regla cambió en UniFi",
+          "body": "La Revisión muestra qué cambió alguien en la regla “Bedtime”."
+        },
+        "it": {
+          "title": "Regola modificata in UniFi",
+          "body": "Il check-up mostra che cosa è cambiato nella regola “Bedtime”."
+        }
+      }
+    },
+    {
+      "name": "two new problems",
+      "nonce": "6c6d6e6f7071727374757677",
+      "envelope": {
+        "v": 1,
+        "i": "v4n8k5",
+        "t": 1794790180,
+        "k": "checkup.problem",
+        "d": {
+          "n": 2
+        }
+      },
+      "ciphertext": "AWxtbm9wcXJzdHV2d6LAvU56s605OH-KNVzew9Lostx8V57Kr7l21ZahTscFtveNAqicAY83xkzHiHOSlAEIKveYCdzZdNXL8mCx5yG8TFzOctiE4uJghzP91glLmcXttFA",
+      "text": {
+        "title": "Checkup found 2 problems",
+        "body": "Open Checkup to fix them."
+      },
+      "texts": {
+        "de": {
+          "title": "Der Check-up hat 2 Probleme gefunden",
+          "body": "Öffne den Check-up, um sie zu beheben."
+        },
+        "fr": {
+          "title": "Le Check-up a trouvé 2 problèmes",
+          "body": "Ouvre le Check-up pour les corriger."
+        },
+        "es": {
+          "title": "La Revisión encontró 2 problemas",
+          "body": "Abre la Revisión para resolverlos."
+        },
+        "it": {
+          "title": "Il check-up ha trovato 2 problemi",
+          "body": "Apri il check-up per risolverli."
+        }
+      }
+    },
+    {
+      "name": "an update ready",
+      "nonce": "78797a7b7c7d7e7f80818283",
+      "envelope": {
+        "v": 1,
+        "i": "v5n8k6",
+        "t": 1794790240,
+        "k": "update.ready",
+        "d": {
+          "v": "2.4.2"
+        }
+      },
+      "ciphertext": "AXh5ent8fX5_gIGCg2p0mfymF9myQNJzksMkTm6stQ5EtpWxjRIaP2GunQx_4RjSXgFGtmOQHIl62dprSl1nGwPEWb4j_tp52hpMI10zDwU9j36Ld53Pc-HMPb_W4dXhiNvyovc",
+      "text": {
+        "title": "FamilyFi update ready",
+        "body": "FamilyFi 2.4.2 is ready to install."
+      },
+      "texts": {
+        "de": {
+          "title": "Update für FamilyFi bereit",
+          "body": "FamilyFi 2.4.2 kann installiert werden."
+        },
+        "fr": {
+          "title": "Mise à jour de FamilyFi prête",
+          "body": "FamilyFi 2.4.2 est prêt à être installé."
+        },
+        "es": {
+          "title": "Actualización de FamilyFi lista",
+          "body": "FamilyFi 2.4.2 está listo para instalar."
+        },
+        "it": {
+          "title": "Aggiornamento di FamilyFi pronto",
+          "body": "FamilyFi 2.4.2 è pronto da installare."
+        }
+      }
+    },
+    {
+      "name": "an update installed",
+      "nonce": "8485868788898a8b8c8d8e8f",
+      "envelope": {
+        "v": 1,
+        "i": "v6n8k7",
+        "t": 1794790300,
+        "k": "update.installed",
+        "d": {
+          "v": "2.4.2"
+        }
+      },
+      "ciphertext": "AYSFhoeIiYqLjI2Oj5Hw4-0S6eXX3GZt2kWtTRJe3WFzgNYK3KotcsWA1bpJPs9llggi1uXtudSvGEiogwpqqrORUkmSiOkIKxXb_3zaI-NtKG-9t-aeEz3kIF4ZbEOFs5VFwjdxsFQW",
+      "text": {
+        "title": "FamilyFi updated",
+        "body": "FamilyFi is now on 2.4.2."
+      },
+      "texts": {
+        "de": {
+          "title": "FamilyFi aktualisiert",
+          "body": "FamilyFi hat jetzt Version 2.4.2."
+        },
+        "fr": {
+          "title": "FamilyFi est à jour",
+          "body": "FamilyFi est passé à la version 2.4.2."
+        },
+        "es": {
+          "title": "FamilyFi se actualizó",
+          "body": "FamilyFi tiene ahora la versión 2.4.2."
+        },
+        "it": {
+          "title": "FamilyFi aggiornato",
+          "body": "Ora FamilyFi è alla versione 2.4.2."
+        }
+      }
+    },
+    {
+      "name": "a rule Screen Time didn't start on a child's phone",
+      "nonce": "a8a9aaabacadaeafb0b1b2b3",
+      "envelope": {
+        "v": 1,
+        "i": "v9n8k1",
+        "t": 1794790480,
+        "k": "me.routine",
+        "d": {
+          "p": "Emma's iPhone",
+          "g": "g1",
+          "n": "Emma",
+          "r": "Bedtime"
+        }
+      },
+      "ciphertext": "Aaipqqusra6vsLGys6UEEhVJz0QYkeoELxLk64bNyU_-MM4lF2rLC9_mPIrPQnCUrJSkzM_TUB7tvhN5y6u3UNMXB4uGnLpopdD0EAWgyDBBMxn6klWLU8ulbEUzB4l-iU1MQwG4kVHjnEUrY_Qq2PrQbk5NJK7nePcRExvTeElZQiU_B0bDtfKtqbPX",
+      "text": {
+        "title": "A rule didn’t start on Emma's iPhone",
+        "body": "Screen Time didn’t start Bedtime. Open Emma’s page to see why."
+      },
+      "texts": {
+        "de": {
+          "title": "Eine Regel hat auf Emma's iPhone nicht begonnen",
+          "body": "Die Bildschirmzeit hat „Bedtime“ nicht gestartet. Den Grund siehst du auf der Seite von Emma."
+        },
+        "fr": {
+          "title": "Une règle n’a pas démarré sur Emma's iPhone",
+          "body": "Temps d’écran n’a pas démarré la règle « Bedtime ». Ouvre la page du groupe Emma pour voir pourquoi."
+        },
+        "es": {
+          "title": "Una regla no empezó en Emma's iPhone",
+          "body": "Tiempo en pantalla no aplicó la regla “Bedtime”. Abre la página de Emma para ver por qué."
+        },
+        "it": {
+          "title": "Una regola non è iniziata su Emma's iPhone",
+          "body": "Tempo di utilizzo non ha attivato la regola “Bedtime”. Apri la pagina di Emma per sapere perché."
+        }
+      }
+    }
+  ],
+  "meCases": [
+    {
+      "name": "a parent said yes",
+      "nonce": "909192939495969798999a9b",
+      "envelope": {
+        "v": 1,
+        "i": "v7n8k8",
+        "t": 1794790360,
+        "k": "ask.answered",
+        "d": {
+          "a": "yes",
+          "b": "Nick"
+        }
+      },
+      "ciphertext": "AZCRkpOUlZaXmJmam43ogx0CqNLdJt56ARxOgWYBIZcgAMq8Ob0uecLZi9qHHnIG3llPGiOQEvx-NoGojpKYpDHv6HhUH2VWpBs-I9vS9OT5ndB4C_lz-6OH8OXGt_wLgIBBNordHIWeYbW1nJE",
+      "text": {
+        "title": "Nick said yes",
+        "body": "Open FamilyFi Me to see how long."
+      },
+      "texts": {
+        "de": {
+          "title": "Nick hat Ja gesagt",
+          "body": "Öffne FamilyFi Me, um zu sehen, wie lange."
+        },
+        "fr": {
+          "title": "Nick a dit oui",
+          "body": "Ouvre FamilyFi Me pour voir combien de temps."
+        },
+        "es": {
+          "title": "Nick dice que sí",
+          "body": "Abre FamilyFi Me para ver cuánto tiempo tienes."
+        },
+        "it": {
+          "title": "Nick ha detto di sì",
+          "body": "Apri FamilyFi Me per vedere quanto tempo hai."
+        }
+      }
+    },
+    {
+      "name": "a parent said not this time",
+      "nonce": "9c9d9e9fa0a1a2a3a4a5a6a7",
+      "envelope": {
+        "v": 1,
+        "i": "v8n8k9",
+        "t": 1794790420,
+        "k": "ask.answered",
+        "d": {
+          "a": "no",
+          "b": "Nick"
+        }
+      },
+      "ciphertext": "AZydnp-goaKjpKWmp3WaTi7h6byN7wdC4-ANBzf8BnIdUE1i8t9HHOTsJRIN9xsuac9sS6MgyY_vQXDpNDSIyn9tzsLZHwIpo4ocA6sj_vXz396tRHVMUQSIys38pFM_aHIhv81QzY-HyGsVIA",
+      "text": {
+        "title": "Nick said not this time",
+        "body": "Open FamilyFi Me to see when you can ask again."
+      },
+      "texts": {
+        "de": {
+          "title": "Nick sagt: diesmal nicht",
+          "body": "Öffne FamilyFi Me, um zu sehen, wann du wieder fragen kannst."
+        },
+        "fr": {
+          "title": "Nick a dit : pas cette fois",
+          "body": "Ouvre FamilyFi Me pour voir quand tu pourras redemander."
+        },
+        "es": {
+          "title": "Nick dice que esta vez no",
+          "body": "Abre FamilyFi Me para ver cuándo puedes pedirlo otra vez."
+        },
+        "it": {
+          "title": "Nick ha detto: questa volta no",
+          "body": "Apri FamilyFi Me per vedere quando puoi chiedere di nuovo."
+        }
+      }
+    },
+    {
+      "name": "a child's routine changed",
+      "nonce": "b4b5b6b7b8b9babbbcbdbebf",
+      "envelope": {
+        "v": 1,
+        "i": "v1n9k2",
+        "t": 1794790540,
+        "k": "routine.changed",
+        "d": {
+          "overrides": [],
+          "profiles": "p1"
+        }
+      },
+      "ciphertext": "AbS1tre4ubq7vL2-vy0RpznRZ-L6F5gvkHmkAsiO0BVhNCipwvL9Svg2RUGlZ1JozQatoflkwSCSIOziGFIjzKEFzxOnlGgdDww7pcVTX5XpVbPalLVUexb--BL-05xhUGukaZs3DGL5lU9Ub8nXB8FHkRFiG9WV9NV4",
+      "text": {
+        "title": "Your routine changed",
+        "body": "Open FamilyFi Me to see what changed."
+      },
+      "texts": {
+        "de": {
+          "title": "Deine Regeln haben sich geändert",
+          "body": "Öffne FamilyFi Me, um zu sehen, was sich geändert hat."
+        },
+        "fr": {
+          "title": "Ta routine a changé",
+          "body": "Ouvre FamilyFi Me pour voir ce qui a changé."
+        },
+        "es": {
+          "title": "Tu rutina cambió",
+          "body": "Abre FamilyFi Me para ver qué cambió."
+        },
+        "it": {
+          "title": "La tua routine è cambiata",
+          "body": "Apri FamilyFi Me per vedere che cosa è cambiato."
+        }
       }
     }
   ],
@@ -172,7 +688,29 @@
           "r": "Bedtime",
           "u": 1799116200
         },
-        "body": "Bedtime is off until 9:30 PM."
+        "body": "Bedtime is off until 9:30 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off until 21:30."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt bis 21:30 nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas jusqu’à 21:30."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica hasta las 21:30."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale fino alle 21:30."
+          }
+        }
       },
       {
         "name": "a rule on a shared Thing",
@@ -183,7 +721,29 @@
           "t": "Den TV",
           "u": 1799116200
         },
-        "body": "Bedtime is off on Den TV until 9:30 PM."
+        "body": "Bedtime is off on Den TV until 9:30 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off on Den TV until 21:30."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt für Den TV bis 21:30 nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas sur Den TV jusqu’à 21:30."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica a Den TV hasta las 21:30."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale per Den TV fino alle 21:30."
+          }
+        }
       },
       {
         "name": "a rule, on a phone that blocks the apps itself",
@@ -194,7 +754,29 @@
           "u": 1799116200
         },
         "blocksApps": true,
-        "body": "Open FamilyFi Me to use your apps until 9:30 PM."
+        "body": "Open FamilyFi Me to use your apps until 9:30 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Open FamilyFi Me to use your apps until 21:30."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Öffne FamilyFi Me, dann gehen deine Apps bis 21:30 wieder."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Ouvre FamilyFi Me pour utiliser tes apps jusqu’à 21:30."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Abre FamilyFi Me para usar tus apps hasta las 21:30."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Apri FamilyFi Me per usare le tue app fino alle 21:30."
+          }
+        }
       },
       {
         "name": "a shared Thing, on a phone that blocks the apps itself",
@@ -206,7 +788,29 @@
           "u": 1799116200
         },
         "blocksApps": true,
-        "body": "Bedtime is off on Den TV until 9:30 PM."
+        "body": "Bedtime is off on Den TV until 9:30 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off on Den TV until 21:30."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt für Den TV bis 21:30 nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas sur Den TV jusqu’à 21:30."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica a Den TV hasta las 21:30."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale per Den TV fino alle 21:30."
+          }
+        }
       },
       {
         "name": "an unblock with an end",
@@ -215,7 +819,29 @@
           "b": "Dad",
           "u": 1799116200
         },
-        "body": "You're unblocked until 9:30 PM."
+        "body": "You're unblocked until 9:30 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "You're unblocked until 21:30."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Dein Internet geht bis 21:30 wieder."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "C’est débloqué jusqu’à 21:30."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Tu internet funciona hasta las 21:30."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Il tuo blocco è tolto fino alle 21:30."
+          }
+        }
       },
       {
         "name": "a shared Thing's unblock with an end",
@@ -225,7 +851,29 @@
           "t": "Den TV",
           "u": 1799116200
         },
-        "body": "Den TV is unblocked until 9:30 PM."
+        "body": "Den TV is unblocked until 9:30 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Den TV is unblocked until 21:30."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Den TV geht bis 21:30 wieder."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Le blocage est levé pour Den TV jusqu’à 21:30."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "No hay bloqueo para Den TV hasta las 21:30."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Il blocco per Den TV è tolto fino alle 21:30."
+          }
+        }
       },
       {
         "name": "a rule with no end",
@@ -235,7 +883,29 @@
           "r": "Bedtime",
           "u": null
         },
-        "body": "Bedtime is off for now."
+        "body": "Bedtime is off for now.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off for now."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt gerade nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas pour l’instant."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica por ahora."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” per ora non vale."
+          }
+        }
       },
       {
         "name": "a shared Thing's rule with no end",
@@ -246,7 +916,29 @@
           "t": "Den TV",
           "u": null
         },
-        "body": "Bedtime is off on Den TV for now."
+        "body": "Bedtime is off on Den TV for now.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off on Den TV for now."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt für Den TV gerade nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas sur Den TV pour l’instant."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica a Den TV por ahora."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” per ora non vale per Den TV."
+          }
+        }
       },
       {
         "name": "an unblock with no end",
@@ -255,7 +947,29 @@
           "b": "Dad",
           "u": null
         },
-        "body": "You're unblocked."
+        "body": "You're unblocked.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "You're unblocked."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Dein Internet geht wieder."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "C’est débloqué."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Tu internet ya funciona."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Il tuo blocco è stato tolto."
+          }
+        }
       },
       {
         "name": "a shared Thing's unblock with no end",
@@ -265,7 +979,29 @@
           "t": "Den TV",
           "u": null
         },
-        "body": "Den TV is unblocked."
+        "body": "Den TV is unblocked.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Den TV is unblocked."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Den TV geht wieder."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Le blocage est levé pour Den TV."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Ya no hay bloqueo para Den TV."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Il blocco per Den TV è stato tolto."
+          }
+        }
       },
       {
         "name": "no end, on a phone that blocks the apps itself",
@@ -275,7 +1011,29 @@
           "u": null
         },
         "blocksApps": true,
-        "body": "Open FamilyFi Me to use your apps."
+        "body": "Open FamilyFi Me to use your apps.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Open FamilyFi Me to use your apps."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Öffne FamilyFi Me, dann gehen deine Apps wieder."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Ouvre FamilyFi Me pour utiliser tes apps."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Abre FamilyFi Me para usar tus apps."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Apri FamilyFi Me per usare le tue app."
+          }
+        }
       },
       {
         "name": "an end tomorrow",
@@ -285,7 +1043,29 @@
           "r": "Bedtime",
           "u": 1799150400
         },
-        "body": "Bedtime is off until tomorrow at 7:00 AM."
+        "body": "Bedtime is off until tomorrow at 7:00 AM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off until tomorrow at 07:00."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt bis morgen um 07:00 nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas jusqu’à demain à 07:00."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica hasta mañana a las 07:00."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale fino alle 07:00 di domani."
+          }
+        }
       },
       {
         "name": "an end later in the week",
@@ -295,7 +1075,127 @@
           "r": "Bedtime",
           "u": 1799445600
         },
-        "body": "Bedtime is off until Friday at 5:00 PM."
+        "body": "Bedtime is off until Friday at 5:00 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off until Friday at 17:00."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt bis Freitag um 17:00 nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas jusqu’à vendredi à 17:00."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica hasta el viernes a las 17:00."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale fino alle 17:00 di venerdì."
+          }
+        }
+      },
+      {
+        "name": "one o'clock tomorrow",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799128800
+        },
+        "body": "Bedtime is off until tomorrow at 1:00 AM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off until tomorrow at 01:00."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt bis morgen um 01:00 nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas jusqu’à demain à 01:00."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica hasta mañana a la 01:00."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale fino alle 01:00 di domani."
+          }
+        }
+      },
+      {
+        "name": "one o'clock tomorrow, on a 12-hour clock in every language",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799128800
+        },
+        "hour12": true,
+        "body": "Bedtime is off until tomorrow at 1:00 AM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off until tomorrow at 1:00 AM."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt bis morgen um 1:00 AM nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas jusqu’à demain à 1:00 AM."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica hasta mañana a la 1:00 AM."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale fino all’1:00 AM di domani."
+          }
+        }
+      },
+      {
+        "name": "one o'clock later in the week, on a 12-hour clock in every language",
+        "data": {
+          "a": "yes",
+          "b": "Dad",
+          "r": "Bedtime",
+          "u": 1799258400
+        },
+        "hour12": true,
+        "body": "Bedtime is off until Wednesday at 1:00 PM.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Bedtime is off until Wednesday at 1:00 PM."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "„Bedtime“ gilt bis Mittwoch um 1:00 PM nicht."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "« Bedtime » ne s’applique pas jusqu’à mercredi à 1:00 PM."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "La regla “Bedtime” no se aplica hasta el miércoles a la 1:00 PM."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "La regola “Bedtime” non vale fino all’1:00 PM di mercoledì."
+          }
+        }
       },
       {
         "name": "an end a week away",
@@ -305,7 +1205,29 @@
           "r": "Bedtime",
           "u": 1799704800
         },
-        "body": "Open FamilyFi Me to see how long."
+        "body": "Open FamilyFi Me to see how long.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Open FamilyFi Me to see how long."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Öffne FamilyFi Me, um zu sehen, wie lange."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Ouvre FamilyFi Me pour voir combien de temps."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Abre FamilyFi Me para ver cuánto tiempo tienes."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Apri FamilyFi Me per vedere quanto tempo hai."
+          }
+        }
       },
       {
         "name": "an end already past",
@@ -315,7 +1237,29 @@
           "r": "Bedtime",
           "u": 1799089200
         },
-        "body": "Open FamilyFi Me to see how long."
+        "body": "Open FamilyFi Me to see how long.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Open FamilyFi Me to see how long."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Öffne FamilyFi Me, um zu sehen, wie lange."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Ouvre FamilyFi Me pour voir combien de temps."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Abre FamilyFi Me para ver cuánto tiempo tienes."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Apri FamilyFi Me per vedere quanto tempo hai."
+          }
+        }
       },
       {
         "name": "an older server, which says nothing more",
@@ -323,7 +1267,29 @@
           "a": "yes",
           "b": "Dad"
         },
-        "body": "Open FamilyFi Me to see how long."
+        "body": "Open FamilyFi Me to see how long.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Open FamilyFi Me to see how long."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Öffne FamilyFi Me, um zu sehen, wie lange."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Ouvre FamilyFi Me pour voir combien de temps."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Abre FamilyFi Me para ver cuánto tiempo tienes."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Apri FamilyFi Me per vedere quanto tempo hai."
+          }
+        }
       },
       {
         "name": "a yes the server can't tell the end of, on a shared Thing",
@@ -332,7 +1298,29 @@
           "b": "Dad",
           "t": "Den TV"
         },
-        "body": "Open FamilyFi Me to see how long."
+        "body": "Open FamilyFi Me to see how long.",
+        "texts": {
+          "en": {
+            "title": "Dad said yes",
+            "body": "Open FamilyFi Me to see how long."
+          },
+          "de": {
+            "title": "Dad hat Ja gesagt",
+            "body": "Öffne FamilyFi Me, um zu sehen, wie lange."
+          },
+          "fr": {
+            "title": "Dad a dit oui",
+            "body": "Ouvre FamilyFi Me pour voir combien de temps."
+          },
+          "es": {
+            "title": "Dad dice que sí",
+            "body": "Abre FamilyFi Me para ver cuánto tiempo tienes."
+          },
+          "it": {
+            "title": "Dad ha detto di sì",
+            "body": "Apri FamilyFi Me per vedere quanto tempo hai."
+          }
+        }
       }
     ]
   }

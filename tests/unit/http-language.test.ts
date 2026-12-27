@@ -93,8 +93,8 @@ describe("a request's words", () => {
 
   it("are made once for each language, whatever regions requests name", () => {
     const { t } = wordsFor("de");
-    for (const region of ["AA", "AB", "AT", "ZZ"]) expect(wordsFor(`de-${region}`, false).t).toBe(t);
+    for (const region of ["AA", "AB", "AC", "ZZ"]) expect(wordsFor(`de-${region}`, false).t).toBe(t);
     // One it doesn't have shares English, so it keeps nothing for it.
-    for (const locale of ["nl", "xx", "*", "fr-FR"]) expect(wordsFor(locale).t).toBe(wordsFor("en").t);
+    for (const locale of ["nl", "xx", "*", "nl-NL"]) expect(wordsFor(locale).t).toBe(wordsFor("en").t);
   });
 });

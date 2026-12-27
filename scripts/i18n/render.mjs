@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Write the text in `src/i18n` as the files native code reads: Apple String Catalogs and Android
- * string resources.
+ * Write the text in `src/i18n` as the files native code reads: Apple String Catalogs, Android
+ * string resources, and the Swift and Kotlin that know FamilyFi's own rule names.
  *
  *   node scripts/i18n/render.mjs <manifest.json>    write every file
  *     --check              write nothing; fail when a file differs from its render
@@ -17,16 +17,24 @@
  *     { "out": "android/src/main/res", "format": "android", "areas": ["lengths"] }
  *   ] }
  *
- * An `android` output is a `res` folder, which gets a `familyfi_words.xml` for each language.
+ * An `android` output is a `res` folder, which gets a `familyfi_words.xml` for each language. Its
+ * `filled` names strings a manifest reads, which can't pass a value, each as an entry and its values:
+ * `"filled": { "familyfi_tile_2": ["groups.tileNameNumber", 2] }`. Three formats take no areas:
+ *
+ *   appshortcuts  `AppShortcuts.xcstrings`, what people say to Siri: a line of `siri.phrases*` each
+ *   summaries     a String Catalog of `siri.summary*`, for `Summary(_:table:)` to name by its file
+ *   known-names   `FFKnownNames.swift` or `.kt`, by the output's name: the sign of a rule by its name
  */
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { entriesOf, LANGUAGES, PLACEHOLDER, readTable, regionsOf, valueNames } from "./text.mjs";
+import { entriesOf, LANGUAGES, PLACEHOLDER, readJson, readTable, regionsOf, valueNames } from "./text.mjs";
 
 const TEXT = path.resolve(import.meta.dirname, "../../src/i18n");
 const ANDROID_FILE = "familyfi_words.xml";
+/** The names with a sign of their own, as `windowSign` in `src/lib/ask-alert.ts` gives them. */
+const SIGNS = { bedtime: "moon", homeworkTime: "book" };
 
 /** The languages to write, each followed by its regions. */
 function languagesToWrite(includeDraft, text) {
@@ -98,7 +106,84 @@ export function xcstrings(areas, languages, text = TEXT) {
       }
     }
   }
-  return `${JSON.stringify({ sourceLanguage: "en", strings, version: "1.0" }, null, 2)}\n`;
+  return catalog(strings);
+}
+
+const catalog = (strings) => `${JSON.stringify({ sourceLanguage: "en", strings, version: "1.0" }, null, 2)}\n`;
+
+/** `{{group}}` as an App Intents catalog has it, `${group}`; the app's name is Apple's `${applicationName}`. */
+const intentText = (text) => text.replace(PLACEHOLDER, (_, name) => `\${${name === "app" ? "applicationName" : name}}`);
+
+/** The `siri` entries whose key starts with `prefix`, under their English, each language as `localize` writes it. */
+function intentStrings(prefix, languages, text, localize) {
+  const siri = (language) => readEntries("siri", language, text).filter(({ key }) => key.startsWith(prefix));
+  const written = languages.map((language) => [language, new Map(siri(language).map((entry) => [entry.key, intentText(entry.text)]))]);
+  return catalog(
+    Object.fromEntries(
+      siri("en").map((entry) => [
+        intentText(entry.text).split("\n")[0],
+        { extractionState: "manual", localizations: Object.fromEntries(written.map(([language, texts]) => [language, localize(texts.get(entry.key))])) },
+      ]),
+    ),
+  );
+}
+
+/**
+ * The String Catalog of the phrases Siri knows without setup. Apple finds an action's phrases by the
+ * first one written in Swift, so the English here starts with that one. A language may have more
+ * phrases than English, or fewer.
+ */
+export const appShortcuts = (languages, text = TEXT) =>
+  intentStrings("phrases", languages, text, (phrases) => ({ stringSet: { state: "translated", values: phrases.split("\n") } }));
+
+/** The String Catalog of the sentence each action is in the Shortcuts app, under the English in Swift. */
+export const summaries = (languages, text = TEXT) =>
+  intentStrings("summary", languages, text, (value) => ({ stringUnit: { state: "translated", value } }));
+
+/**
+ * The sign of a rule, by the name it was saved with, in Swift or Kotlin. It holds every language's
+ * names, drafts too: they are compared, never shown, and a rule keeps the name another phone gave it.
+ */
+export function knownNameSigns(language, text = TEXT) {
+  const known = readJson(path.join(text, "known-names.json"));
+  // A `$` in a Kotlin string starts a value.
+  const quoted = (name) => (language === "swift" ? JSON.stringify(name) : JSON.stringify(name).replaceAll("$", "\\$"));
+  const cases = Object.entries(SIGNS).map(([name, sign]) => [known[name].map(quoted).join(", "), JSON.stringify(sign)]);
+  const about = [
+    "// Written by familyfi's scripts/i18n/render.mjs from src/i18n/known-names.json.",
+    "/// The sign of a rule or window FamilyFi named itself, by the name it was saved with, in any language.",
+  ];
+  if (language === "swift") {
+    return [
+      about[0],
+      "",
+      about[1],
+      "enum FFKnownNames {",
+      "  /// \"moon\" or \"book\", or nil for a name with no sign of its own.",
+      "  static func sign(_ name: String) -> String? {",
+      "    switch name {",
+      ...cases.map(([names, sign]) => `    case ${names}: return ${sign}`),
+      "    default: return nil",
+      "    }",
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+  }
+  return [
+    about[0],
+    "package com.getfamilyfi.words",
+    "",
+    about[1].replace("///", "/**") + " */",
+    "object FFKnownNames {",
+    "  /** \"moon\" or \"book\", or null for a name with no sign of its own. */",
+    "  fun sign(name: String): String? = when (name) {",
+    ...cases.map(([names, sign]) => `    ${names} -> ${sign}`),
+    "    else -> null",
+    "  }",
+    "}",
+    "",
+  ].join("\n");
 }
 
 /** Text as the content of an Android string resource. */
@@ -113,8 +198,17 @@ function androidEscape(text) {
     .replaceAll("<", "&lt;");
 }
 
-/** One language's Android string resources, under names like `familyfi_lengths_hours`. */
-export function androidStrings(areas, language, text = TEXT) {
+/** One of an output's `filled` strings: an entry's text with its values in place. */
+function filledString(name, [id, ...values], language, text) {
+  const [area, key] = id.split(".");
+  const entry = readEntries(area, language, text).find((each) => each.key === key);
+  if (entry?.text === undefined || entry.values.length !== values.length) throw new Error(`${name}: ${id} does not take ${values.length} values`);
+  const filled = entry.text.replace(PLACEHOLDER, (_, value) => String(values[entry.values.indexOf(value)]));
+  return `  <string name="${name}">${androidEscape(filled)}</string>`;
+}
+
+/** One language's Android string resources, under names like `familyfi_lengths_hours`, and an output's `filled` ones. */
+export function androidStrings(areas, language, text = TEXT, filled = {}) {
   const lines = areas.flatMap((area) =>
     readEntries(area, language, text).flatMap((entry) => {
       const name = `familyfi_${area}_${entry.key}`;
@@ -135,6 +229,7 @@ export function androidStrings(areas, language, text = TEXT) {
     "  <!-- The language of this file, whose plurals its text needs; a phone's own can differ. -->",
     `  <string name="familyfi_language">${language}</string>`,
     ...lines,
+    ...Object.entries(filled).map(([name, entry]) => filledString(name, entry, language, text)),
     "</resources>",
     "",
   ].join("\n");
@@ -150,13 +245,16 @@ function androidFolder(language) {
 /** Every file a manifest asks for, as `{ file, content }`; `content` is null for one that must go. */
 export function render(manifest, { includeDraft = false, outRoot = path.dirname(path.resolve(manifest)), text = TEXT } = {}) {
   const languages = languagesToWrite(includeDraft, text);
-  return JSON.parse(fs.readFileSync(manifest, "utf8")).outputs.flatMap(({ out, format, areas }) => {
+  return JSON.parse(fs.readFileSync(manifest, "utf8")).outputs.flatMap(({ out, format, areas, filled }) => {
     const target = path.resolve(outRoot, out);
     if (format === "xcstrings") return [{ file: target, content: xcstrings(areas, languages, text) }];
+    if (format === "appshortcuts") return [{ file: target, content: appShortcuts(languages, text) }];
+    if (format === "summaries") return [{ file: target, content: summaries(languages, text) }];
+    if (format === "known-names") return [{ file: target, content: knownNameSigns(path.extname(out) === ".swift" ? "swift" : "kotlin", text) }];
     if (format !== "android") throw new Error(`${out}: unknown format ${format}`);
     const files = languages.map((language) => ({
       file: path.join(target, androidFolder(language), ANDROID_FILE),
-      content: androidStrings(areas, language, text),
+      content: androidStrings(areas, language, text, filled),
     }));
     // A language no longer written, such as a draft tried out, would still ship.
     const left = (fs.existsSync(target) ? fs.readdirSync(target) : [])

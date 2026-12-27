@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AssignmentState, RuleKind, type Household } from "@prisma/client";
+import { ENGLISH } from "@/i18n/english";
 import { searchText } from "@/i18n/format";
 import { messageText } from "@/i18n/message";
 import type { Words } from "@/i18n/words";
@@ -78,7 +79,9 @@ export async function planRule(body: z.infer<typeof RulePlanBody>, words: Words)
     const item = listed.has(id) || !isOn(values[id]) ? null : filterItem(id, plugin);
     if (item) shown.push(item);
   }
-  if (search) shown.push(...full.filter((item) => searched(item) && !isOn(values[item.id]) && searchText(messageText(item.name, words), words).includes(search)).slice(0, SEARCH_MATCHES));
+  // FamilyFi's own names are found in English too, as UniFi's are.
+  const found = (item: FilterItem) => [words, ENGLISH].some((spoken) => searchText(messageText(item.name, spoken), words).includes(search));
+  if (search) shown.push(...full.filter((item) => searched(item) && !isOn(values[item.id]) && found(item)).slice(0, SEARCH_MATCHES));
   const offer = {
     name: filterOffer(plugin).name,
     items: shown.map((item) => ({ ...readItem(item, words), value: values[item.id] ?? item.defaultValue })),

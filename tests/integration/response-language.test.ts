@@ -85,7 +85,7 @@ describe("answers in the request's language", () => {
 
   it("saves what it finds about the resolver in English, whoever asks", async () => {
     const resolver = async (language?: string) => ((await (await getResolver(ask("/api/v1/upstream/resolver", language))).json()) as { resolver: { reason: string } }).resolver.reason;
-    expect(await resolver("de")).toBe("Could not read UniFi network settings.");
+    expect(await resolver("de")).toBe("Die Netzwerkeinstellungen von UniFi konnten nicht gelesen werden.");
     const saved = await prisma().household.findUniqueOrThrow({ where: { id: "default" }, select: { upstreamResolverSnapshot: true } });
     expect(saved.upstreamResolverSnapshot).toEqual({ source: "unknown", url: null, networks: [], reason: "Could not read UniFi network settings." });
   });

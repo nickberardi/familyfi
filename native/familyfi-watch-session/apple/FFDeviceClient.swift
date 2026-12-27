@@ -45,7 +45,14 @@ actor FFDeviceClient {
     /// have slept or changed networks and left the old one dead.
     private static let reuseFor: TimeInterval = 10
 
-    init(store: any FFSessionStore) { self.store = store }
+    /// The language FamilyFi answers in, asked at each request: the one on screen, unless the app
+    /// shows text the phone wrote, whose language it then gives.
+    private let language: @Sendable () -> String
+
+    init(store: any FFSessionStore, language: @escaping @Sendable () -> String = { FFWords.locale.identifier(.bcp47) }) {
+        self.store = store
+        self.language = language
+    }
 
     /// The connection for a request on `route`. Reads made together share one, so opening the app
     /// needn't make a TLS handshake for every request. Anything else gets its own: a write never goes
@@ -201,6 +208,8 @@ actor FFDeviceClient {
             var request = URLRequest(url: url, timeoutInterval: FFTrust.timeout(route, path: path, method: method, another: index < routes.count - 1))
             request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Accept")
+            // URLSession would send the device's own list.
+            request.setValue(language(), forHTTPHeaderField: "Accept-Language")
             for (name, value) in FFTrust.edgeHeaders(route, credentials: session.edgeCredentials) { request.setValue(value, forHTTPHeaderField: name) }
             if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
             if let ifNoneMatch {

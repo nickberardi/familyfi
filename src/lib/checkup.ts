@@ -22,7 +22,7 @@ import { namesEach } from "./sync-copy";
 import type { UpdateCheck } from "./types";
 import { versionLabel } from "./update-copy";
 import { knownUpdateTag } from "./update-track";
-import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID, ruleWebsites, type FilterValue, type Rule } from "./rules";
+import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID, QUARANTINE_RULE_ID, ruleNameById, ruleWebsites, type FilterValue, type Rule } from "./rules";
 
 export const CHECKUP_CHECKS = [
   "leftover_policies",
@@ -789,7 +789,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
     }
     case "gateway_drift": {
       const drift = finding.details.drift;
-      const rule = drift?.rule.name ?? t("settings.checkupSomeRule");
+      const rule = drift ? ruleNameById(drift.rule, words) : t("settings.checkupSomeRule");
       const href = !drift ? "/rules" : drift.group ? groupHref(drift.group) : ruleHref(drift.rule.id === QUARANTINE_RULE_ID ? { id: drift.rule.id, builtIn: "quarantine" } : drift.rule);
       return {
         icon: "arrows-clockwise",
@@ -848,7 +848,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
         title: t("settings.checkupSonosMdnsTitle"),
         seen: t("settings.checkupOtherNetwork", { names: names(devices), count: devices.length }),
         why: t("settings.checkupSonosMdnsWhy", { networks: names(networks) }),
-        fix: [t("settings.checkupSonosMdnsFix", { network: networks[0]?.name ?? t("settings.checkupSomeNetwork") }), t("settings.checkupMdnsFirewall")],
+        fix: [t("settings.checkupSonosMdnsFix", { network: networks[0]?.name ?? t("settings.checkupThisNetwork") }), t("settings.checkupMdnsFirewall")],
         guide: { label: t("settings.checkupSonosGuide"), href: SONOS_GUIDE_URL },
       };
     case "casting_mdns":
@@ -857,7 +857,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
         title: t("settings.checkupCastingTitle"),
         seen: t("settings.checkupOtherNetwork", { names: names(devices), count: devices.length }),
         why: t("settings.checkupCastingWhy", { networks: names(networks) }),
-        fix: [t("settings.checkupCastingFix", { network: networks[0]?.name ?? t("settings.checkupSomeNetwork") }), t("settings.checkupMdnsFirewall")],
+        fix: [t("settings.checkupCastingFix", { network: networks[0]?.name ?? t("settings.checkupThisNetwork") }), t("settings.checkupMdnsFirewall")],
       };
     case "dns_override": {
       const network = networks[0]?.name ?? t("settings.checkupSomeNetwork");
@@ -868,7 +868,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
         title: t("settings.checkupDnsTitle", { network: networks[0]?.name ?? "" }),
         seen: t("settings.checkupDnsSeen", { network, servers }),
         why: t("settings.checkupDnsWhy", { servers, count: addresses.length }),
-        fix: [t("settings.checkupDnsFix", { network })],
+        fix: [t("settings.checkupDnsFix", { network: networks[0]?.name ?? t("settings.checkupThisNetwork") })],
       };
     }
     case "smart_home_wifi": {
@@ -904,7 +904,7 @@ export function checkupCopy(finding: Pick<CheckupFinding, "check" | "details">, 
       };
     case "familyfi_computer": {
       const saved = finding.details.rules?.[0];
-      const rule = saved?.name ?? t("settings.checkupSomeRule");
+      const rule = saved ? ruleNameById(saved, words) : t("settings.checkupSomeRule");
       const computer = devices[0]?.name ?? t("settings.checkupSomeComputer");
       return {
         icon: "desktop-tower",

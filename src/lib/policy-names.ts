@@ -21,7 +21,7 @@ export type NamedRule = {
 /** The rule's part of every policy name: its name, or "Rule <id tail>" when generated. */
 export function ruleBaseName(rule: Pick<NamedRule, "id" | "name" | "useGeneratedName">): string {
   if (rule.useGeneratedName) return `Rule ${rule.id.slice(-4).toUpperCase()}`; // not shown: a policy's name on the gateway
-  return rule.name.trim() || "Untitled rule"; // not shown: a policy's name on the gateway
+  return rule.name.trim() || "Untitled rule"; // not shown: as FamilyFi's words; the editor shows it as a policy's name on the gateway, English for everyone
 }
 
 /** "Window 2" when a window has no name of its own. */

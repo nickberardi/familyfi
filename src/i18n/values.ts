@@ -338,7 +338,8 @@ export type EntryValues = {
   "child.meWatchSpotMe": Nothing;
   "child.meWatchStartsIn": Nothing;
   "child.meWatchTimeLeft": Nothing;
-  "child.watchTitle": Nothing;
+  "child.watchTitleApple": Nothing;
+  "child.watchTitleWear": Nothing;
   "child.watchSectionApple": Nothing;
   "child.watchSectionWear": Nothing;
   "child.watchIntroApple": Nothing;
@@ -2449,6 +2450,8 @@ export type EntryValues = {
   "groups.bandPausedForAll": Nothing;
   "groups.bandPausedUntil": { time: Shown };
   "groups.bandPaused": Nothing;
+  "groups.bandUnblockedUntil": { time: Shown };
+  "groups.bandUnblocked": Nothing;
   "groups.pageFamily": Nothing;
   "groups.pageThings": Nothing;
   "groups.pageThingsSummary": Nothing;
@@ -2580,6 +2583,7 @@ export type EntryValues = {
   "me.staleMinutesAgo": { count: number };
   "me.staleHoursAgo": { count: number };
   "me.staleYesterday": Nothing;
+  "me.tileAsk": Nothing;
   "me.askSending": Nothing;
   "me.askNothing": Nothing;
   "me.askUnreachable": Nothing;
@@ -2662,6 +2666,7 @@ export type EntryValues = {
   "me.shieldOk": Nothing;
   "me.shieldAsk": Nothing;
   "me.shieldOff": Nothing;
+  "me.shieldOffNamed": { name: Shown };
   "me.shieldSetByFamily": Nothing;
   "me.shieldAskNotice": Nothing;
   "me.headsUpSampleBlock": Nothing;
@@ -3440,6 +3445,7 @@ export type EntryValues = {
   "settings.wifiWpa3Only": Nothing;
   "settings.checkupSomeRule": Nothing;
   "settings.checkupSomeNetwork": Nothing;
+  "settings.checkupThisNetwork": Nothing;
   "settings.checkupSomeWifi": Nothing;
   "settings.checkupLeftoverTitleOne": Nothing;
   "settings.checkupLeftoverTitle": { count: number };
@@ -3771,6 +3777,12 @@ export type EntryValues = {
   "settings.filterSwitchSwitching": Nothing;
   "settings.filterSwitchDone": { service: Shown };
   "settings.filterSwitchLoadFailed": Nothing;
+  "settings.translationsTitle": Nothing;
+  "settings.translationsIntro": Nothing;
+  "settings.translationsStepCopy": Nothing;
+  "settings.translationsStepTell": Nothing;
+  "settings.translationsStepSend": Nothing;
+  "settings.translationsReport": Nothing;
   "setup.ledeSignIn": Nothing;
   "setup.ledeGateway": Nothing;
   "setup.ledeNetworks": Nothing;
@@ -4052,6 +4064,20 @@ export type EntryValues = {
   "siri.statusTitle": Nothing;
   "siri.statusAbout": Nothing;
   "siri.statusSaid": { name: Shown; status: Shown };
+  "siri.summaryBlock": { group: Shown };
+  "siri.summaryUnblock": { group: Shown };
+  "siri.summaryPause": { group: Shown; duration: Shown };
+  "siri.summaryResume": { group: Shown };
+  "siri.summaryResumeRule": { rule: Shown };
+  "siri.summaryAddTime": { duration: Shown; group: Shown };
+  "siri.summaryStatus": { group: Shown };
+  "siri.phrasesBlock": { group: Shown; app: Shown };
+  "siri.phrasesUnblock": { group: Shown; app: Shown };
+  "siri.phrasesPause": { group: Shown; app: Shown };
+  "siri.phrasesResume": { group: Shown; app: Shown };
+  "siri.phrasesResumeRule": { rule: Shown; app: Shown };
+  "siri.phrasesAddTime": { group: Shown; app: Shown };
+  "siri.phrasesStatus": { group: Shown; app: Shown };
   "time.am": { time: Shown };
   "time.pm": { time: Shown };
   "time.range": { from: Shown; to: Shown };

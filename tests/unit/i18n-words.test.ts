@@ -2,8 +2,25 @@ import fs from "node:fs";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import deAlerts from "@/i18n/de/alerts.json";
+import deChild from "@/i18n/de/child.json";
+import deConnect from "@/i18n/de/connect.json";
+import deCountries from "@/i18n/de/countries.json";
+import deDevices from "@/i18n/de/devices.json";
+import deErrors from "@/i18n/de/errors.json";
+import deGroups from "@/i18n/de/groups.json";
 import deLengths from "@/i18n/de/lengths.json";
+import deRules from "@/i18n/de/rules.json";
+import deSettings from "@/i18n/de/settings.json";
+import deSetup from "@/i18n/de/setup.json";
+import deShell from "@/i18n/de/shell.json";
+import deTime from "@/i18n/de/time.json";
 import deWaits from "@/i18n/de/waits.json";
+import deMe from "@/i18n/de/me.json";
+import dePhone from "@/i18n/de/phone.json";
+import deSiri from "@/i18n/de/siri.json";
+import deTv from "@/i18n/de/tv.json";
+import deWatch from "@/i18n/de/watch.json";
 import enAlerts from "@/i18n/en/alerts.json";
 import enChild from "@/i18n/en/child.json";
 import enConnect from "@/i18n/en/connect.json";
@@ -31,7 +48,7 @@ import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
 const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, errors: enErrors, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
-const german = { lengths: deLengths, waits: deWaits };
+const german = { alerts: deAlerts, child: deChild, connect: deConnect, countries: deCountries, devices: deDevices, errors: deErrors, groups: deGroups, lengths: deLengths, rules: deRules, settings: deSettings, setup: deSetup, shell: deShell, time: deTime, waits: deWaits, me: deMe, phone: dePhone, siri: deSiri, tv: deTv, watch: deWatch };
 
 /** `t` as a caller without types has it. */
 const loose = (words: Words) => words.t as (key: string, values?: Record<string, unknown>) => string;
@@ -53,8 +70,8 @@ describe("words", () => {
   });
 
   it("reads as English, plurals included, for a language it does not have", () => {
-    // French counts none as one; English words must not.
-    for (const locale of ["fr-FR", "de_AT", "*", ""]) {
+    // Portuguese counts none as one; English words must not.
+    for (const locale of ["pt-BR", "de_AT", "*", ""]) {
       expect(wordsFor(locale).t("lengths.hours", { count: 0 })).toBe("0 hours");
       expect(wordsFor(locale).locale).toBe("en");
     }
@@ -151,16 +168,18 @@ describe("words", () => {
 
 describe("tables", () => {
   it("answers English for a language it does not have or cannot read", () => {
-    for (const locale of ["en", "nl", "fr-CA", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
+    for (const locale of ["en", "nl", "pt-BR", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
       expect(tableFor(locale)).toEqual(english);
-    // Areas the draft has not begun stay English.
-    expect(tableFor("de")).toEqual({ ...english, ...german });
-    expect(tableFor("de-AT")).toEqual({ ...english, ...german });
+    expect(tableFor("de")).toEqual(german);
+    // Areas a draft has not begun stay English.
+    expect(tableFor("de", undefined, { en: english, de: { waits: deWaits } })).toEqual({ ...english, waits: deWaits });
+    // A region with no text of its own, whichever regions have some by now.
+    expect(tableFor("de-AT", undefined, { en: english, de: german })).toEqual(german);
   });
 
   it("holds only the areas asked for", () => {
     expect(tableFor("en", ["time"])).toEqual({ time: enTime });
-    expect(tableFor("de", ["waits", "time"])).toEqual({ waits: deWaits, time: enTime });
+    expect(tableFor("de", ["waits", "time", "phone"])).toEqual({ waits: deWaits, time: deTime, phone: dePhone });
     expect(tableFor("en", [])).toEqual({});
   });
 
@@ -184,14 +203,36 @@ describe("tables", () => {
     expect(fs.readFileSync("src/i18n/layers.ts", "utf8").match(/from "[^"]+"/g)).toEqual(['from "./languages"', 'from "./words"']);
   });
 
-  it("has every English entry in German in the areas it has begun, with the same placeholders", () => {
+  it("has every English entry in German, with the same placeholders", () => {
     const flat = (table: Record<string, Record<string, string>>) =>
       Object.entries(table).flatMap(([area, entries]) =>
-        Object.entries(entries).map(([key, text]) => [`${area}.${key}`, (text.match(/\{\{\w+\}\}/g) ?? []).sort()]),
+        Object.entries(entries).map(([key, text]) => [`${area}.${key}`, [...new Set(text.match(/\{\{\w+\}\}/g))].sort()]),
       );
-    const begun = Object.fromEntries(Object.entries(english).filter(([area]) => area in german));
-    // In any order.
-    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(begun)));
+    // In any order, and as often as the sentence needs: German has more ways to ask Siri.
+    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(english)));
+  });
+});
+
+describe("one o'clock, whose article differs in Spanish and Italian", () => {
+  const said = (locale: string, text: string, time: string): string =>
+    loose(createWords(locale, { waits: { at: text } }))("waits.at", { time });
+
+  it.each([
+    ["es", "Hasta las {{time}}", ["1 PM", "Hasta la 1 PM"], ["1:30 AM", "Hasta la 1:30 AM"], ["01:00", "Hasta la 01:00"]],
+    ["es-MX", "Empieza a las {{time}}.", ["01:45", "Empieza a la 01:45."], ["11:00", "Empieza a las 11:00."], ["10 PM", "Empieza a las 10 PM."], ["13:00", "Empieza a las 13:00."]],
+    ["it", "Fino alle {{time}}", ["1 PM", "Fino all’1 PM"], ["1:30 AM", "Fino all’1:30 AM"], ["01:00", "Fino alle 01:00"], ["11 PM", "Fino alle 11 PM"]],
+    ["it-CH", "Dopo le {{time}}, dalle {{time}}", ["1 PM", "Dopo l’1 PM, dall’1 PM"], ["2 PM", "Dopo le 2 PM, dalle 2 PM"]],
+    ["de", "alle {{time}}", ["1 PM", "alle 1 PM"]],
+  ])("%s: %s", (locale, text, ...cases) => {
+    for (const [time, expected] of cases as string[][]) expect(said(locale, text, time!)).toBe(expected);
+  });
+
+  it("is written the same way for the apps' native text", () => {
+    const patterns = (file: string) => fs.readFileSync(file, "utf8").match(/\\b\S+ \(\?=.*?M\)/g);
+    const web = patterns("src/i18n/words.ts");
+    expect(web).toHaveLength(2);
+    expect(patterns("native/familyfi-words/apple/FFWords.swift")).toEqual(web);
+    expect(patterns("native/familyfi-words/android/FFWords.kt")).toEqual(web);
   });
 });
 

@@ -1,15 +1,15 @@
 package expo.modules.familyfialerts
 
 import android.content.Context
+import android.text.format.DateFormat
 import android.util.Base64
 import com.getfamilyfi.words.FFWords
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import org.json.JSONObject
-import java.text.SimpleDateFormat
+import java.text.DateFormatSymbols
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -84,8 +84,8 @@ object AlertOpener {
     JSONObject(String(cipher.doFinal(sealed, 13, sealed.size - 13), Charsets.UTF_8))
   }.getOrNull()
 
-  /** familyfi `alertText`, in the language of `context`. */
-  fun text(context: Context, kind: String, data: JSONObject, now: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault()): Pair<String, String>? = when (kind) {
+  /** familyfi `alertText`, in the language of `context` and on the phone's clock (`hour12`). */
+  fun text(context: Context, kind: String, data: JSONObject, now: Long = System.currentTimeMillis(), timeZone: TimeZone = TimeZone.getDefault(), hour12: Boolean = deviceHour12(context)): Pair<String, String>? = when (kind) {
     "device.new" -> {
       val count = positive(data.opt("n")) ?: 1
       val name = trimmed(data.opt("h"))
@@ -166,7 +166,7 @@ object AlertOpener {
         title to FFWords.text(context, "alerts.answeredNoBody")
       } else {
         val title = if (by != null) FFWords.text(context, "alerts.answeredYes", by) else FFWords.text(context, "alerts.answeredYesUnnamed")
-        title to (yesText(context, data, now, timeZone) ?: FFWords.text(context, "alerts.answeredYesBody"))
+        title to (yesText(context, data, now, timeZone, hour12) ?: FFWords.text(context, "alerts.answeredYesBody"))
       }
     }
     "sync.down" -> FFWords.text(context, "alerts.gatewayDown") to FFWords.text(context, "alerts.gatewayDownBody")
@@ -179,10 +179,10 @@ object AlertOpener {
    * older server, or one that couldn't tell), or its end is past or a week or more away. Android
    * blocks no apps itself, so it never sends the child to the app to use them.
    */
-  fun yesText(context: Context, data: JSONObject, now: Long, timeZone: TimeZone): String? {
+  fun yesText(context: Context, data: JSONObject, now: Long, timeZone: TimeZone, hour12: Boolean): String? {
     val end = data.opt("u")
     // JSON's null is a yes with no end, not a missing one.
-    val until = if (end === JSONObject.NULL) null else untilText(context, ((end as? Number) ?: return null).toLong() * 1000, now, timeZone) ?: return null
+    val until = if (end === JSONObject.NULL) null else untilText(context, ((end as? Number) ?: return null).toLong() * 1000, now, timeZone, hour12) ?: return null
     val thing = trimmed(data.opt("t"))
     val rule = trimmed(data.opt("r"))
     return when {
@@ -198,10 +198,10 @@ object AlertOpener {
   }
 
   /**
-   * familyfi `untilText`: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday at 5:00 PM".
-   * The clock and the weekday are English's, on a 24-hour phone too.
+   * familyfi `untilText`: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday at 5:00 PM",
+   * or "bis Montag um 17:00": the weekday in the text's language, the time on the phone's clock.
    */
-  fun untilText(context: Context, until: Long, now: Long, timeZone: TimeZone): String? {
+  fun untilText(context: Context, until: Long, now: Long, timeZone: TimeZone, hour12: Boolean = deviceHour12(context)): String? {
     if (until <= now) return null
     // The calendar day in the zone, counted in UTC so a clock change never shortens one.
     fun day(at: Long): Long {
@@ -212,16 +212,28 @@ object AlertOpener {
         timeInMillis / 86_400_000L
       }
     }
-    fun format(pattern: String) = SimpleDateFormat(pattern, Locale.US).apply { this.timeZone = timeZone }.format(Date(until))
     val ahead = day(until) - day(now)
     if (ahead > 6) return null
-    // A plain space before AM or PM, whatever this Android's locale data puts there.
-    val time = format("h:mm a").replace('\u202F', ' ').replace('\u00A0', ' ')
+    val local = Calendar.getInstance(timeZone, Locale.US).apply { timeInMillis = until }
+    val time = clockText(context, local.get(Calendar.HOUR_OF_DAY), local.get(Calendar.MINUTE), hour12)
     return when (ahead) {
       0L -> FFWords.text(context, "alerts.untilToday", time)
       1L -> FFWords.text(context, "alerts.untilTomorrow", time)
-      else -> FFWords.text(context, "alerts.untilWeekday", format("EEEE"), time) // not shown: a date's pattern
+      else -> {
+        val weekdays = DateFormatSymbols.getInstance(Locale.forLanguageTag(FFWords.language(context))).weekdays
+        FFWords.text(context, "alerts.untilWeekday", weekdays[local.get(Calendar.DAY_OF_WEEK)], time)
+      }
     }
+  }
+
+  /** Whether the phone writes times as "9:00 PM": its own setting, whatever its language. */
+  private fun deviceHour12(context: Context): Boolean = !DateFormat.is24HourFormat(context)
+
+  /** familyfi `formatClock`: "9:30 PM", or "21:30" on a 24-hour clock. */
+  private fun clockText(context: Context, hour: Int, minute: Int, hour12: Boolean): String {
+    val minutes = minute.toString().padStart(2, '0')
+    if (!hour12) return "${hour.toString().padStart(2, '0')}:$minutes"
+    return FFWords.text(context, if (hour >= 12) "time.pm" else "time.am", "${if (hour % 12 == 0) 12 else hour % 12}:$minutes")
   }
 
   /** "Emma asked to unblock TV for 2 hours", or to be unblocked with no Thing named. */

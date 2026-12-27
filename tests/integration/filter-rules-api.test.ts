@@ -5,6 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
 import { ENGLISH } from "@/i18n/english";
+import { wordsFor } from "@/i18n/tables";
+import type { Words } from "@/i18n/words";
 import { prisma } from "@/server/db";
 import { deleteGroup, updateGroup } from "@/server/groups";
 import { ruleFilterValues } from "@/server/plugin-values";
@@ -122,6 +124,19 @@ describe("filter rules", () => {
     expect(matches).toHaveLength(30);
     expect(ids(found.offer.items)).toContain("DPI_APP_30039");
     expect((await plan({ ...draft, search: "no such thing" })).offer.items).toHaveLength(quiet.offer.items.length);
+  });
+
+  it("finds UniFi's Adult category by the name the reader sees, or by UniFi's", async () => {
+    client.state.dpiCategories.push({ id: 22, name: "Adult" }, { id: 40, name: "Rotary clubs" });
+    const draft = { name: "Sites", groupIds: [(await child()).id], mode: "always" as const, filterValues: {} };
+    const search = async (typed: string, words: Words) =>
+      (await planRule({ ...draft, search: typed }, words)).offer.items.filter((item) => ["DPI_CATEGORY_22", "DPI_CATEGORY_40"].includes(item.id)).map((item) => item.name);
+    const german = wordsFor("de", false);
+    expect(await search("EROT", german)).toEqual(["Erotik"]);
+    expect(await search("adult", german)).toEqual(["Erotik"]);
+    expect(await search("rot", german)).toEqual(["Erotik", "Rotary clubs"]);
+    expect(await search("adult", ENGLISH)).toEqual(["Adult"]);
+    expect(await search("erot", ENGLISH)).toEqual([]);
   });
 
   it("a filter rule with nothing turned on is refused", async () => {

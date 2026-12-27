@@ -17,12 +17,18 @@ scripts/
 │                      the migration upgrade check, mutation helpers, runner-cleanup and its docker-lock,
 │                      promotion and failed-release helpers
 ├── release.sh         checks and tests, then build, push and publish a release from this machine
-├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads
+├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads,
+│                      Siri's phrases among them, and FFKnownNames in Swift and Kotlin
 │                      (`pnpm run i18n` for this repository's; `--check` fails when one is stale)
 ├── i18n/values.mjs    write src/i18n/values.ts, the type of the values each entry takes (`pnpm run i18n`)
 ├── i18n/known-names.mjs  write src/i18n/known-names.json, FamilyFi's own rule names in every language (`pnpm run i18n`)
+├── i18n/countries.mjs  write a language's src/i18n/<language>/countries.json, the name of every country
+│                      (`node scripts/i18n/countries.mjs de`), from Node's own list
+├── i18n/vectors.mjs   write a language's examples in tests/fixtures/*-vectors.json, which the apps are tested against
+│                      (`node scripts/i18n/vectors.mjs fr`), for the cases German has
 ├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`),
 │                      or on text left in an app's moved files (`--root`, `--moved`);
+│                      `--text` checks src/i18n alone and needs nothing installed;
 │                      `pnpm run i18n:accept <language> <key>...` records that those translations are
 │                      current (name the keys; with none it accepts them all)
 ├── doh-probe.mjs      ask a DNS-over-HTTPS endpoint which transports it actually serves

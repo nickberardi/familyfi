@@ -8,10 +8,15 @@ import type { Words } from "@/i18n/words";
 
 import { familyfiMode } from "./env";
 
-/** The language to answer a web request in, from its `Accept-Language`. Draft languages are offered only in development. */
-export function localeFor(acceptLanguage: string | null, source: Record<string, string | undefined> = process.env): string {
+/** The languages this server answers in. Draft languages are offered only in development. */
+export function languagesOffered(source: Record<string, string | undefined> = process.env): string[] {
   const mode = familyfiMode(source);
-  const tag = chooseLocale(parseAcceptLanguage(acceptLanguage), offeredLanguages(mode === "dev" || mode === "test"));
+  return offeredLanguages(mode === "dev" || mode === "test");
+}
+
+/** The language to answer a web request in, from its `Accept-Language`. */
+export function localeFor(acceptLanguage: string | null, source: Record<string, string | undefined> = process.env): string {
+  const tag = chooseLocale(parseAcceptLanguage(acceptLanguage), languagesOffered(source));
   return isTag(tag) ? tag : tag.split("-")[0]!;
 }
 
@@ -43,5 +48,6 @@ export function wordsForRequest(request: Request): Words {
  * for each request, and never kept: the next one may be someone else's. A Client Component uses `useWords()`.
  */
 export async function serverWords(): Promise<Words> {
-  return wordsFor(localeFor((await headers()).get("accept-language")));
+  const locale = localeFor((await headers()).get("accept-language"));
+  return wordsFor(locale, prefersHour12(locale));
 }

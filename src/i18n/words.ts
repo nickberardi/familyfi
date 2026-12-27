@@ -29,6 +29,17 @@ export type Words = {
   t: <Key extends WordKey>(key: Key, ...values: ValuesOf<Key>) => string;
 };
 
+/**
+ * One o'clock takes another article than the other hours in Spanish ("a la 1 PM", "a las 2 PM") and
+ * Italian ("all’1 PM", "alle 2 PM"), and an entry can't know the hour it is given. So entries are
+ * written for the other hours, and the text is put right once its time is in it. FFWords.swift and
+ * FFWords.kt do the same for the apps' native text.
+ */
+const ONE_OCLOCK: Record<string, [pattern: RegExp, article: string]> = {
+  es: [/\blas (?=0?1(:[0-5][0-9]| [AP]M))/g, "la "],
+  it: [/\b(al|dal|del)?le (?=1(:[0-5][0-9])? [AP]M)/g, "$1l’"],
+};
+
 export function createWords(locale: string, table: Table, hour12 = true): Words {
   // "" and "*" name no language (a request that states none or takes any), so they are read as English.
   if (locale === "" || locale === "*") return createWords("en", table, hour12);
@@ -45,8 +56,13 @@ export function createWords(locale: string, table: Table, hour12 = true): Words 
   // Under i18next's own spelling of the tag (`de-at` is `de-AT`, `en-GB-oed` is `en-GB-oxendict`),
   // which is where it looks.
   instance.addResourceBundle(instance.languages[0]!, "translation", table);
+  const oneOClock = ONE_OCLOCK[instance.languages[0]!.split("-")[0]!];
   // What it is called with is checked by its type in `Words`.
   const t = (key: string, values?: Record<string, unknown>): string => {
+    const text = filled(key, values);
+    return oneOClock && values ? text.replace(...oneOClock) : text;
+  };
+  const filled = (key: string, values?: Record<string, unknown>): string => {
     if (!strict) return instance.t(key, { ...values });
     if (!instance.exists(key, { ...values })) throw new Error(`${key} has no ${locale} text, or was given no count`);
     const missingInterpolationHandler = (_text: string, match: RegExpExecArray) => {

@@ -174,4 +174,33 @@
   <string name="familyfi_alerts_cardYesLiftsRule">Yes lifts the rule on %1$s until %2$s.</string>
   <string name="familyfi_alerts_cardYesLiftsRuleFor">Yes lifts the rule for %1$s until %2$s.</string>
   <string name="familyfi_alerts_cardYesLiftsRuleForUnnamed">Yes lifts the rule for your child until %1$s.</string>
+  <string name="familyfi_time_am">%1$s AM</string>
+  <string name="familyfi_time_pm">%1$s PM</string>
+  <string name="familyfi_time_range">%1$s–%2$s</string>
+  <string name="familyfi_time_noon">Noon</string>
+  <string name="familyfi_time_today">today</string>
+  <string name="familyfi_time_tomorrow">tomorrow</string>
+  <string name="familyfi_time_everyDay">Every day</string>
+  <string name="familyfi_time_daily">Daily</string>
+  <string name="familyfi_time_weekdays">Weekdays</string>
+  <string name="familyfi_time_weekends">Weekends</string>
+  <string name="familyfi_time_listAnd">%1$s and %2$s</string>
+  <string name="familyfi_time_listOr">%1$s or %2$s</string>
+  <plurals name="familyfi_time_listMore">
+    <item quantity="one">%1$d more</item>
+    <item quantity="other">%1$d more</item>
+  </plurals>
+  <string name="familyfi_time_justNow">just now</string>
+  <plurals name="familyfi_time_minutesAgo">
+    <item quantity="one">%1$dm ago</item>
+    <item quantity="other">%1$dm ago</item>
+  </plurals>
+  <plurals name="familyfi_time_hoursAgo">
+    <item quantity="one">%1$dh ago</item>
+    <item quantity="other">%1$dh ago</item>
+  </plurals>
+  <plurals name="familyfi_time_daysAgo">
+    <item quantity="one">%1$dd ago</item>
+    <item quantity="other">%1$dd ago</item>
+  </plurals>
 </resources>

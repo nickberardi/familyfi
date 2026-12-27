@@ -887,6 +887,12 @@
         "contracts"
       ]
     },
+    "tests/integration/german-answers.test.ts": {
+      "categories": [
+        "sync",
+        "contracts"
+      ]
+    },
     "tests/integration/response-language.test.ts": {
       "categories": [
         "contracts"
@@ -1842,6 +1848,12 @@
         "display"
       ]
     },
+    "tests/unit/translation-help.test.ts": {
+      "categories": [
+        "settings",
+        "display"
+      ]
+    },
     "tests/unit/words-settings.test.ts": {
       "categories": [
         "display"
@@ -1875,6 +1887,16 @@
       ]
     },
     "tests/unit/i18n-message.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-address.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
+    "tests/unit/i18n-german.test.ts": {
       "categories": [
         "display"
       ]
@@ -2009,6 +2031,12 @@
         "sync",
         "rules",
         "settings"
+      ]
+    },
+    "tests/unit/companion-request.test.ts": {
+      "categories": [
+        "sessions",
+        "contracts"
       ]
     }
   }

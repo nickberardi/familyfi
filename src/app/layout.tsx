@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ApiWords } from "@/components/ApiWords";
@@ -10,7 +9,7 @@ import { ReactNativeWebStyles } from "@/components/ReactNativeWebStyles";
 import { WEB_AREAS } from "@/i18n/areas";
 import { tableFor } from "@/i18n/tables";
 import { WordsProvider } from "@/i18n/WordsProvider";
-import { localeFor, serverWords } from "@/server/language";
+import { serverWords } from "@/server/language";
 /*
  * Phosphor Regular, the product's one icon set, imported from the package rather
  * than the CDN the design sketched it against: a household gateway should not make
@@ -38,7 +37,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "FamilyFi", // not shown: the product's name
     description: t("shell.description"),
-    manifest: "/manifest.webmanifest",
     icons: { icon: "/brand/app-icon.png", apple: "/brand/app-icon.png" },
     appleWebApp: { capable: true, title: "FamilyFi" }, // not shown: the product's name
   };
@@ -55,11 +53,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = localeFor((await headers()).get("accept-language"));
+  // The browser draws on the clock worked out here, never its own, so its first draw is the server's.
+  const { locale, hour12 } = await serverWords();
   return (
     <html lang={locale} className={`${inter.variable} ${jetBrainsMono.variable}`}>
       <body>
-        <WordsProvider locale={locale} table={tableFor(locale, WEB_AREAS)}>
+        <WordsProvider locale={locale} table={tableFor(locale, WEB_AREAS)} hour12={hour12}>
           <ApiWords />
           <DemoBanner />
           <ReactNativeWebStyles>{children}</ReactNativeWebStyles>

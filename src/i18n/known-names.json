@@ -1,26 +1,53 @@
 {
   "childrensBedtime": [
-    "Children’s bedtime"
+    "Children’s bedtime",
+    "Schlafenszeit der Kinder",
+    "Coucher des enfants",
+    "Hora de dormir de los niños",
+    "Ora di dormire dei bambini"
   ],
   "teensBedtime": [
-    "Teens’ bedtime"
+    "Teens’ bedtime",
+    "Schlafenszeit der Teenager",
+    "Coucher des ados",
+    "Hora de dormir de los adolescentes",
+    "Ora di dormire degli adolescenti"
   ],
   "bedtime": [
-    "Bedtime"
+    "Bedtime",
+    "Schlafenszeit",
+    "Heure du coucher",
+    "Hora de dormir",
+    "Ora di dormire"
   ],
   "homework": [
-    "Homework"
+    "Homework",
+    "Hausaufgaben",
+    "Devoirs",
+    "Tarea",
+    "Compiti"
   ],
   "homeworkTime": [
     "Homework time"
   ],
   "dinner": [
-    "Dinner"
+    "Dinner",
+    "Abendessen",
+    "Repas du soir",
+    "Cena"
   ],
   "schoolMornings": [
-    "School mornings"
+    "School mornings",
+    "Morgens vor der Schule",
+    "Matins d’école",
+    "Mañanas de clase",
+    "Mattine di scuola"
   ],
   "schoolNights": [
-    "School nights"
+    "School nights",
+    "Abends vor Schultagen",
+    "Veilles d’école",
+    "Noches antes de clase",
+    "Sere prima della scuola"
   ]
 }
