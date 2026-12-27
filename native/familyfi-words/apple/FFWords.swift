@@ -17,6 +17,18 @@ enum FFWords {
   /// The text of `key` ("lengths.hours") with its values in order, the count first. A key the catalog
   /// lacks is returned as it is.
   static func text(_ key: String, _ values: CVarArg...) -> String {
+    let text = filled(key, values)
+    guard !values.isEmpty, let (pattern, article) = oneOClock[locale.language.languageCode?.identifier ?? ""] else { return text }
+    return text.replacingOccurrences(of: pattern, with: article, options: .regularExpression)
+  }
+
+  /// One o'clock's article in Spanish ("a la 1 PM") and Italian ("all’1 PM"), as `src/i18n/words.ts` explains.
+  private static let oneOClock = [
+    "es": (#"\blas (?=0?1(:[0-5][0-9]| [AP]M))"#, "la "),
+    "it": (#"\b(al|dal|del)?le (?=1(:[0-5][0-9])? [AP]M)"#, "$1l’"),
+  ]
+
+  private static func filled(_ key: String, _ values: [CVarArg]) -> String {
     let text = bundle.localizedString(forKey: key, value: nil, table: "FamilyFiWords")
     if values.isEmpty { return text }
     // A count is written as 64 bits (`%lld`), and an Int on an Apple Watch can be 32.

@@ -270,13 +270,16 @@ describe("translation checks", () => {
     expectOne(root, "de", "waits.off_one", "not in English");
   });
 
-  it("asks a language only for the plural forms of the numbers FamilyFi shows", () => {
+  it("asks a language for every plural form it has", () => {
     const root = copy();
     const languages = [{ tag: "fr", name: "Français", status: "draft" as const }];
     edit(root, "en/a.json", { days_one: "{{count}} day", days_other: "{{count}} days" });
     edit(root, "fr/a.json", { days_one: "{{count}} jour", days_other: "{{count}} jours" });
     accept(root, "fr", [], languages);
-    // French has a form for millions, "many", which may be given but isn't needed.
+    // Millions: "1 000 000 de jours".
+    expect(problems(root, languages)).toEqual([expect.stringMatching(/^fr a\.days: .*plural form.*many/)]);
+    edit(root, "fr/a.json", { days_many: "{{count}} de jours" });
+    accept(root, "fr", [], languages);
     expect(problems(root, languages)).toEqual([]);
   });
 

@@ -56,10 +56,9 @@ const areaOf = (key) => key.slice(0, key.indexOf("."));
 const formKey = (key, form) => (form === "text" ? key : `${key}_${form}`);
 const braced = (names) => names.map((name) => `{{${name}}}`).join(", ");
 
-/** The plural forms a language needs for the counts FamilyFi shows: whole numbers, to a day's minutes. */
+/** Every plural form a language has: French, Spanish and Italian have one for millions. */
 function pluralForms(language) {
-  const rules = new Intl.PluralRules(language);
-  return new Set(Array.from({ length: 1441 }, (_, count) => rules.select(count)));
+  return new Set(new Intl.PluralRules(language).resolvedOptions().pluralCategories);
 }
 
 function fingerprint(forms) {
