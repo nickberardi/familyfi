@@ -3,7 +3,7 @@
 The words FamilyFi uses in Italian, on every screen, in alerts and in what the server says. Read it
 before you add or change an entry in `src/i18n/it/`. The voice is the one in [voice.md](../voice.md).
 There is one Italian for Italy and Switzerland, and a note in a row where a region says it
-differently. Italian is a draft until a release offers it.
+differently.
 
 Each word has its meaning in English (the gloss), one example with its meaning, and what not to use.
 Where two good words compete, the last column says why this one was chosen. **(to confirm)** marks a word
