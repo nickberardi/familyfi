@@ -7,7 +7,6 @@ import {
   DEVICE_FILTERS,
   deviceBulkCopy,
   deviceFilterLabel,
-  deviceGroupLabel,
   deviceGroupOptions,
   deviceJoinedLine,
   deviceRemoveCopy,
@@ -67,7 +66,7 @@ describe("devices in words", () => {
 
   it("shows a name as it was typed, whatever is in it", () => {
     expect(deviceName(device({ name: ODD }), ENGLISH)).toBe(ODD);
-    expect(deviceGroupLabel(device({ name: ODD }), ENGLISH)).toBe(`Group for ${ODD}`);
+    expect(ENGLISH.t("devices.groupFor", { device: ODD })).toBe(`Group for ${ODD}`);
     expect(deviceRemoveCopy(device({ name: ODD }), undefined, ENGLISH).title).toBe(`Remove ${ODD}?`);
     expect(deviceBulkCopy(ENGLISH).put(2, { name: ODD })).toBe(`Put 2 in ${ODD}`);
     expect(assignDevicesCopy({ name: ODD }, ENGLISH).needsTitle).toBe(`${ODD} needs devices`);

@@ -18,7 +18,6 @@ import { domainVerdict, effectiveCheck, type UpstreamCheckRow } from "@/lib/upst
 import { answered } from "../helpers/answered";
 import { authFromLogin, request } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
-import { ENGLISH } from "@/i18n/english";
 import { normalizeDomains } from "@/server/upstream-categories";
 
 // The real one, unless a test makes it fail.
@@ -57,7 +56,7 @@ type PublicCategory = {
 const json = { "content-type": "application/json" };
 
 async function categories() {
-  const response = await answered("GET /api/v1/upstream/categories", async () => ({ categories: await listUpstreamCategories(ENGLISH) }));
+  const response = await answered("GET /api/v1/upstream/categories", async () => ({ categories: await listUpstreamCategories() }));
   expect(response.status).toBe(200);
   return ((await response.json()) as { categories: PublicCategory[] }).categories;
 }
@@ -72,13 +71,13 @@ async function bySlug(slug: string) {
 /** Creates a category. A body the request schema refuses goes through the route, whose refusal that is. */
 async function createCategory(body: Record<string, unknown>) {
   const parsed = UpstreamCategoryCreateBody.safeParse(body);
-  if (parsed.success) return answered("POST /api/v1/upstream/categories", async () => ({ category: await createUpstreamCategory(parsed.data, ENGLISH) }), 201);
+  if (parsed.success) return answered("POST /api/v1/upstream/categories", async () => ({ category: await createUpstreamCategory(parsed.data) }), 201);
   return createCategoryRoute(request("/api/v1/upstream/categories", { method: "POST", auth: await signedIn(), headers: json, body: JSON.stringify(body) }));
 }
 
 async function patch(id: string, body: Record<string, unknown>) {
   const parsed = UpstreamCategoryUpdateBody.safeParse(body);
-  if (parsed.success) return answered("PATCH /api/v1/upstream/categories/{id}", () => updateUpstreamCategory(id, parsed.data, ENGLISH));
+  if (parsed.success) return answered("PATCH /api/v1/upstream/categories/{id}", () => updateUpstreamCategory(id, parsed.data));
   return patchCategoryRoute(request(`/api/v1/upstream/categories/${id}`, { method: "PATCH", auth: await signedIn(), headers: json, body: JSON.stringify(body) }), {
     params: Promise.resolve({ id }),
   });

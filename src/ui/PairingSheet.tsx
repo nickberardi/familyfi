@@ -8,7 +8,6 @@ import { countdown, transportLabel } from "@/lib/connection-routes";
 import { isPrivateMac, privateAddressCopy } from "@/lib/checkup";
 import { deviceName } from "@/lib/device-assign";
 import { meNetworkCopy } from "@/lib/paired-app";
-import { expiresLine } from "@/lib/pair-device";
 import { PAIRING_LINK_LABEL, PAIRING_LINK_NOTE, pairingLink, pairingLinkAllowed, runsFamilyFiApp } from "@/lib/pairing-link";
 
 import { Alert } from "./Alert";
@@ -250,7 +249,7 @@ export function PairingBody({ pairing }: { pairing: Pairing }) {
             ) : null}
           </View>
           <Text style={[text(14, 20, "muted"), styles.center]} testID="pairing-countdown">
-            {pairing.expired ? copy.expiredLine : expiresLine(countdown(new Date(issued.expiresAt).getTime() - pairing.now), words)}
+            {pairing.expired ? copy.expiredLine : words.t("connect.codeExpiresIn", { time: countdown(new Date(issued.expiresAt).getTime() - pairing.now) })}
           </Text>
           <CopyRow label={copy.codeLabel} name={copy.copyCodeLabel} value={issued.code} copyLabel={copy.copy} copiedLabel={copy.copied} />
           {/* The link opens the parent's FamilyFi app, never FamilyFi Me. */}

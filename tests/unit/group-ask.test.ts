@@ -121,7 +121,7 @@ describe("a child's ask, as a parent answers it", () => {
     const timed: GroupAsk = { ...pauseAsk, minutes: 30 };
     // Blocked until 12:39 AM by a parent: a yes for 30 minutes blocks again at 11 PM.
     const paused = { ...emma(timed), suspension: { active: true, until: "2026-11-17T05:39:00Z", by: null } } as Group;
-    expect(groupAskLine(paused, [], NOW, ENGLISH)).toBe("Asked to be unpaused for 30 minutes");
+    expect(groupAskLine(paused, [], NOW, ENGLISH)).toBe("Asked to be unblocked for 30 minutes");
     const [allow, unblock] = askSheetChoices(timed, [], TZ, NOW, 30, paused, undefined, ENGLISH);
     expect(allow).toMatchObject({ label: "Allow 30 minutes", note: "blocks again at 11:00 PM", request: { kind: "unblockFor", run: "unblockNow", minutes: 30 } });
     expect(unblock).toMatchObject({ label: "Unblock", note: "ends the block now" });

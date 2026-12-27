@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { remoteStatus, routeTrust, transportLabel } from "@/lib/connection-routes";
-import { agentList, agentPageCopy, canRepair, deviceFilterCopy, isApp, isAppControls, mePhones, pairCopy, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, showAllLabel, splitPhones } from "@/lib/pair-device";
+import { agentList, agentPageCopy, canRepair, deviceFilterCopy, isApp, isAppControls, mePhones, pairCopy, pairDeviceList, PHONES_SHOWN, phoneLines, revokedToggleLabel, splitPhones } from "@/lib/pair-device";
 import type { ConnectionRoute, PairedPhone, RemoteAccess } from "@/lib/types";
 
 import { Marked, VALUE } from "./Marked";
@@ -193,7 +193,7 @@ export function PairedDevicesCard({
       )}
       {active.length > PHONES_SHOWN ? (
         <Pressable role="button" onPress={() => setShowAll((value) => !value)} style={[styles.listButton, rule]} testID="phones-show-all">
-          <Text style={[text(14, 20, "accent"), styles.bold]}>{showAll ? copy.showRecent : agents ? agentCopy.showAll(active.length) : showAllLabel(active.length, words)}</Text>
+          <Text style={[text(14, 20, "accent"), styles.bold]}>{showAll ? copy.showRecent : agents ? agentCopy.showAll(active.length) : words.t("connect.showAllDevices", { count: active.length })}</Text>
         </Pressable>
       ) : null}
       {revoked.length ? (

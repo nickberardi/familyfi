@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
-import { alertActions, alertFallbackText, alertKindLabels, alertsCardCopy, alertText, meAlertFallbackText } from "@/lib/alert-copy";
+import { alertActions, alertKindLabels, alertsCardCopy, alertText } from "@/lib/alert-copy";
 import { ALERT_KINDS, isAlertKind } from "@/lib/alert-kinds";
 
 describe("alert copy", () => {
@@ -19,7 +19,7 @@ describe("alert copy", () => {
   });
 
   it("says who asked for more time, and for what", () => {
-    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause" }, ENGLISH)).toEqual({ title: "Sam asked to be unpaused", body: "Open FamilyFi to answer." });
+    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause" }, ENGLISH)).toEqual({ title: "Sam asked to be unblocked", body: "Open FamilyFi to answer." });
     expect(alertText("ask.new", { g: "g1", n: "Sam", a: "rule", r: "Bedtime", m: 30 }, ENGLISH)).toEqual({
       title: "Sam asked for more time",
       body: "30 minutes off Bedtime.",
@@ -30,7 +30,7 @@ describe("alert copy", () => {
     expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "pause" }, ENGLISH)).toEqual({ title: "Cassie asked to unblock TV", body: "Open FamilyFi to answer." });
     // An ask to unblock for a length says how long.
     expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "pause", m: 120 }, ENGLISH)?.title).toBe("Cassie asked to unblock TV for 2 hours");
-    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause", m: 30 }, ENGLISH)?.title).toBe("Sam asked to be unpaused for 30 minutes");
+    expect(alertText("ask.new", { g: "g1", n: "Sam", a: "pause", m: 30 }, ENGLISH)?.title).toBe("Sam asked to be unblocked for 30 minutes");
     expect(alertText("ask.new", { g: "tv", n: "Cassie", t: "TV", a: "rule", r: "TV downtime", m: 30 }, ENGLISH)).toEqual({ title: "Cassie asked for more time on TV", body: "30 minutes off TV downtime." });
     // Data a reader cannot use still makes a sentence.
     expect(alertText("ask.new", { a: "rule", m: "lots" }, ENGLISH)).toEqual({ title: "Your child asked for more time", body: "Open FamilyFi to answer." });
@@ -84,7 +84,7 @@ describe("alert copy", () => {
   });
 
   it("says Unassigned to parents, never quarantined", () => {
-    const words = JSON.stringify([alertFallbackText(ENGLISH), meAlertFallbackText(ENGLISH), alertActions(ENGLISH), alertKindLabels(ENGLISH), alertsCardCopy(ENGLISH), ...ALERT_KINDS.map((kind) => alertText(kind, { n: 2 }, ENGLISH))]);
+    const words = JSON.stringify([ENGLISH.t("alerts.fallback"), ENGLISH.t("alerts.fallbackMe"), alertActions(ENGLISH), alertKindLabels(ENGLISH), alertsCardCopy(ENGLISH), ...ALERT_KINDS.map((kind) => alertText(kind, { n: 2 }, ENGLISH))]);
     expect(words.toLowerCase()).not.toContain("quarantin");
   });
 });

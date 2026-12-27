@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
-import { checkedAgo, formatLoad, formatPercent, formatUptime, loadTone, requestFigures, requestWindow, splitDevices } from "@/lib/diagnostics-copy";
+import { checkedAgo, formatLoad, formatPercent, formatUptime, loadTone, requestFigures, splitDevices } from "@/lib/diagnostics-copy";
 import type { GatewayDeviceHealth } from "@/lib/types";
 
 const device: GatewayDeviceHealth = {
@@ -63,6 +63,6 @@ describe("diagnostics copy", () => {
       { value: "1", label: "failed" },
     ]);
     expect(requestFigures({ ...requests, total: 1 }, ENGLISH)[0]).toEqual({ value: "1", label: "request" });
-    expect(requestWindow(requests, ENGLISH)).toBe("Last 5 min");
+    expect(ENGLISH.t("settings.diagnosticsWindow", { minutes: requests.windowSec / 60 })).toBe("Last 5 min");
   });
 });

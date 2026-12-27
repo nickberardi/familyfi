@@ -6,7 +6,6 @@ import { withCardStatus, wantsCardStatus } from "@/server/group-card-status";
 import { createGroup, listGroups } from "@/server/groups";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { jsonError, jsonText, jsonWithETag } from "@/server/http";
-import { wordsForRequest } from "@/server/language";
 
 const Create = z.object({
   kind: z.enum(["family", "things"]),
@@ -19,7 +18,7 @@ export async function GET(request: Request) {
   return withSession(request, async (session) => {
     if (!isGroupDevice(session.device)) {
       const groups = await listGroups();
-      return jsonWithETag(request, { groups: wantsCardStatus(request) ? await withCardStatus(groups, wordsForRequest(request)) : groups });
+      return jsonWithETag(request, { groups: wantsCardStatus(request) ? await withCardStatus(groups) : groups });
     }
     // A child's phone (FamilyFi Me) reads its own group first, then the Things shared with children.
     const own = session.device.groupId;

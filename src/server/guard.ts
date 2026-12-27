@@ -6,6 +6,7 @@ import { withChangeActor } from "./changes";
 import { demoLocked } from "./demo";
 import { isHomeAssistant } from "./device-scope";
 import { jsonCaughtError, jsonError } from "./http";
+import { withRequestWords } from "./language";
 
 export async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
   try {
@@ -47,7 +48,7 @@ async function guarded(request: Request, checks: Checks & Options, handler: Hand
     if (checks.administrator && !isAdministrator(session) && !(checks.homeAssistant && isHomeAssistantSession(session))) return jsonError(request, 403, "administrator_required", say("errors.administratorRequired"));
     const locked = checks.demoLock ? demoLocked() : null;
     if (locked) throw locked;
-    return await withChangeActor({ accountId: session.accountId, deviceId: session.deviceId }, () => handler(session));
+    return await withChangeActor({ accountId: session.accountId, deviceId: session.deviceId }, () => withRequestWords(request, () => handler(session)));
   } catch (error) {
     return jsonCaughtError(request, error);
   }

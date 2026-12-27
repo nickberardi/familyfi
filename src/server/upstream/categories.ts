@@ -1,11 +1,11 @@
 import { UpstreamSource, type UpstreamCategory, type UpstreamDomain } from "@prisma/client";
 import { z } from "zod";
 import { messageText, say } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { prisma } from "../db";
 import { MAX_RULE_DOMAINS } from "@/lib/rules";
 import { enqueueChange } from "../changes";
 import { ApiError } from "../http";
+import { currentWords } from "../language";
 import { errorText } from "../message-error";
 import {
   categoryBlocksWebsites,
@@ -61,23 +61,23 @@ function refusal(error: unknown, code: string) {
   return new ApiError(thrown.status ?? 400, thrown.code ?? code, errorText(error));
 }
 
-export async function listUpstreamCategories(words: Words) {
+export async function listUpstreamCategories() {
   await refreshResolverContexts();
   const categories = await prisma().upstreamCategory.findMany({
     include: WITH_CHILDREN,
     orderBy: [{ source: "asc" }, { label: "asc" }],
   });
-  return categories.map((category) => publicUpstreamCategory(category, words));
+  return categories.map((category) => publicUpstreamCategory(category));
 }
 
-export async function getUpstreamCategory(id: string, words: Words) {
+export async function getUpstreamCategory(id: string) {
   await refreshResolverContexts();
   const category = await prisma().upstreamCategory.findUnique({ where: { id }, include: WITH_CHILDREN });
   if (!category) throw categoryNotFound();
-  return publicUpstreamCategory(category, words);
+  return publicUpstreamCategory(category);
 }
 
-export async function createUpstreamCategory(input: { label: string; monogram?: string; domains?: string[]; enabled?: boolean }, words: Words) {
+export async function createUpstreamCategory(input: { label: string; monogram?: string; domains?: string[]; enabled?: boolean }) {
   let slug: string;
   let domains: string[];
   try {
@@ -106,7 +106,7 @@ export async function createUpstreamCategory(input: { label: string; monogram?: 
     });
   });
   if (!category) throw new ApiError(409, "slug_taken", say("errors.categoryNameTaken"));
-  return publicUpstreamCategory(category, words);
+  return publicUpstreamCategory(category);
 }
 
 /**
@@ -118,7 +118,6 @@ export async function createUpstreamCategory(input: { label: string; monogram?: 
 export async function updateUpstreamCategory(
   id: string,
   input: { label?: string; monogram?: string; enabled?: boolean; domains?: string[]; blockedWebsites?: string[] },
-  words: Words,
 ) {
   const existing = await prisma().upstreamCategory.findUnique({ where: { id }, include: WITH_CHILDREN });
   if (!existing) throw categoryNotFound();
@@ -204,7 +203,7 @@ export async function updateUpstreamCategory(
   // only a save that changes which of them are active and on enqueues a change.
   const blockedAfter = blockedDomains(category);
   const change = blockedBefore.join() !== blockedAfter.join() ? await enqueueChange("category") : undefined;
-  return { category: publicUpstreamCategory(category, words), ...(change ? { change } : {}) };
+  return { category: publicUpstreamCategory(category), ...(change ? { change } : {}) };
 }
 
 /** The category's active domains whose Block switch is on, sorted; none on a category no rule blocks. */
@@ -233,18 +232,18 @@ export async function deleteUpstreamCategory(id: string) {
  * verdict, including `unknown` when the resolver could not be reached — a failed
  * sweep is a result to show, not a request that errored.
  */
-export async function checkUpstreamCategory(id: string, words: Words) {
+export async function checkUpstreamCategory(id: string) {
   const exists = await prisma().upstreamCategory.findUnique({ where: { id }, select: { id: true } });
   if (!exists) throw categoryNotFound();
 
   await probeCategory(id);
   const category = await prisma().upstreamCategory.findUnique({ where: { id }, include: WITH_CHILDREN });
   if (!category) throw categoryNotFound();
-  return publicUpstreamCategory(category, words);
+  return publicUpstreamCategory(category);
 }
 
 /** Latest verdict per category, without the domain lists. */
-export async function listUpstreamChecks(words: Words) {
+export async function listUpstreamChecks() {
   await refreshResolverContexts();
   const checks = await prisma().upstreamCheck.findMany({
     include: { category: { select: { slug: true, label: true, source: true } } },
@@ -252,7 +251,7 @@ export async function listUpstreamChecks(words: Words) {
   });
   return checks
     .filter((check) => checkIsFresh(check))
-    .map((check) => ({ categoryId: check.categoryId, slug: check.category.slug, label: messageText(categoryLabel(check.category), words), ...publicUpstreamCheck(check, words) }));
+    .map((check) => ({ categoryId: check.categoryId, slug: check.category.slug, label: messageText(categoryLabel(check.category), currentWords()), ...publicUpstreamCheck(check) }));
 }
 
 /** One sweep over every category with checking on. Disabled ones keep their result. */

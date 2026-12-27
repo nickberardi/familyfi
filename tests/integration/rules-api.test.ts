@@ -25,6 +25,7 @@ import { setLockDnsResolverForTests } from "@/server/unifi/lock-dns";
 import type { FirewallPolicy } from "@/server/unifi/types";
 import { answered, documented } from "../helpers/answered";
 import { authFromLogin, request } from "../helpers/http";
+import { inLanguage } from "../helpers/language";
 import { adminSession } from "../helpers/session";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
 import { fixtureUnifiClient, policyMacs } from "../helpers/unifi-world";
@@ -333,13 +334,13 @@ describe("household rules", () => {
 
     // The household's switches decide: another website joins the same policy, and none on removes it.
     const video = await prisma().upstreamCategory.findUniqueOrThrow({ where: { slug: "video" }, include: { domains: true } });
-    await updateUpstreamCategory(video.id, {
+    await inLanguage("en", () => updateUpstreamCategory(video.id, {
       domains: [...video.domains.map((row) => row.domain), "example.com"],
       blockedWebsites: ["peacocktv.com", "example.com"],
-    }, ENGLISH);
+    }));
     await runReconcileOnce();
     expect(ours()[1]!.destination.trafficFilter).toMatchObject({ domainFilter: { domains: ["example.com", "peacocktv.com"] } });
-    await updateUpstreamCategory(video.id, { blockedWebsites: [] }, ENGLISH);
+    await inLanguage("en", () => updateUpstreamCategory(video.id, { blockedWebsites: [] }));
     await runReconcileOnce();
     expect(ours().map((policy) => policy.name)).toEqual(["FamilyFi Streaming TV"]);
   });

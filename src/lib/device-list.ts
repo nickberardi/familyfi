@@ -200,11 +200,6 @@ export function familyfiComputerCopy({ t }: Words) {
   } as const;
 }
 
-/** What a device's group control is called: its group "for" the device. */
-export function deviceGroupLabel(device: Pick<Device, "hostname" | "name" | "mac">, { t }: Words): string {
-  return t("devices.groupFor", { device: knownDeviceName(device) ?? device.mac });
-}
-
 /**
  * What removing a device is called, and the confirmation every client asks. A device that is still
  * connected comes straight back unassigned; only with quarantine on does that leave it offline.

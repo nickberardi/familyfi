@@ -3,7 +3,7 @@ import { prefersHour12 } from "@/i18n/format";
 import { say } from "@/i18n/message";
 import { wordsFor } from "@/i18n/tables";
 import { ApiError, jsonCaughtError, jsonError, jsonText, jsonWithETag } from "@/server/http";
-import { wordsForRequest } from "@/server/language";
+import { currentWords, withRequestWords, wordsForRequest } from "@/server/language";
 
 const ask = (language?: string, path = "/api/v1/groups", headers: Record<string, string> = {}) =>
   new Request(`http://x${path}`, { headers: { ...headers, ...(language ? { "accept-language": language } : {}) } });
@@ -89,6 +89,38 @@ describe("a request's words", () => {
     expect(wordsForRequest(ask()).hour12).toBe(true);
     expect(wordsForRequest(ask("en-GB"))).toMatchObject({ locale: "en-GB", hour12: false });
     expect(wordsForRequest(ask("de"))).toMatchObject({ locale: "de", hour12: false });
+  });
+
+  it("stay each request's own while two are answered at once", async () => {
+    let german!: () => void;
+    let english!: () => void;
+    const germanWaits = new Promise<void>((resolve) => (german = resolve));
+    const englishWaits = new Promise<void>((resolve) => (english = resolve));
+    const read = async (gate: Promise<void>) => {
+      const before = currentWords().locale;
+      await gate;
+      return [before, currentWords().locale, currentWords().t("waits.forHour")];
+    };
+    const answers = [withRequestWords(ask("de"), () => read(germanWaits)), withRequestWords(ask("en-GB"), () => read(englishWaits))];
+    // Each goes on after the other has started, and the second to start finishes first.
+    english();
+    expect(await answers[1]).toEqual(["en-GB", "en-GB", "For an hour"]);
+    german();
+    expect(await answers[0]).toEqual(["de", "de", "Für eine Stunde"]);
+  });
+
+  it("are English for an assistant's request, whatever it asks for", async () => {
+    expect(await withRequestWords(ask("de", "/api/v1/mcp"), async () => currentWords().locale)).toBe("en");
+  });
+
+  it("can't be read outside a request; production logs that and writes English", async () => {
+    expect(() => currentWords()).toThrow("currentWords() was called outside a request");
+    await withRequestWords(ask("de"), async () => undefined);
+    expect(() => currentWords()).toThrow("currentWords() was called outside a request");
+    vi.stubEnv("NODE_ENV", "production");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(currentWords().locale).toBe("en");
+    expect(logged).toHaveBeenCalledOnce();
   });
 
   it("are made once for each language, whatever regions requests name", () => {

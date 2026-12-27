@@ -3,7 +3,7 @@
 import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
-import { noRulesFor, rulesCopy, rulesScopeHref, unruledLine } from "@/lib/rule-list";
+import { noRulesFor, rulesCopy, rulesScopeHref } from "@/lib/rule-list";
 import type { Group } from "@/lib/types";
 
 import { FilterChips } from "./FilterChips";
@@ -45,7 +45,7 @@ export function UnruledNote({ names }: { names: string[] }) {
   const ui = useUI();
   return (
     <View style={[styles.card, styles.unruled, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]}>
-      <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink") }]}>{unruledLine(names, words)}</Text>
+      <Text style={[styles.body, { fontFamily: ui.font, color: ui.color("ink") }]}>{words.t("rules.unruled", { names: names.join(", "), count: names.length })}</Text>
       <ui.Link href="/rules/new">
         <Text style={[styles.body, { fontFamily: ui.font, fontWeight: "600", color: ui.color("accent") }]}>{rulesCopy(words).newRule}</Text>
       </ui.Link>
