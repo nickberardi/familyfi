@@ -65,7 +65,7 @@
   "thingBlockedUntil": "Blocco fino alle {{time}}",
   "thingBlockedBy": "Blocco deciso da {{name}}",
   "thingBlockedAgain": "Blocco di nuovo attivo",
-  "thingBlockedAgainAt": "Blocco di nuovo attivo dalle {{time}}.",
+  "thingBlockedAgainAt": "Il blocco riprende alle {{time}}.",
   "thingAsk": "Chiedi di sbloccare",
   "thingAskWaiting": "Hai chiesto alle {{time}} di togliere il blocco. In attesa di una risposta.",
   "thingIsBlocked": "Il blocco è attivo.",
