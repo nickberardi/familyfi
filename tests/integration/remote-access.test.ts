@@ -537,8 +537,7 @@ describe("remote access", () => {
     await prisma().household.update({ where: { id: "default" }, data: { remoteEndpointId: domain.id } });
     await resumeRemoteAccess();
     expect(await state()).toMatchObject({ status: "error", error: "Cloudflare Automatic isn't set up. Sign in to Cloudflare again." });
-    // Through the route, in German, which is still a draft and so offered outside production.
-    vi.stubEnv("FAMILYFI_MODE", "test");
+    // Through the route, in German.
     const response = await getTunnelRoute(request("/api/v1/connection/tunnel", { auth, headers: { "accept-language": "de" } }));
     vi.unstubAllEnvs();
     expect(((await response.json()) as { tunnel: Tunnel }).tunnel.error).toBe("„Cloudflare automatisch“ ist nicht eingerichtet. Melde dich neu bei Cloudflare an.");

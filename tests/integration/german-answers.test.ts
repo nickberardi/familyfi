@@ -50,7 +50,6 @@ const KEY_REJECTED =
 
 describe("answers to a German reader", () => {
   beforeEach(async () => {
-    // German is still a draft, offered outside production.
     vi.stubEnv("FAMILYFI_MODE", "dev");
     resetDevMockClientForTests();
     await resetDatabase();

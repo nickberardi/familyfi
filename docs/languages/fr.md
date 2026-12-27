@@ -3,7 +3,7 @@
 The words FamilyFi uses in French, on every screen, in alerts and in what the server says. Read it
 before you add or change an entry in `src/i18n/fr/`. The voice is the one in [voice.md](../voice.md).
 There is one French for France, Belgium, Switzerland and Canada, and a note in a row where a region says
-it differently. French is a draft until a release offers it.
+it differently.
 
 Each word has its meaning in English (the gloss), one example with its meaning, and what not to use.
 Where two good words compete, the last column says why this one was chosen. **(to check)** marks a word
@@ -97,8 +97,9 @@ Les filles, Le salon and Télé.
   half of them, and de would need d’. Write "ton {{device}}": "sur ton {{device}}", "de ton {{device}}". An entry with no
   value writes it out: cet iPhone, cet iPad, ce téléphone, cet appareil, cette tablette, ce Mac, cette télé.
   In some entries `{{device}}` is a device's own name. Then the rules for names apply.
-- An app or a website is a name too. "En pause" never agrees, so it is the one thing that may follow "est" after a single
-  app: "YouTube est en pause pour l’instant." (YouTube is off for now.) For a rule: "La règle « {{rule}} » est en pause."
+- An app or a website is a name too. "Indisponible" has one form for both genders, so it may follow "est" after a single
+  app: "YouTube est indisponible pour l’instant." (YouTube is off for now.) "En pause" never agrees either, and is for a
+  rule: "La règle « {{rule}} » est en pause."
 
 ### Badge and status words
 
@@ -125,7 +126,7 @@ These stand alone beside a name, so they never agree with it. Each is a noun, or
 - **Again** is "à nouveau" in a sentence and "Nouveau blocage" or "Nouvelle pause" before a time: "Nouveau blocage à
   20:00." (Blocked again at …)
 - When our own noun is in the sentence, use the adjective and make it agree: "Cette télé est bloquée." (This TV is
-  blocked.), "Tes apps sont en pause." (Your apps are paused.)
+  blocked.), "Tes apps sont bloquées." (Your apps are blocked.)
 
 ### People, without gender
 
@@ -196,7 +197,7 @@ These stand alone beside a name, so they never agree with it. Each is a noun, or
 | Unblock | Débloquer, débloqué, le déblocage. In a question or a notice about a name: lever le blocage | "Lever le blocage pour Emma ?" (Unblock Emma?), "Blocage levé pour Emma jusqu’à 20:00." (Emma unblocked until 8 PM.) | Never with a person as its object: "débloquer Emma" sounds like curing someone, and "Emma débloque" means she talks nonsense. "Lever le blocage" is right whether all internet or one rule was blocking. Not déverrouiller, which is unlocking a phone. |
 | Asked to unblock | demande un déblocage | "Emma demande un déblocage pour Télé pendant 30 minutes" (Emma asked to unblock TV for 30 minutes) | |
 | Pause | Mettre en pause, en pause, la pause | "Internet est en pause pour Emma" (Emma is paused) | "En pause" has one form for everyone. Not suspendre, which is lifting a rule for one group, below. Not "pauser". |
-| Unpause, asked to be unpaused | Mettre fin à la pause, demande la fin de la pause | "Emma demande la fin de la pause" (Emma asked to be unpaused), "Emma demande d’interrompre la pause pendant 30 minutes" (… for 30 minutes) | With a length, not "la fin de la pause pendant …": an end does not last. To a child, say what works: "Internet est de retour." (Your internet is unpaused.), "Tes apps sont de retour." |
+| Blocked, unblocked, asked to be unblocked (a person, or their apps or internet) | With our noun: bloqué, débloqué. With a name: demande un déblocage | "Emma demande un déblocage" (Emma asked to be unblocked), "Emma demande un déblocage pendant 30 minutes" (… for 30 minutes), "Tes apps sont débloquées." (Your apps are unblocked.), "Internet est débloqué." (Your internet is unblocked.) | Not "la fin de la pause" or "en pause": to a child, a pause is only a rule's, and it means the rule is not blocking. |
 | Resume | Reprendre, la reprise. With a rule as object: Rétablir | "Rétablir les règles pour Emma" (Resume Emma) | "Reprendre" alone on a button. Not "Reprendre Emma", which is correcting or taking back a person. |
 | Allow | Autoriser, autorisé | "Autoriser 30 minutes" (Allow 30 minutes) | Apple's word. Not permettre. |
 | Allowance | l’exception | "pauses, exceptions et attribution des appareils" (pauses, allowances and device assignment) | Apple's word on an app request. Not l’autorisation, which is a phone's permission. |
@@ -204,7 +205,7 @@ These stand alone beside a name, so they never agree with it. Each is a noun, or
 | Lift a rule, unblock a rule | Suspendre, la règle est suspendue | "Suspendre la règle « Heure du coucher » pour Emma ?" (Unblock Bedtime for Emma?). In a menu: "Suspendre la règle Vidéo" (Unblock Video) | Always with "la règle", since "Suspendre Vidéo" reads as blocking video. With "pour …" or "jusqu’à …", except in a menu. Not lever, which is only for a block: "lever l’heure du coucher" reads as a joke on getting up. Not débloquer, which would make the rule sound stuck. |
 | Lifts … (what a choice does) | suspend | "Suspend la règle « Devoirs » pour Emma seulement." (Lifts Homework for Emma only.) | Where {{rules}} can be several: "Règles suspendues pour Emma seulement : {{rules}}." |
 | Put a rule back, block a rule again | Rétablir, s’applique à nouveau | "« Heure du coucher » s’applique à nouveau pour Emma." (Bedtime applies to Emma again.) | Not "bloquer la règle", which blocks the rule itself. |
-| Off for now (a rule, said to a child) | ne s’applique pas pour l’instant | "« {{name}} » ne s’applique pas pour l’instant." (… is off for now.) | An app that is off for now is "en pause pour l’instant". |
+| Off for now (a rule, said to a child) | ne s’applique pas pour l’instant | "« {{name}} » ne s’applique pas pour l’instant." (… is off for now.) | An app that is off for now is "indisponible pour l’instant", not "en pause": a rule en pause is one that stops blocking. |
 | Time off a rule | sans la règle « … » | "Emma demande 30 minutes sans la règle « Devoirs »" (Emma asked for 30 minutes off Homework) | Not "sans « Jeux »", which says the child wants no games. |
 | All internet | tout Internet | "Tout Internet · tous les appareils" (All internet · every device) | In a question or a sentence "Internet" alone is enough: "Bloquer Internet pour …". As a choice of what a rule blocks too: the full words are cut off on a phone. |
 | Everything else stays on | Le reste fonctionne. | "Bloque seulement cette catégorie. Le reste fonctionne." (Only this category. Everything else stays on.) | Not "reste allumé". |
@@ -247,6 +248,15 @@ tu: "Bloque Internet pour {{group}} avec {{app}}". A group's phrases name Intern
 | Block button default | Règle du bouton Bloquer | "Règle du bouton Bloquer" | |
 | Website | le site web, le site | "1 site web" (1 website) | |
 | Profile (Screen Time) | le profil | "Le profil bloque ces apps quand une règle est active." (Profiles turn apps off while a rule is on.) | A rule or a profile is "active" while it blocks now, and "activé" when its switch is on. |
+| Routine (the rules and blocks FamilyFi Me keeps on a phone) | la routine | "Ta routine a changé" (Your routine changed) | Not le programme, which is only the day's times. |
+| Didn’t start (a rule on a phone) | n’a pas démarré | "La règle « Devoirs » n’a pas démarré sur {{phone}}" (Homework didn’t start on …) | Not "n’a pas commencé", which sounds like it is still to come. |
+| Filter, filter rule | le filtre, la règle de filtrage | "Filtre · 3 réglages" (Filter · 3 settings) | |
+| Content filtering, filtering service | le filtrage de contenu, le service de filtrage | "Services de filtrage" (Filtering services) | |
+| Basic filtering, Block ads, Safe Search (filters) | Filtrage de base, Blocage des pubs, SafeSearch | "Blocage des pubs" (Block ads) | A filter's name is a noun. Publicités is too long for a label. SafeSearch is Google's word. UniFi's French is to check. |
+| Parental controls, privacy (groups of filters) | Contrôle parental, Vie privée | | |
+| Chat, messaging, instant messengers (filter categories) | Salons de discussion, Tchat, Messageries instantanées | | Tchat stays the word for Messaging, as in the marks. |
+| Not offered by (a filtering service) | Indisponible dans | "Indisponible dans CyberSecure" | Not Non proposé, which agrees. |
+| Carries over (a rule, to another service) | est reprise telle quelle | "Reprise telle quelle." (Carries over.) | |
 | Bedtime | Heure du coucher | "Heure du coucher" | Not Temps d’arrêt, Apple's name for its own feature. |
 | Children's bedtime, teens' bedtime | Coucher des enfants, Coucher des ados | | |
 | Homework, dinner | Devoirs, Repas du soir | | Not Dîner, which is lunch in Belgium, Switzerland and Canada, and not Souper, which sounds old in France. |
@@ -297,6 +307,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Quick tunnel | Quick Tunnel | "via Quick Tunnel" (through Quick tunnel) | A Cloudflare product name. |
 | Watch (a network), manage (a network) | surveiller, gérer | "FamilyFi ne gère pas ce réseau" (this network isn't managed by FamilyFi) | Surveiller only for a network or devices, never for a child. |
 | UniFi policy | la politique UniFi. For a rule's own: l’entrée sur la passerelle | "Chaque créneau est une entrée sur ta passerelle." (Each window is a separate entry on your gateway.) | Not la stratégie, Microsoft's word. UniFi's French is to check. |
+| Firewall policy | la politique de pare-feu | "Politique de pare-feu" | |
 | Hostname, reverse proxy, endpoint | le nom d’hôte, le proxy inverse, l’adresse | "Enregistrer l’adresse" (Save endpoint) | |
 | Self-signed, pinned (a certificate) | autosigné, épinglé | "Certificat épinglé" (Pinned certificate) | |
 | Fingerprint, pin (of a key or certificate) | l’empreinte | "Empreinte de la clé" (Key fingerprint) | |
@@ -323,6 +334,8 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | --- | --- | --- | --- |
 | Pair, paired | associer, associé, l’association | "Associer un appareil" (Pair Device) | Google's word, for phones, TVs and agents alike. Not appairer or coupler. An Apple Watch and its iPhone are "jumelés", Apple's word, only for the pairing Apple does. |
 | Pairing code | le code d’association | "Afficher le code d’association" (Show pairing code) | |
+| Check number | le numéro de contrôle | "La télé affiche-t-elle 4821 ?" (Does the TV show 4821?) | Not le code, which is the pairing code beside it. |
+| Join a home (a TV) | rejoindre un foyer | "Rejoindre ce foyer ?" (Join this home?) | Not cette maison, which is one of several houses. |
 | Set up | configurer, la configuration | "Configurer FamilyFi Me" (Set up FamilyFi Me) | Not paramétrer. |
 | Connect (an agent, Home Assistant) | connecter | "Connecter un agent" (Connect an agent) | |
 | Revoke, unpair (a paired device) | dissocier | "Dissocier cet appareil ?" (Unpair this device?) | Not révoquer, except for an API key in UniFi. Not déconnecter, which is signing out. |
@@ -363,6 +376,9 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | Alert | la notification | "Notifications" (Alerts) | Not l’alerte, which frightens. Apple and Google say notification. |
 | Screen Time | Temps d’écran, no article | "Autorise FamilyFi Me dans Temps d’écran." (Allow FamilyFi Me in Screen Time.) | Apple's own words. |
 | Always allowed, downtime, app limits | Toujours autorisées, Temps d’arrêt, Limites d’app | | Apple's own words. |
+| Family Sharing | le Partage familial | "{{phone}} n’est pas dans ton Partage familial" (… isn’t in your Family Sharing) | Apple's own words. |
+| While Using the App | Lorsque l’app est active | | Apple's own words. |
+| Apps With Screen Time Access | Apps avec accès à Temps d’écran | | Apple's page. **(to check)** |
 | Always work (a child's list of apps) | Toujours utilisables | | Not Fonctionnent toujours, which is too long. |
 | System controls (Siri, Control Center) | les commandes système | | |
 | Shortcuts, Control Center | Raccourcis, Centre de contrôle | | Apple's own words. |

@@ -9,21 +9,15 @@ export type Language = {
   tag: string;
   /** The language's name in itself. */
   name: string;
-  /** A draft is offered only in development. */
-  status: "draft" | "released";
 };
 
 export const LANGUAGES: readonly Language[] = [
-  { tag: "en", name: "English", status: "released" },
-  { tag: "de", name: "Deutsch", status: "draft" },
-  { tag: "fr", name: "Français", status: "draft" },
-  { tag: "es", name: "Español", status: "draft" },
-  { tag: "it", name: "Italiano", status: "draft" },
+  { tag: "en", name: "English" },
+  { tag: "de", name: "Deutsch" },
+  { tag: "fr", name: "Français" },
+  { tag: "es", name: "Español" },
+  { tag: "it", name: "Italiano" },
 ];
-
-export function offeredLanguages(development: boolean): string[] {
-  return LANGUAGES.filter((language) => development || language.status === "released").map((language) => language.tag);
-}
 
 /**
  * A language tag with its usual casing (`de-AT`, `zh-Hant`), or null when it isn't one. Extensions
@@ -46,11 +40,11 @@ export function canonicalTag(tag: string): string | null {
     .join("-");
 }
 
-/** The first preferred tag whose language is offered, keeping its region; otherwise English. */
-export function chooseLocale(preferred: readonly string[], offered: readonly string[]): string {
+/** The first preferred tag whose language FamilyFi has, keeping its region; otherwise English. */
+export function chooseLocale(preferred: readonly string[]): string {
   for (const each of preferred) {
     const tag = canonicalTag(each);
-    if (tag && offered.includes(tag.split("-")[0]!)) return tag;
+    if (tag && LANGUAGES.some((language) => language.tag === tag.split("-")[0])) return tag;
   }
   return "en";
 }

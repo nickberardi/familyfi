@@ -30,8 +30,8 @@ import { TranslationHelpCard } from "@/components/TranslationHelpCard";
 
 const FIELD = "ff-input mt-1 font-normal";
 
-/** Settings. `translationPrompt` is what the corrections card copies; null leaves the card out. */
-export function SettingsPage({ translationPrompt }: { translationPrompt: string | null }) {
+/** Settings. `translationPrompt` is what the corrections card copies. */
+export function SettingsPage({ translationPrompt }: { translationPrompt: string }) {
   return (
     <Suspense fallback={null}>
       <Settings translationPrompt={translationPrompt} />
@@ -39,7 +39,7 @@ export function SettingsPage({ translationPrompt }: { translationPrompt: string 
   );
 }
 
-function Settings({ translationPrompt }: { translationPrompt: string | null }) {
+function Settings({ translationPrompt }: { translationPrompt: string }) {
   const { unifi, household, accounts, groups, mutate, store } = useAppData();
   const words = useWords();
   const COPY = settingsCopy(words);
@@ -196,7 +196,7 @@ function Settings({ translationPrompt }: { translationPrompt: string | null }) {
               {household?.routeLookup !== undefined ? <RouteLookupCard enabled={household.routeLookup} mutate={store.mutate} /> : null}
               <AlertsCard enabled={household?.alertsRelay === true} mutate={store.mutate} disabled={household?.alertsRelay === undefined} />
               {household && household.area !== undefined ? <HouseAreaCard area={household.area} wifiNames={household.wifiNames ?? []} consoleArea={household.consoleArea} consoleLink={unifi?.configured ? (unifi.consoleId ? "cloud" : "local") : undefined} mutate={store.mutate} /> : null}
-              {translationPrompt ? <TranslationHelpCard prompt={translationPrompt} /> : null}
+              <TranslationHelpCard prompt={translationPrompt} />
             </div>
           </div>
         ) : null}

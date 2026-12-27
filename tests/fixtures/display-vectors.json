@@ -33609,7 +33609,7 @@
         "rules": [],
         "now": "2026-11-17T03:30:00Z"
       },
-      "expected": "Asked for 30 minutes"
+      "expected": "Asked for 30 more minutes"
     },
     {
       "fn": "groupAskLine",

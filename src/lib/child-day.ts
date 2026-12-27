@@ -108,22 +108,22 @@ export type DayVoice = {
   pauseWord: string;
   /** "Paused until 5 PM", "Blocked until 5 PM". */
   pausedUntil: (at: string) => string;
-  /** "Paused by Dad", "Blocked by Dad". */
+  /** "Blocked by Dad". */
   pausedBy: (by: string) => string;
   /** "Paused again", "Blocked again". */
   pausedAgain: string;
   /** "Paused again at 9 PM." */
   pausedAgainAt: (at: string) => string;
-  /** "Ask to unpause", "Ask to unblock". */
+  /** "Ask to unblock". */
   endAsk: string;
   endWaiting: (at: string) => string;
   /** The pause ended by a yes; `by` absent when FamilyFi has no person's name. */
   endDone: (by: string | undefined, at: string) => string;
-  /** The sentence for a pause: "Dad paused your apps.", or "Your apps are paused." with no person's name. */
+  /** The sentence for a pause: "Dad blocked your apps.", or "Your apps are blocked." with no person's name. */
   paused: (by: string | undefined) => string;
-  /** The sentence for a pause ended: "Dad unpaused your apps.", or "Your apps are unpaused." with no person's name. */
+  /** The sentence for a pause ended: "Dad unblocked your apps.", or "Your apps are unblocked." with no person's name. */
   unpaused: (by: string | undefined) => string;
-  /** The same as a line on the day, with no person's name: "Your apps are unpaused". */
+  /** The same as a line on the day, with no person's name: "Your apps are unblocked". */
   unpausedLine: string;
 };
 

@@ -158,7 +158,7 @@ describe("native string files", () => {
     });
     const manifest = (filled: object) => path.join(folder({ "i18n.json": { outputs: [{ out: "res", format: "android", areas: ["a"], filled }] } }), "i18n.json");
     const file = (language: string) =>
-      render(manifest({ tile_2: ["a.tile", 2] }), { includeDraft: true, text }).find((each: { file: string }) => each.file.includes(language))!.content;
+      render(manifest({ tile_2: ["a.tile", 2] }), { text }).find((each: { file: string }) => each.file.includes(language))!.content;
     expect(file("values/")).toContain(String.raw`<string name="tile_2">Sam\'s tile 2</string>`);
     expect(file("values-de/")).toContain('<string name="tile_2">Kachel 2</string>');
     for (const filled of [{ tile_2: ["a.tile"] }, { tile_2: ["a.plain", 2] }, { tile_2: ["a.gone", 2] }])
@@ -215,14 +215,12 @@ describe("native string files", () => {
     expect(values).toEqual(["Weg", "Nie", "Later"]);
 
     const dir = folder({ "i18n.json": { outputs: [{ out: "res", format: "android", areas: ["a"] }] } });
-    const names = (includeDraft: boolean) =>
-      render(path.join(dir, "i18n.json"), { includeDraft, text }).map(({ file }: { file: string }) => path.relative(dir, file));
+    const names = render(path.join(dir, "i18n.json"), { text }).map(({ file }: { file: string }) => path.relative(dir, file));
     const others = LANGUAGES.map(({ tag }) => `values-${tag}`).filter((folder) => !["values-en", "values-de"].includes(folder));
-    expect(names(true)).toEqual(["values", "values-de", "values-de-rAT", ...others].map((name) => `res/${name}/familyfi_words.xml`));
-    expect(names(false)).toEqual(["res/values/familyfi_words.xml"]);
+    expect(names).toEqual(["values", "values-de", "values-de-rAT", ...others].map((name) => `res/${name}/familyfi_words.xml`));
   });
 
-  it("holds no draft language unless asked", () => {
+  it("holds every language, and any region a speaker has corrected", () => {
     const dir = folder({
       "i18n.json": {
         outputs: [
@@ -231,15 +229,12 @@ describe("native string files", () => {
         ],
       },
     });
-    const languages = (includeDraft: boolean) => {
-      const [catalog, ...android] = render(path.join(dir, "i18n.json"), { includeDraft });
-      const strings: { localizations: object }[] = Object.values(JSON.parse(catalog.content).strings);
-      return [new Set(strings.flatMap((entry) => Object.keys(entry.localizations))), android.length];
-    };
-    expect(languages(false)).toEqual([new Set(["en"]), 1]);
-    // Every language, and any region a speaker has corrected.
-    expect(Object.keys(FILES)).toEqual(expect.arrayContaining(LANGUAGES.map(({ tag }) => tag)));
-    expect(languages(true)).toEqual([new Set(Object.keys(FILES)), Object.keys(FILES).length]);
+    const [catalog, ...android] = render(path.join(dir, "i18n.json"));
+    const strings: { localizations: object }[] = Object.values(JSON.parse(catalog.content).strings);
+    const all = Object.keys(FILES);
+    expect(all).toEqual(expect.arrayContaining(LANGUAGES.map(({ tag }) => tag)));
+    expect(new Set(strings.flatMap((entry) => Object.keys(entry.localizations)))).toEqual(new Set(all));
+    expect(android).toHaveLength(all.length);
   });
 
   it("holds every entry in German, in both formats", () => {
@@ -327,11 +322,14 @@ describe("native string files", () => {
     const res = path.join(out, "familyfi-alerts/android/src/main/res");
     const german = path.join(res, "values-de/familyfi_words.xml");
     // Only its own lines: Node's warnings would hide a real problem.
-    expect(run(manifest, "--include-draft", "--out-root", out)).toMatchObject({ status: 0, stderr: "" });
+    expect(run(manifest, "--out-root", out)).toMatchObject({ status: 0, stderr: "" });
     expect(fs.readFileSync(german, "utf8")).toContain("Stunden");
-    // German left from that render would ship in the next build.
+    // A language no longer written would still ship in the next build.
+    const dropped = path.join(res, "values-nl/familyfi_words.xml");
+    fs.mkdirSync(path.dirname(dropped));
+    fs.copyFileSync(german, dropped);
     expect(run(manifest, "--out-root", out).status).toBe(0);
-    expect(fs.existsSync(german)).toBe(false);
+    expect(fs.existsSync(dropped)).toBe(false);
     expect(fs.readFileSync(path.join(res, "values/familyfi_words.xml"), "utf8")).toContain("hour");
   });
 });

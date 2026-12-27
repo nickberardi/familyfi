@@ -67,8 +67,8 @@ before it sends the header. The browser does both by itself.
 ### Language
 
 FamilyFi writes its own sentences in the language each request asks for with the standard
-`Accept-Language`. `src/i18n/languages.ts` lists the languages; a draft (German) is offered only in
-development. A request without the header, or for a language this server doesn't offer, gets English.
+`Accept-Language`. `src/i18n/languages.ts` lists the languages.
+A request without the header, or for a language this server doesn't offer, gets English.
 
 - **Which operations.** Every `/api/v1` operation, its errors included, except the ones AI assistants
   call: `/mcp` and `/oauth/*` always answer in English.

@@ -3,7 +3,7 @@
 The words FamilyFi uses in German, on every screen, in alerts and in what the server says. Read it
 before you add or change an entry in `src/i18n/de/`. The voice is the one in [voice.md](../voice.md).
 There is one German for every German-speaking region, and a note in a row where a region says it
-differently. German is a draft until a release offers it.
+differently.
 
 Each word has its meaning in English (the gloss), one example with its meaning, and what not to use.
 Where two good words compete, the last column says why this one was chosen.
@@ -66,7 +66,7 @@ depend on its gender, its number or its last letter.
 | English | German | Example | Not, and why |
 | --- | --- | --- | --- |
 | Block | Blockieren, blockiert, die Blockierung | "Gesamtes Internet für Sam blockieren?" (Block all internet for Sam?) | Not sperren. A phone is "gesperrt" when its screen is locked, and both meanings meet on Siri and Quick Settings screens. Google's Family Link says sperren, but iPhones say blockieren for a contact. |
-| Unblock | Freigeben, freigegeben, die Freigabe | "Internet für Sam freigeben?" (Unblock Sam?) | The object is always the internet or what is blocked, never a person: "ein Kind freigeben" is giving a child up for adoption. Never a rule either, see Lift. In a sentence with no other object, write "es": "Bis ich es freigebe" (until I unblock). To a child, say what works: "Dein Internet geht wieder." (Your internet is unpaused.) Not entsperren, which is unlocking a phone. Not entblocken. "Blockierung aufheben" is right, but too long for a button. |
+| Unblock | Freigeben, freigegeben, die Freigabe | "Internet für Sam freigeben?" (Unblock Sam?) | The object is always the internet or what is blocked, never a person: "ein Kind freigeben" is giving a child up for adoption. Never a rule either, see Lift. In a sentence with no other object, write "es": "Bis ich es freigebe" (until I unblock). To a child, say what works: "Dein Internet geht wieder." (Your internet is unblocked.) Not entsperren, which is unlocking a phone. Not entblocken. "Blockierung aufheben" is right, but too long for a button. |
 | Pause | Pausieren, pausiert, die Pause | "Für alle pausieren" (pause for everyone) | Not anhalten or aussetzen. |
 | Resume | Fortsetzen, fortgesetzt | "Pausiert, bis du fortsetzt" (paused until you resume) | Not wiederaufnehmen. |
 | Allowance | die Ausnahme | "Pausen, Ausnahmen und die Zuweisung von Geräten" (pauses, allowances and device assignment) | Not die Freigabe, which is unblock. |
@@ -96,7 +96,12 @@ never share one.
 | Schedule (the times) | der Zeitplan, nach Zeitplan | "Zeitplan für heute" (today's schedule) | Not der Stundenplan, which is a school timetable. |
 | Applies to | gilt für | "Gilt für: Sam" (applies to Sam) | Not wird angewendet auf. |
 | Category | die Kategorie | "Kategorien" | |
+| Filter (a kind of rule), filter rule | der Filter, die Filterregel | "Du hast noch keine Filterregeln." (You have no filter rules yet.) | |
+| Basic filtering, Block ads, Safe Search (filter switches) | der Basisfilter, der Werbeblocker, SafeSearch | "Für SafeSearch muss der Basisfilter an sein." (Safe Search needs basic filtering on.) | SafeSearch in one word, as Google writes it. |
+| Parental controls (in a filter rule) | die Kindersicherung | "Kindersicherung" | |
+| Limit adult sites (in a Screen Time profile) | Nur jugendfreie | "Nur jugendfreie" (limit adult sites) | Not Apple's own longer words, which don't fit beside "Aus" and "Nur diese". |
 | Social media, gaming, messaging | Soziale Medien, Spiele, Chats | "Nur Spiele" (gaming only) | Not Social Media or Gaming. Messenger breaks under an icon. |
+| Chat, instant messengers, social networks (a filtering service's categories) | Chaträume, Messenger, Soziale Netzwerke | "Soziale Netzwerke" | Messaging stays Chats. Each filter's name is a noun and is used once. |
 | Adult (the category) | Erotik | "Erotik · Blockiert" (adult, blocked) | Not "Erwachsene", which is the people. "Nur für Erwachsene" is cut off under an icon. |
 | Gambling | Glücksspiel | "Glücksspiel" | Not Wetten, which is only betting. |
 | Quarantine (the built-in rule) | die Quarantäne | "Quarantäne einschalten?" (Turn on Quarantine?) | |
@@ -145,6 +150,9 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Quick tunnel | Quick Tunnel | "über Quick Tunnel" (through Quick tunnel) | A Cloudflare product name. |
 | Watch (a network), manage (a network) | achten auf, verwalten | "FamilyFi verwaltet das Netzwerk Gäste nicht" (Guests isn't managed by FamilyFi) | Not "achtet nicht auf" for unmanaged, which sounds careless. |
 | UniFi policy | die UniFi-Richtlinie. For a rule's own: der Eintrag auf dem Gateway | "Jedes Zeitfenster ist ein eigener Eintrag" (each window is its own entry) | Not Policy. |
+| Content filtering | der Inhaltsfilter | "Inhaltsfilter" (the page) | Not Inhaltsfilterung, which is longer and says no more. |
+| Filtering service (the plugin) | der Filterdienst | "Filterdienst wählen" (choose filtering service) | Not Plugin, which says nothing to a parent. |
+| Firewall policy | die Firewall-Richtlinie | "Firewall-Richtlinie für Sam" (firewall policy for Sam) | |
 | Checkup | der Check-up | "Der Check-up hat ein Problem gefunden" (Checkup found a problem) | Not Checkup in one word, and not Überprüfung. |
 | Check (verb) | prüfen | "Jetzt prüfen" (check now) | |
 | Sync | die Synchronisierung | "Jetzt synchronisieren" (sync now) | Not Sync or Abgleich as the page's name. |
@@ -159,6 +167,8 @@ been checked on a console set to German. Apple's and Google's menus use the name
 | --- | --- | --- | --- |
 | Pair | koppeln, gekoppelt, die Kopplung | "Gerät koppeln" (pair device) | Not verknüpfen or pairen. |
 | Pairing code | der Kopplungscode | "Kopplungscode anzeigen" (show pairing code) | |
+| Check number (on a TV) | die Prüfnummer | "Prüfnummer" | Not Prüfcode, which is mixed up with the code beside it. |
+| Join (a home, on a TV) | beitreten | "Diesem Zuhause beitreten?" (Join this home?) | "Not this home" is "Nicht beitreten": the literal words are too long for the button. |
 | Connect (an agent, Home Assistant) | verbinden | "Agenten verbinden" (connect an agent) | |
 | Revoke, unpair (a paired device) | entkoppeln, entkoppelt | "Fernseher entkoppeln?" (Revoke TV?) | Not abmelden, which is signing out. Not widerrufen, which is for contracts. An API key in UniFi is "widerrufen". |
 | Remove, delete | entfernen, löschen | "Regel löschen" (delete rule) | Entfernen takes something off a list. Löschen destroys it. |
@@ -187,6 +197,9 @@ been checked on a console set to German. Apple's and Google's menus use the name
 | Try again | Erneut versuchen | "Versuche es erneut." (Try again.) | Not "Bitte nochmals probieren". |
 | Alert | die Mitteilung | "Mitteilungen" (alerts) | Not der Alarm, which frightens. Apple's word is Mitteilungen. |
 | Screen Time | die Bildschirmzeit | "Bildschirmzeit" | Apple's own word. |
+| Routine (a child's rules in Screen Time) | die Regeln | "Deine Regeln haben sich geändert" (Your routine changed) | Not die Routine, which is a child's habits. |
+| Start (a rule, on a phone) | beginnen | "Eine Regel hat auf Sams iPhone nicht begonnen" (A rule didn't start on Sam's iPhone) | |
+| Family Sharing | die Familienfreigabe | "Füge Sam in der Familienfreigabe als Kind hinzu." (Add Sam to Family Sharing as a child.) | Apple's own word. |
 | Shortcuts, Control Center | Kurzbefehle, Kontrollzentrum | | Apple's own words. |
 | Passcode, Precise Location | der Code, Genauer Standort | "Lege einen Code für dieses iPhone fest." (Set a passcode for this iPhone.) | Apple's own words. |
 | Nearby devices (Android) | Geräte in der Nähe | "FamilyFi Me braucht „Geräte in der Nähe“" (needs Nearby devices) | Google's own words. |

@@ -58,7 +58,6 @@ function blankProblems(text, language, fix) {
   return readText(text, language).filter(isBlank).map(([key]) => `${language} ${key}: blank; ${fix}`);
 }
 
-const areaOf = (key) => key.slice(0, key.indexOf("."));
 const formKey = (key, form) => (form === "text" ? key : `${key}_${form}`);
 const braced = (names) => names.map((name) => `{{${name}}}`).join(", ");
 
@@ -109,13 +108,11 @@ function entryProblems(language, entries, english) {
 }
 
 /** What a language lacks: entries, and plural forms of those it has. */
-function missingProblems({ tag, status }, entries, english) {
+function missingProblems({ tag }, entries, english) {
   const needed = pluralForms(tag);
-  const begun = new Set([...entries.keys()].map(areaOf));
   return [...english].flatMap(([key, source]) => {
     const forms = entries.get(key);
-    // A draft is translated an area at a time.
-    if (!forms) return status === "released" || begun.has(areaOf(key)) ? [`${tag} ${key}: missing; add its translation of ${quoted(source)}`] : [];
+    if (!forms) return [`${tag} ${key}: missing; add its translation of ${quoted(source)}`];
     if ("text" in source) return "text" in forms ? [] : [`${tag} ${key}: missing; add its translation of ${quoted(source)}`];
     return [...needed].filter((form) => !(form in forms)).map((form) => `${tag} ${key}: plural form "${form}" is missing; add ${formKey(key, form)}`);
   });

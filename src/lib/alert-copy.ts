@@ -21,7 +21,7 @@ function count(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 1;
 }
 
-/** "Emma asked to unblock TV for 2 hours", "Emma asked to be unpaused": `thing` is a shared Thing's name, null for the child's own internet. */
+/** "Emma asked to unblock TV for 2 hours", "Emma asked to be unblocked": `thing` is a shared Thing's name, null for the child's own internet. */
 export function askedToUnblock(name: string | null, thing: string | null, length: string | null, { t }: Words): string {
   if (thing) {
     if (name) return length ? t("alerts.askUnblockFor", { name, thing, length }) : t("alerts.askUnblock", { name, thing });
