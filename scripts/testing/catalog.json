@@ -1758,6 +1758,11 @@
         "display"
       ]
     },
+    "tests/unit/i18n-address.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/i18n-german.test.ts": {
       "categories": [
         "display"

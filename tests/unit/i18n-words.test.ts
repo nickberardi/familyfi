@@ -70,8 +70,8 @@ describe("words", () => {
   });
 
   it("reads as English, plurals included, for a language it does not have", () => {
-    // French counts none as one; English words must not.
-    for (const locale of ["fr-FR", "de_AT", "*", ""]) {
+    // Portuguese counts none as one; English words must not.
+    for (const locale of ["pt-BR", "de_AT", "*", ""]) {
       expect(wordsFor(locale).t("lengths.hours", { count: 0 })).toBe("0 hours");
       expect(wordsFor(locale).locale).toBe("en");
     }
@@ -168,7 +168,7 @@ describe("words", () => {
 
 describe("tables", () => {
   it("answers English for a language it does not have or cannot read", () => {
-    for (const locale of ["en", "nl", "fr-CA", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
+    for (const locale of ["en", "nl", "pt-BR", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
       expect(tableFor(locale)).toEqual(english);
     expect(tableFor("de")).toEqual(german);
     // Areas a draft has not begun stay English.

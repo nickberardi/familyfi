@@ -6,8 +6,11 @@ describe("languages", () => {
     expect(LANGUAGES).toEqual([
       { tag: "en", name: "English", status: "released" },
       { tag: "de", name: "Deutsch", status: "draft" },
+      { tag: "fr", name: "Français", status: "draft" },
+      { tag: "es", name: "Español", status: "draft" },
+      { tag: "it", name: "Italiano", status: "draft" },
     ]);
-    expect(offeredLanguages(true)).toEqual(["en", "de"]);
+    expect(offeredLanguages(true)).toEqual(["en", "de", "fr", "es", "it"]);
     expect(offeredLanguages(false)).toEqual(["en"]);
   });
 

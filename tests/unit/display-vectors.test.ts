@@ -43,10 +43,12 @@ describe("display vectors", () => {
     expect(JSON.parse(JSON.stringify(run!(vector.input, words)))).toEqual(vector.expected);
   });
 
-  it("has a German case for every function that writes text", () => {
-    const german = new Set(file.vectors.filter((vector) => vector.language === "de").map((vector) => vector.fn));
-    expect(Object.entries(RUNNERS).filter(([fn, run]) => run.length === 2 && !german.has(fn)).map(([fn]) => fn)).toEqual([]);
-    // A case names its language and its clock together.
+  it.each(["de", "fr", "es", "it"])("has a case in %s for every function that writes text", (language) => {
+    const covered = new Set(file.vectors.filter((vector) => vector.language === language).map((vector) => vector.fn));
+    expect(Object.entries(RUNNERS).filter(([fn, run]) => run.length === 2 && !covered.has(fn)).map(([fn]) => fn)).toEqual([]);
+  });
+
+  it("names a case's language and its clock together", () => {
     expect(file.vectors.filter((vector) => (vector.language === undefined) !== (vector.hour12 === undefined))).toEqual([]);
   });
 });

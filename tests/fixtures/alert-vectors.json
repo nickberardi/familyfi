@@ -25,6 +25,18 @@
         "de": {
           "title": "Neues Gerät",
           "body": "Kids-iPad ist noch nicht zugewiesen."
+        },
+        "fr": {
+          "title": "Nouvel appareil",
+          "body": "Nouvel appareil à attribuer : Kids-iPad."
+        },
+        "es": {
+          "title": "Dispositivo nuevo",
+          "body": "Kids-iPad espera en “Sin asignar”."
+        },
+        "it": {
+          "title": "Nuovo dispositivo",
+          "body": "Kids-iPad è ancora senza gruppo."
         }
       }
     },
@@ -49,6 +61,18 @@
         "de": {
           "title": "Neue Geräte",
           "body": "3 neue Geräte sind noch nicht zugewiesen."
+        },
+        "fr": {
+          "title": "Nouveaux appareils",
+          "body": "3 nouveaux appareils sont à attribuer."
+        },
+        "es": {
+          "title": "Dispositivos nuevos",
+          "body": "Hay 3 dispositivos nuevos en “Sin asignar”."
+        },
+        "it": {
+          "title": "Nuovi dispositivi",
+          "body": "3 nuovi dispositivi sono ancora senza gruppo."
         }
       }
     },
@@ -71,6 +95,18 @@
         "de": {
           "title": "Dein Gateway ist nicht erreichbar",
           "body": "Vielleicht gelten deine Regeln nicht, bis FamilyFi es wieder erreicht."
+        },
+        "fr": {
+          "title": "Impossible de joindre ta passerelle",
+          "body": "Les règles ne s’appliquent peut-être pas tant que FamilyFi n’arrive pas à la joindre."
+        },
+        "es": {
+          "title": "No se puede conectar con tu gateway",
+          "body": "Es posible que tus reglas no se apliquen hasta que FamilyFi vuelva a conectar."
+        },
+        "it": {
+          "title": "Il gateway non risponde",
+          "body": "Le tue regole potrebbero non valere finché FamilyFi non lo raggiunge di nuovo."
         }
       }
     },
@@ -94,6 +130,18 @@
         "de": {
           "title": "Gateway wieder erreichbar",
           "body": "FamilyFi erreicht dein Gateway wieder."
+        },
+        "fr": {
+          "title": "La passerelle répond à nouveau",
+          "body": "FamilyFi arrive à nouveau à joindre ta passerelle."
+        },
+        "es": {
+          "title": "Conexión con el gateway recuperada",
+          "body": "FamilyFi puede conectar otra vez con tu gateway."
+        },
+        "it": {
+          "title": "Il gateway risponde di nuovo",
+          "body": "FamilyFi raggiunge di nuovo il gateway."
         }
       }
     },
@@ -120,6 +168,18 @@
         "de": {
           "title": "Sam bittet um Freigabe",
           "body": "Öffne FamilyFi, um zu antworten."
+        },
+        "fr": {
+          "title": "Sam demande la fin de la pause",
+          "body": "Ouvre FamilyFi pour répondre."
+        },
+        "es": {
+          "title": "Sam pide quitar la pausa",
+          "body": "Abre FamilyFi para responder."
+        },
+        "it": {
+          "title": "Sam ha chiesto di togliere la pausa",
+          "body": "Apri FamilyFi per rispondere."
         }
       }
     },
@@ -148,6 +208,18 @@
         "de": {
           "title": "Sam bittet um mehr Zeit",
           "body": "30 Minuten Pause von „Bedtime“."
+        },
+        "fr": {
+          "title": "Sam demande plus de temps",
+          "body": "30 minutes sans la règle « Bedtime »."
+        },
+        "es": {
+          "title": "Sam pide más tiempo",
+          "body": "30 minutos sin la regla “Bedtime”."
+        },
+        "it": {
+          "title": "Sam ha chiesto più tempo",
+          "body": "30 minuti senza la regola “Bedtime”."
         }
       }
     },
@@ -174,6 +246,18 @@
         "de": {
           "title": "Bildschirmzeit ist aus: Emma's iPhone",
           "body": "Erlaube FamilyFi Me auf diesem Handy den Zugriff auf die Bildschirmzeit, damit es Apps blockieren kann."
+        },
+        "fr": {
+          "title": "Temps d’écran est désactivé sur Emma's iPhone",
+          "body": "Autorise FamilyFi Me dans Temps d’écran sur ce téléphone pour qu’il puisse bloquer des apps."
+        },
+        "es": {
+          "title": "Tiempo en pantalla está desactivado en Emma's iPhone",
+          "body": "Permite FamilyFi Me en Tiempo en pantalla en ese teléfono para que pueda bloquear apps."
+        },
+        "it": {
+          "title": "Tempo di utilizzo non attivo: Emma's iPhone",
+          "body": "Consenti a FamilyFi Me di usare Tempo di utilizzo su quel telefono, così può bloccare le app."
         }
       }
     },
@@ -200,6 +284,18 @@
         "de": {
           "title": "Emma's iPhone meldet sich nicht",
           "body": "Es hat FamilyFi seit einem Tag nicht erreicht. Vielleicht ist es aus oder offline."
+        },
+        "fr": {
+          "title": "Emma's iPhone ne se connecte plus à FamilyFi",
+          "body": "Aucune connexion à FamilyFi depuis un jour. Le téléphone est peut-être éteint ou hors ligne."
+        },
+        "es": {
+          "title": "Emma's iPhone no se comunica con FamilyFi",
+          "body": "Lleva un día sin conectar con FamilyFi. Puede estar apagado o sin conexión."
+        },
+        "it": {
+          "title": "Emma's iPhone non raggiunge FamilyFi",
+          "body": "Non lo raggiunge da un giorno. Forse il telefono è spento o offline."
         }
       }
     },
@@ -224,6 +320,18 @@
         "de": {
           "title": "Regel in UniFi geändert",
           "body": "Im Check-up siehst du, was an „Bedtime“ geändert wurde."
+        },
+        "fr": {
+          "title": "Règle modifiée dans UniFi",
+          "body": "Le Check-up montre ce qui a été modifié dans la règle « Bedtime »."
+        },
+        "es": {
+          "title": "Una regla cambió en UniFi",
+          "body": "La Revisión muestra qué cambió alguien en la regla “Bedtime”."
+        },
+        "it": {
+          "title": "Regola modificata in UniFi",
+          "body": "Il check-up mostra che cosa è cambiato nella regola “Bedtime”."
         }
       }
     },
@@ -248,6 +356,18 @@
         "de": {
           "title": "Der Check-up hat 2 Probleme gefunden",
           "body": "Öffne den Check-up, um sie zu beheben."
+        },
+        "fr": {
+          "title": "Le Check-up a trouvé 2 problèmes",
+          "body": "Ouvre le Check-up pour les corriger."
+        },
+        "es": {
+          "title": "La Revisión encontró 2 problemas",
+          "body": "Abre la Revisión para resolverlos."
+        },
+        "it": {
+          "title": "Il check-up ha trovato 2 problemi",
+          "body": "Apri il check-up per risolverli."
         }
       }
     },
@@ -272,6 +392,18 @@
         "de": {
           "title": "Update für FamilyFi bereit",
           "body": "FamilyFi 2.4.2 kann installiert werden."
+        },
+        "fr": {
+          "title": "Mise à jour de FamilyFi prête",
+          "body": "FamilyFi 2.4.2 est prêt à être installé."
+        },
+        "es": {
+          "title": "Actualización de FamilyFi lista",
+          "body": "FamilyFi 2.4.2 está listo para instalar."
+        },
+        "it": {
+          "title": "Aggiornamento di FamilyFi pronto",
+          "body": "FamilyFi 2.4.2 è pronto da installare."
         }
       }
     },
@@ -296,6 +428,18 @@
         "de": {
           "title": "FamilyFi aktualisiert",
           "body": "FamilyFi hat jetzt Version 2.4.2."
+        },
+        "fr": {
+          "title": "FamilyFi est à jour",
+          "body": "FamilyFi est passé à la version 2.4.2."
+        },
+        "es": {
+          "title": "FamilyFi se actualizó",
+          "body": "FamilyFi tiene ahora la versión 2.4.2."
+        },
+        "it": {
+          "title": "FamilyFi aggiornato",
+          "body": "Ora FamilyFi è alla versione 2.4.2."
         }
       }
     }
@@ -323,6 +467,18 @@
         "de": {
           "title": "Nick hat Ja gesagt",
           "body": "Öffne FamilyFi Me, um zu sehen, wie lange."
+        },
+        "fr": {
+          "title": "Nick a dit oui",
+          "body": "Ouvre FamilyFi Me pour voir combien de temps."
+        },
+        "es": {
+          "title": "Nick dice que sí",
+          "body": "Abre FamilyFi Me para ver cuánto tiempo tienes."
+        },
+        "it": {
+          "title": "Nick ha detto di sì",
+          "body": "Apri FamilyFi Me per vedere quanto tempo hai."
         }
       }
     },
@@ -348,6 +504,18 @@
         "de": {
           "title": "Nick sagt: diesmal nicht",
           "body": "Öffne FamilyFi Me, um zu sehen, wann du wieder fragen kannst."
+        },
+        "fr": {
+          "title": "Nick a dit : pas cette fois",
+          "body": "Ouvre FamilyFi Me pour voir quand tu pourras redemander."
+        },
+        "es": {
+          "title": "Nick dice que esta vez no",
+          "body": "Abre FamilyFi Me para ver cuándo puedes pedirlo otra vez."
+        },
+        "it": {
+          "title": "Nick ha detto: questa volta no",
+          "body": "Apri FamilyFi Me per vedere quando puoi chiedere di nuovo."
         }
       }
     }

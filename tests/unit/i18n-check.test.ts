@@ -5,9 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { accept, literalText, main, problems } from "../../scripts/i18n/check.mjs";
+import { accept, literalText, main, problems as problemsIn } from "../../scripts/i18n/check.mjs";
 import { writeKnownNames } from "../../scripts/i18n/known-names.mjs";
 import { writeValues } from "../../scripts/i18n/values.mjs";
+import knownNames from "../../src/i18n/known-names.json";
+import { LANGUAGES } from "../../src/i18n/languages";
 import { FILES } from "../../src/i18n/tables";
 import { ENGLISH } from "../../src/i18n/english";
 import { createWords } from "../../src/i18n/words";
@@ -21,11 +23,19 @@ afterEach(() => folders.splice(0).forEach((dir) => fs.rmSync(dir, { recursive: t
 /** The only moved file in a copy: with all of them, each test would get slower with every file that moves. */
 const MOVED_FILE = "src/lib/lengths.ts";
 
+/** The languages of a copy: with every one, each test would have to break and mend them all. */
+const COPIED = LANGUAGES.filter(({ tag }) => ["en", "de"].includes(tag));
+const problems = (root: string, languages = root === repoRoot ? LANGUAGES : COPIED) => problemsIn(root, languages);
+
 /** A temporary folder with this repository's text and scripts, and one moved file, to break. */
 function copy(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-i18n-"));
   folders.push(dir);
   for (const name of ["src/i18n", "scripts/i18n", MOVED_FILE]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
+  const languages = path.join(dir, "src/i18n/languages.ts");
+  const all = fs.readFileSync(languages, "utf8");
+  // What the command line reads there.
+  fs.writeFileSync(languages, all.replace(/^ *\{ tag: "(?!en"|de")[^\n]*\n/gm, ""));
   fs.writeFileSync(path.join(dir, "scripts/i18n/moved.json"), JSON.stringify([MOVED_FILE]));
   return dir;
 }
@@ -80,13 +90,13 @@ describe("translation checks", () => {
     expectOne(root, "src/i18n/known-names.json", "Lights out", "pnpm run i18n");
     writeKnownNames(root);
     expect(problems(root)).toEqual([]);
-    expect(names().bedtime).toEqual(["Bedtime", "Schlafenszeit", "Lights out"]);
+    expect(names().bedtime).toEqual([...knownNames.bedtime, "Lights out"]);
     // A region's own wording is a name a rule may be saved under too.
     edit(root, "de-AT/rules.json", { presetBedtime: "Bettzeit" });
     expect(problems(root).join()).toContain("Bettzeit");
     writeKnownNames(root);
-    expect(names().bedtime).toEqual(["Bedtime", "Schlafenszeit", "Lights out", "Bettzeit"]);
-    expect(names().homeworkTime).toEqual(["Homework time"]);
+    expect(names().bedtime).toEqual([...knownNames.bedtime, "Lights out", "Bettzeit"]);
+    expect(names().homeworkTime).toEqual(knownNames.homeworkTime);
   });
 
   it("finds one name given to two of the rules, which code could not tell apart", () => {
@@ -353,12 +363,16 @@ describe("translation checks", () => {
     expect(stale.stderr.trim().split("\n")).toEqual(problems(root));
     // The text alone finds the same, and leaves the code be.
     fs.appendFileSync(path.join(root, MOVED_FILE), 'export const later = "Try again later";\n');
-    expect(run("--text")).toEqual({ status: 1, stderr: stale.stderr });
+    const textAlone = run("--text");
+    expect(textAlone.status).toBe(1);
+    // This run knows every language, the copy's own two.
+    expect(textAlone.stderr.split("\n").filter((line) => line.startsWith("de ")).join("\n")).toBe(stale.stderr.trim());
+    expect(textAlone.stderr).not.toContain(MOVED_FILE);
     fs.cpSync(path.join(repoRoot, MOVED_FILE), path.join(root, MOVED_FILE));
     expect(run("--text", "--accept", "de").status).toBe(2);
     const record = path.join(root, "src/i18n/fingerprints/de.json");
     const before = fs.readFileSync(record, "utf8");
-    expect(run("--accept", "fr")).toMatchObject({ status: 2, stderr: expect.stringContaining("fr is not a translated language") });
+    expect(run("--accept", "nl")).toMatchObject({ status: 2, stderr: expect.stringContaining("nl is not a translated language") });
     for (const tag of ["en", "de-AT"]) expect(() => accept(root, tag)).toThrow(tag);
     expect(fs.readFileSync(record, "utf8")).toBe(before);
     expect(run("waits.off").status).toBe(2);

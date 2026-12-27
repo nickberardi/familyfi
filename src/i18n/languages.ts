@@ -16,6 +16,9 @@ export type Language = {
 export const LANGUAGES: readonly Language[] = [
   { tag: "en", name: "English", status: "released" },
   { tag: "de", name: "Deutsch", status: "draft" },
+  { tag: "fr", name: "Français", status: "draft" },
+  { tag: "es", name: "Español", status: "draft" },
+  { tag: "it", name: "Italiano", status: "draft" },
 ];
 
 export function offeredLanguages(development: boolean): string[] {

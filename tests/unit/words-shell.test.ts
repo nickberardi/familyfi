@@ -123,16 +123,16 @@ describe("names FamilyFi knows", () => {
     }
   });
 
-  it("are the eight in known-names.json, each with its English and its German", () => {
+  it("are the eight in known-names.json, each with its name in every language", () => {
     expect(knownNames).toMatchObject({
-      childrensBedtime: ["Children’s bedtime", "Schlafenszeit der Kinder"],
-      teensBedtime: ["Teens’ bedtime", "Schlafenszeit der Teenager"],
-      bedtime: ["Bedtime", "Schlafenszeit"],
-      homework: ["Homework", "Hausaufgaben"],
+      childrensBedtime: ["Children’s bedtime", "Schlafenszeit der Kinder", "Coucher des enfants", "Hora de dormir de los niños", "Ora di dormire dei bambini"],
+      teensBedtime: ["Teens’ bedtime", "Schlafenszeit der Teenager", "Coucher des ados", "Hora de dormir de los adolescentes", "Ora di dormire degli adolescenti"],
+      bedtime: ["Bedtime", "Schlafenszeit", "Heure du coucher", "Hora de dormir", "Ora di dormire"],
+      homework: ["Homework", "Hausaufgaben", "Devoirs", "Tarea", "Compiti"],
       homeworkTime: ["Homework time"],
-      dinner: ["Dinner", "Abendessen"],
-      schoolMornings: ["School mornings", "Morgens vor der Schule"],
-      schoolNights: ["School nights", "Abends vor Schultagen"],
+      dinner: ["Dinner", "Abendessen", "Repas du soir", "Cena"],
+      schoolMornings: ["School mornings", "Morgens vor der Schule", "Matins d’école", "Mañanas de clase", "Mattine di scuola"],
+      schoolNights: ["School nights", "Abends vor Schultagen", "Veilles d’école", "Noches antes de clase", "Sere prima della scuola"],
     });
     expect(Object.keys(knownNames)).toHaveLength(8);
     for (const [known, names] of Object.entries(knownNames)) for (const name of names) expect(knownName(name), name).toBe(known);

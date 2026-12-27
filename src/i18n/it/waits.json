@@ -1,0 +1,12 @@
+{
+  "off": "No",
+  "never": "Mai",
+  "rightAway": "Subito",
+  "before": "{{length}} prima",
+  "for": "Per {{length}}",
+  "forHour": "Per un’ora",
+  "forDay": "Per un giorno",
+  "after": "Dopo {{length}}",
+  "afterHour": "Dopo un’ora",
+  "afterDay": "Dopo un giorno"
+}

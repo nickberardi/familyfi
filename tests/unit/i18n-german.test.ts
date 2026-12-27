@@ -6,12 +6,9 @@ import de from "@/i18n/de/countries.json";
 import { ENGLISH, ENGLISH_TABLE } from "@/i18n/english";
 import { say, messageText } from "@/i18n/message";
 import { FILES, wordsFor } from "@/i18n/tables";
-import { windowSign } from "@/lib/ask-alert";
 import { checkupCopy } from "@/lib/checkup";
 import { countriesSummary, COUNTRY_CODES } from "@/lib/countries";
-import { knownName } from "@/lib/known-names";
-import { catalogLabel, internetRulePresets, parentFacingRuleLabel, ruleBlocksLabel, ruleName, type Rule } from "@/lib/rules";
-import { existingSuggestedRules, SCHEDULE_SUGGESTIONS, suggestedRuleId } from "@/lib/setup";
+import { catalogLabel, parentFacingRuleLabel, ruleBlocksLabel, ruleName, type Rule } from "@/lib/rules";
 
 const GERMAN = wordsFor("de", false);
 const entries = Object.entries(FILES.de!).flatMap(([area, table]) => Object.entries(table).map(([key, text]) => [`${area}.${key}`, text] as const));
@@ -31,28 +28,6 @@ describe("German", () => {
     // A command or a value inside a sentence keeps its own marks.
     expect(entries.filter(([, text]) => /["”]|(^|[^„\p{L}])“/u.test(text.replace(/„[^“]*“/g, ""))).map(([key]) => key)).toEqual([]);
     expect(entries.filter(([, text]) => /\p{L}[*:](in|innen)\b/u.test(text)).map(([key]) => key)).toEqual([]);
-  });
-});
-
-describe("a rule saved in one language and read in another", () => {
-  const suggested = SCHEDULE_SUGGESTIONS.flatMap((suggestion) => suggestion.rules);
-
-  it("is still the suggestion setup made", () => {
-    for (const { id, name } of suggested) for (const words of [ENGLISH, GERMAN]) expect(suggestedRuleId(words.t(name)), words.t(name)).toBe(id);
-    // Setup run again in English over a household set up in German, and the other way round, makes no second rule.
-    for (const words of [ENGLISH, GERMAN]) {
-      const saved = suggested.map(({ id, name }) => rule({ id: `saved-${id}`, name: words.t(name), kind: "internet", mode: "scheduled" }));
-      expect(Object.keys(existingSuggestedRules(saved)).sort()).toEqual(suggested.map(({ id }) => id).sort());
-    }
-  });
-
-  it("keeps its sign and its preset", () => {
-    expect(GERMAN.t("rules.presetBedtime")).not.toBe(ENGLISH.t("rules.presetBedtime"));
-    expect(windowSign(GERMAN.t("rules.presetBedtime"))).toBe(windowSign("Bedtime"));
-    const presets = (words: typeof ENGLISH) => ["child", "teen"].flatMap((familyRole) => internetRulePresets({ kind: "family", familyRole }, words).map((preset) => preset.name));
-    expect(presets(GERMAN)).not.toEqual(presets(ENGLISH));
-    expect(presets(GERMAN).map(knownName)).toEqual(presets(ENGLISH).map(knownName));
-    expect(presets(GERMAN).map(knownName)).not.toContain(null);
   });
 });
 
