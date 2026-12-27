@@ -56,7 +56,7 @@ export function knownNameProblems(root) {
   for (const [known, names] of all) for (const name of names) owners.set(name, [...(owners.get(name) ?? []), known]);
   return [
     ...all.flatMap(([known, names]) =>
-      names.filter((name) => !current[known]?.includes(name)).map((name) => `${KNOWN_NAMES}: ${known} lacks "${name}"; run pnpm run i18n`),
+      names.filter((name) => !current[known]?.includes(name)).map((name) => `${KNOWN_NAMES}: ${known} lacks "${name}"; run pnpm run i18n, or node scripts/i18n/known-names.mjs with nothing installed`),
     ),
     ...[...owners].filter(([, of]) => of.length > 1).map(([name, of]) => `${KNOWN_NAMES}: "${name}" names ${of.join(" and ")}; give one of them another name`),
   ];

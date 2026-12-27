@@ -399,6 +399,7 @@
   "wifiWpa3Only": "WPA3 only",
   "checkupSomeRule": "A rule",
   "checkupSomeNetwork": "the network",
+  "checkupThisNetwork": "the network",
   "checkupSomeWifi": "the Wi-Fi",
   "checkupLeftoverTitleOne": "An old FamilyFi policy is still on your gateway",
   "checkupLeftoverTitle_one": "{{count}} old FamilyFi policy is still on your gateway",
@@ -764,5 +765,11 @@
   "filterSwitchChanges": "What FamilyFi will write:",
   "filterSwitchSwitching": "Switching…",
   "filterSwitchDone": "{{service}} now runs your filter rules.",
-  "filterSwitchLoadFailed": "FamilyFi couldn’t check your rules."
+  "filterSwitchLoadFailed": "FamilyFi couldn’t check your rules.",
+  "translationsTitle": "Help improve translations",
+  "translationsIntro": "FamilyFi's translations are written with AI. If something reads wrong in your language or region, your own AI agent can send a correction.",
+  "translationsStepCopy": "Copy this prompt into an agent such as Claude Code or Codex.",
+  "translationsStepTell": "Tell it what reads wrong and what it should say.",
+  "translationsStepSend": "Check the correction, then let it send it. You need a GitHub account.",
+  "translationsReport": "No agent? [Report it on GitHub]"
 }

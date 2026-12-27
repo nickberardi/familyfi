@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { ENGLISH } from "@/i18n/english";
+import { LANGUAGES } from "@/i18n/languages";
+import { wordsFor } from "@/i18n/tables";
 import { askCard } from "@/lib/ask-alert";
 
 import vectors from "../fixtures/ask-card-vectors.json";
 
 describe("a child's ask, held open on a parent's iPhone", () => {
   // The app restates askCard in Swift and replays these (familyfi-mobile tests/watch).
-  it.each(vectors.cards)("$name", ({ data, timeZone, now, card }) => {
+  it.each(vectors.cards)("$name", ({ data, timeZone, now, card, texts }) => {
     expect(askCard(data as Parameters<typeof askCard>[0], timeZone, new Date(now), ENGLISH)).toEqual(card);
+    expect(["en", ...Object.keys(texts)]).toEqual(LANGUAGES.map(({ tag }) => tag));
+    for (const [language, text] of Object.entries(texts)) {
+      expect(askCard(data as Parameters<typeof askCard>[0], timeZone, new Date(now), wordsFor(language, false)), language).toEqual(text);
+    }
   });
 
   it("counts a yes from the window's start, before it starts too", () => {

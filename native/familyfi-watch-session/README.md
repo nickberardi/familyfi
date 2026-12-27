@@ -19,6 +19,8 @@ It is not an Expo module: watch apps cannot run one. Each app's watch target lin
   `native/familyfi-words/apple/FFWords.swift` and has the `child` area in its String Catalog.
 - A Wear OS app adds `android/src/main/java` to its source set, with OkHttp and Tink, and keeps its
   session in an `FFSecureStore` under its own preferences name and key alias.
+- Both clients send the language on screen as `Accept-Language`, so FamilyFi answers in it. The Apple
+  one reads it from `FFWords` unless its app gives another; a Wear OS app gives its client `language`, from `FFWords.language`.
 
 FamilyFi Me's watch (`me-watch`) uses it first; the FamilyFi app's Watch, Siri actions and Wear OS
 app move onto it from their own copies in familyfi-mobile, which these began as.

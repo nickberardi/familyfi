@@ -3,13 +3,13 @@ import Foundation
 /// The words of an alert from the household's server: a Swift port of `alertText` in familyfi's
 /// `src/lib/alert-copy.ts`, shared by each app's notification service extension (linked beside its
 /// AlertOpener, as AlertEnvelope.swift is), which picks the kinds it shows. Its text comes from
-/// FFWords, linked beside it with a String Catalog of the `alerts` and `lengths` areas. Pure: no
+/// FFWords, linked beside it with a String Catalog of the `alerts`, `lengths` and `time` areas. Pure: no
 /// UserNotifications. familyfi-mobile's `tests/watch` replays `tests/fixtures/alert-vectors.json` through it, and each app's
 /// `alerts-contract` test holds it to `alertText`'s words.
 enum AlertText {
   /// familyfi `alertText`: an alert's words, or nil for a kind this build does not know. `blocksApps`:
-  /// whether this phone blocks the child's apps itself (Screen Time, FamilyFi Me).
-  static func text(kind: String, data: [String: Any], now: Date = Date(), timeZone: TimeZone = .current, blocksApps: Bool = false) -> (title: String, body: String)? {
+  /// whether this phone blocks the child's apps itself (Screen Time, FamilyFi Me). `hour12`: its clock.
+  static func text(kind: String, data: [String: Any], now: Date = Date(), timeZone: TimeZone = .current, blocksApps: Bool = false, hour12: Bool = deviceHour12) -> (title: String, body: String)? {
     switch kind {
     case "device.new":
       let count = positive(data["n"]) ?? 1
@@ -67,7 +67,7 @@ enum AlertText {
         return (title, FFWords.text("alerts.answeredNoBody"))
       }
       let title = by.map { FFWords.text("alerts.answeredYes", $0) } ?? FFWords.text("alerts.answeredYesUnnamed")
-      return (title, yesText(data, now, timeZone, blocksApps) ?? FFWords.text("alerts.answeredYesBody"))
+      return (title, yesText(data, now, timeZone, blocksApps, hour12: hour12) ?? FFWords.text("alerts.answeredYesBody"))
     case "routine.changed":
       // To the child, in FamilyFi Me, passive. Naming the change ("Homework is paused until 5:00 PM.")
       // needs the overrides the phone held before the push and its clock, which FamilyFi Me's own
@@ -136,14 +136,14 @@ enum AlertText {
 
   /// familyfi `yesText`: what a yes gave the child, or nil when the push doesn't say (`u` missing: an
   /// older server, or one that couldn't tell), or its end is past or a week or more away.
-  static func yesText(_ data: [String: Any], _ now: Date, _ timeZone: TimeZone, _ blocksApps: Bool) -> String? {
+  static func yesText(_ data: [String: Any], _ now: Date, _ timeZone: TimeZone, _ blocksApps: Bool, hour12: Bool) -> String? {
     // JSON's null is NSNull here: a yes with no end, not a missing one.
     let until: String?
     if data["u"] is NSNull {
       until = nil
     } else {
       guard let seconds = data["u"] as? NSNumber,
-            let text = untilText(Date(timeIntervalSince1970: seconds.doubleValue), now, timeZone)
+            let text = untilText(Date(timeIntervalSince1970: seconds.doubleValue), now, timeZone, hour12: hour12)
       else { return nil }
       until = text
     }
@@ -163,23 +163,29 @@ enum AlertText {
     }
   }
 
-  /// familyfi `untilText`: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday at 5:00 PM".
-  /// The clock and the weekday are English's, on a 24-hour phone too.
-  static func untilText(_ until: Date, _ now: Date, _ timeZone: TimeZone) -> String? {
+  /// familyfi `untilText`: "until 9:30 PM", "until tomorrow at 7:00 AM", "until Monday at 5:00 PM", or
+  /// "bis Montag um 17:00": the weekday in the text's language, the time on the phone's clock.
+  static func untilText(_ until: Date, _ now: Date, _ timeZone: TimeZone, hour12: Bool = deviceHour12) -> String? {
     guard until > now else { return nil }
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = timeZone
+    calendar.locale = FFWords.locale
     guard let ahead = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: until)).day, ahead <= 6 else { return nil }
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.calendar = calendar
-    formatter.timeZone = timeZone
-    formatter.dateFormat = "h:mm a"
-    let time = formatter.string(from: until)
+    let parts = calendar.dateComponents([.weekday, .hour, .minute], from: until)
+    let time = clockText(hour: parts.hour!, minute: parts.minute!, hour12: hour12)
     if ahead == 0 { return FFWords.text("alerts.untilToday", time) }
     if ahead == 1 { return FFWords.text("alerts.untilTomorrow", time) }
-    formatter.dateFormat = "EEEE"
-    return FFWords.text("alerts.untilWeekday", formatter.string(from: until), time)
+    return FFWords.text("alerts.untilWeekday", calendar.standaloneWeekdaySymbols[parts.weekday! - 1], time)
+  }
+
+  /// Whether the phone writes times as "9:00 PM": its own setting, whatever its language.
+  static var deviceHour12: Bool { [.oneToTwelve, .zeroToEleven].contains(Locale.current.hourCycle) }
+
+  /// familyfi `formatClock`: "9:30 PM", or "21:30" on a 24-hour clock.
+  private static func clockText(hour: Int, minute: Int, hour12: Bool) -> String {
+    let minutes = String(format: "%02d", minute)
+    guard hour12 else { return "\(String(format: "%02d", hour)):\(minutes)" }
+    return FFWords.text(hour >= 12 ? "time.pm" : "time.am", "\(hour % 12 == 0 ? 12 : hour % 12):\(minutes)")
   }
 
   /// familyfi `minutesText`: "30 minutes", "1 hour", "1 hour 30 minutes".

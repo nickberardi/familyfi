@@ -9,6 +9,7 @@
 
 import { createHash } from "node:crypto";
 import { BLOCKED_WEBSITES, dpiCategoryItem, dpiAppItem, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
+import { ADULT_CATALOG_NAME } from "@/lib/rules";
 import { say, saveMessage, type Message } from "@/i18n/message";
 import { errorText, MessageError } from "../../message-error";
 import type { UnifiClient } from "../../unifi/client";
@@ -36,7 +37,7 @@ export type GatewaySpec = {
 };
 
 /** One of the spec's fixed items, or the item a gateway category or app id stands for. Null for any other id. */
-export function gatewayItem(spec: GatewaySpec, id: string, name?: string): FilterItem | null {
+export function gatewayItem(spec: GatewaySpec, id: string, name?: Message | string): FilterItem | null {
   const fixed = spec.offer.items.find((item) => item.id === id);
   if (fixed) return fixed;
   const dpi = dpiItemId(id);
@@ -224,8 +225,9 @@ export class GatewayFilterPlugin implements FilterPlugin {
       const { categories, applications } = await this.catalog();
       const listed = new Set(offer.items.map((item) => item.id));
       for (const [id, name] of [
-        ...categories.map((item) => [dpiCategoryItem(item.id), item.name]),
-        ...applications.map((item) => [dpiAppItem(item.id), item.name]),
+        // UniFi's Adult category reads, and is found by a search, as FamilyFi's own does; every other name is UniFi's.
+        ...categories.map((item) => [dpiCategoryItem(item.id), item.name === ADULT_CATALOG_NAME ? say("rules.categoryAdult") : item.name] as const),
+        ...applications.map((item) => [dpiAppItem(item.id), item.name] as const),
       ]) {
         if (listed.has(id)) continue;
         listed.add(id);

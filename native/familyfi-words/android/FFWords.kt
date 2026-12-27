@@ -17,9 +17,7 @@ object FFWords {
    */
   fun text(context: Context, key: String, vararg values: Any): String {
     val name = "familyfi_" + key.replace('.', '_')
-    // The language the text is in: English on a phone set to one familyfi doesn't have.
-    val language = resource(context, "familyfi_language", "string").let { if (it == 0) "en" else context.getString(it) }
-    val locale = Locale.forLanguageTag(language)
+    val locale = Locale.forLanguageTag(language(context))
     val string = resource(context, name, "string")
     val text = if (string != 0) {
       context.getString(string)
@@ -34,8 +32,21 @@ object FFWords {
       context.createConfigurationContext(settings).resources.getQuantityString(plurals, count.toInt())
     }
     // Text without values is no format: a "%" in it is a percent sign.
-    return if (values.isEmpty()) text else String.format(locale, text, *values)
+    if (values.isEmpty()) return text
+    val filled = String.format(locale, text, *values)
+    val (pattern, article) = oneOClock[locale.language] ?: return filled
+    return pattern.replace(filled, article)
   }
+
+  /** One o'clock's article in Spanish ("a la 1 PM") and Italian ("all’1 PM"), as `src/i18n/words.ts` explains. */
+  private val oneOClock = mapOf(
+    "es" to (Regex("""\blas (?=0?1(:[0-5][0-9]| [AP]M))""") to "la "),
+    "it" to (Regex("""\b(al|dal|del)?le (?=1(:[0-5][0-9])? [AP]M)""") to "$1l’"),
+  )
+
+  /** The language the text is in ("de"): English on a phone set to one familyfi doesn't have. */
+  fun language(context: Context): String =
+    resource(context, "familyfi_language", "string").let { if (it == 0) "en" else context.getString(it) }
 
   private fun resource(context: Context, name: String, type: String): Int =
     context.resources.getIdentifier(name, type, context.packageName)

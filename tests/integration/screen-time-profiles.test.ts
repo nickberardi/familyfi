@@ -3,12 +3,13 @@
  * the apps that always stay on. A parent writes them; the child's own phone reads them.
  */
 import { GroupKind, RuleKind, RuleMode } from "@prisma/client";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DELETE as clearAlways, PUT as setAlways } from "@/app/api/v1/groups/[id]/screen-time/always-allowed/route";
 import { DELETE as removeProfile, PATCH as patchProfile } from "@/app/api/v1/groups/[id]/screen-time/profiles/[profileId]/route";
 import { POST as addProfile } from "@/app/api/v1/groups/[id]/screen-time/profiles/route";
 import { GET as screenTime } from "@/app/api/v1/groups/[id]/screen-time/route";
 import { POST as invite } from "@/app/api/v1/paired/invites/route";
+import german from "@/i18n/de/child.json";
 import { LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { MAX_PROFILES_PER_GROUP, MAX_PROFILE_WEBSITES, MAX_SELECTION_CHARS, type ScreenTime } from "@/lib/screen-time-profiles";
 import { prisma } from "@/server/db";
@@ -278,6 +279,18 @@ describe("Screen Time profiles", () => {
       expect(await errorCode(refused)).toBe("invalid_domains");
       expect((await patch(admin, child.id, id, { settings: { webFilter: { kind: "only" } } })).status).toBe(400);
       expect(await settingsOf(id)).toEqual({});
+    });
+
+    it("says why websites are refused in the language asked for", async () => {
+      vi.stubEnv("FAMILYFI_MODE", "test"); // offers the drafts
+      onTestFinished(() => void vi.unstubAllEnvs());
+      const id = await created(admin, child.id, { name: "School", mode: "allowOnly" });
+      const refusal = async (domains: string[]) => {
+        const asked = request(`/api/v1/groups/${child.id}/screen-time/profiles/${id}`, { method: "PATCH", auth: admin, headers: { ...json, "accept-language": "de" }, body: JSON.stringify({ settings: { webFilter: { kind: "only", domains } } }) });
+        return ((await (await patchProfile(asked, atProfile(child.id, id))).json()) as { error: { message: string } }).error.message;
+      };
+      expect(await refusal([])).toBe(german.profileWebsitesNeeded);
+      expect(await refusal(sites(MAX_PROFILE_WEBSITES + 1))).toBe(german.profileWebsitesTooMany_other.replace("{{count}}", String(MAX_PROFILE_WEBSITES)));
     });
 
     it("domains with a filter other than only is refused 400", async () => {

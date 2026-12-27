@@ -68,11 +68,11 @@ function liftLabel(group: Pick<Group, "id">, rule: Rule, timezone: string, now: 
     // The bar's line is in lower case throughout in English, "9:00 pm" too.
     const lower = isEnglish(words) ? time.toLowerCase() : time;
     if (forAll) return { row: t("groups.schedulePausedForAllUntil", { time }), band: t("groups.bandPausedForAllUntil", { time: lower }) };
-    if (own?.kind === "allow") return { row: t("groups.scheduleUnblockedUntil", { time }), band: t("groups.factUnblockedUntil", { time: lower }) };
+    if (own?.kind === "allow") return { row: t("groups.scheduleUnblockedUntil", { time }), band: t("groups.bandUnblockedUntil", { time: lower }) };
     return { row: t("groups.schedulePausedUntil", { time }), band: t("groups.bandPausedUntil", { time: lower }) };
   }
   if (forAll) return { row: t("groups.schedulePausedForAll"), band: t("groups.bandPausedForAll") };
-  if (own?.kind === "allow") return { row: t("groups.scheduleUnblocked"), band: t("groups.factUnblocked") };
+  if (own?.kind === "allow") return { row: t("groups.scheduleUnblocked"), band: t("groups.bandUnblocked") };
   return { row: t("groups.schedulePaused"), band: t("groups.bandPaused") };
 }
 

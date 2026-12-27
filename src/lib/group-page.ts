@@ -1,4 +1,4 @@
-import { listText } from "@/i18n/format";
+import { isEnglish, listText } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import type { Group } from "./types";
 
@@ -24,8 +24,9 @@ export function groupPageSummary(
   const offline = rows.filter((group) => group.access === "blocked").map((group) => group.name);
   const partly = rows.filter((group) => group.access !== "paused" && group.access !== "blocked" && limited.has(group.id)).map((group) => group.name);
   if (!paused.length && !offline.length && !partly.length) return t("groups.pageAllOnline");
-  // "Ann and Ben and Cy": each name joined to the ones before it.
-  const all = (names: string[]) => ({ count: names.length, names: names.reduce((before, name) => listText([before, name], words)) });
+  // English joins each name to the ones before it: "Ann and Ben and Cy".
+  const joined = (names: string[]) => (isEnglish(words) ? names.reduce((before, name) => listText([before, name], words)) : listText(names, words));
+  const all = (names: string[]) => ({ count: names.length, names: joined(names) });
   return [
     paused.length ? t("groups.pageBlocked", all(paused)) : "",
     offline.length ? t("groups.pageInWindow", all(offline)) : "",
