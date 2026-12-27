@@ -123,18 +123,11 @@ describe("names FamilyFi knows", () => {
     }
   });
 
-  it("are the eight in known-names.json, each with its name in every language", () => {
-    expect(knownNames).toMatchObject({
-      childrensBedtime: ["Children’s bedtime", "Schlafenszeit der Kinder", "Coucher des enfants", "Hora de dormir de los niños", "Ora di dormire dei bambini"],
-      teensBedtime: ["Teens’ bedtime", "Schlafenszeit der Teenager", "Coucher des ados", "Hora de dormir de los adolescentes", "Ora di dormire degli adolescenti"],
-      bedtime: ["Bedtime", "Schlafenszeit", "Heure du coucher", "Hora de dormir", "Ora di dormire"],
-      homework: ["Homework", "Hausaufgaben", "Devoirs", "Tarea", "Compiti"],
-      homeworkTime: ["Homework time"],
-      dinner: ["Dinner", "Abendessen", "Repas du soir", "Cena"],
-      schoolMornings: ["School mornings", "Morgens vor der Schule", "Matins d’école", "Mañanas de clase", "Mattine di scuola"],
-      schoolNights: ["School nights", "Abends vor Schultagen", "Veilles d’école", "Noches antes de clase", "Sere prima della scuola"],
-    });
-    expect(Object.keys(knownNames)).toHaveLength(8);
+  it("are the eight in known-names.json, each found by all its names, one no language gives now included", () => {
+    expect(Object.keys(knownNames)).toEqual(["childrensBedtime", "teensBedtime", "bedtime", "homework", "homeworkTime", "dinner", "schoolMornings", "schoolNights"]);
+    // By hand: a household may still have a rule saved under a name FamilyFi has since reworded.
+    const given = new Set(Object.values(FILES).flatMap(({ rules, setup }) => Object.values({ ...rules, ...setup })));
+    expect(Object.values(knownNames).flat().filter((name) => !given.has(name))).toContain("Homework time");
     for (const [known, names] of Object.entries(knownNames)) for (const name of names) expect(knownName(name), name).toBe(known);
   });
 

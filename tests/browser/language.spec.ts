@@ -1,6 +1,7 @@
 import { SESSION_COOKIE } from "@/lib/constants";
 import { ENGLISH } from "@/i18n/english";
 import { WEB_AREAS } from "@/i18n/areas";
+import { LANGUAGES } from "@/i18n/languages";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { NAV } from "@/lib/nav";
 import { asksCardCopy } from "@/lib/settings-copy";
@@ -87,8 +88,8 @@ function errorsOf(page: Page): string[] {
 /** An entry's key drawn in place of its text, which is what a missing entry shows. */
 const KEY = new RegExp(`\\b(${[...WEB_AREAS, "errors", "phone", "watch", "siri", "me", "tv"].join("|")})\\.[a-z]\\w+`);
 
-/** A browser in each translation. */
-const TRANSLATED = ["de-DE", "fr-FR", "es-ES", "it-IT"] as const;
+/** A browser in each translation, from its usual region: `de-DE`. */
+const TRANSLATED = LANGUAGES.filter(({ tag }) => tag !== "en").map(({ tag }) => `${tag}-${new Intl.Locale(tag).maximize().region}`);
 
 /** English as a reader sees it, so that wrong words fail here; a translation's own words may still change. */
 function headings(locale: string) {

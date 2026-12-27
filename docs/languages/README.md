@@ -53,7 +53,7 @@ git grep -inF "words they saw" -- 'src/i18n/de*'
 If you can't find it:
 
 - `src/i18n/` has no folder for the language: FamilyFi isn't translated into it yet, so there is nothing to
-  correct. Tell the person.
+  correct. Tell the person. A developer can [add it](adding.md).
 - They saw English: the entry may have no translation yet. Search `src/i18n/en/` and look for its key in
   their language. If it is missing, it isn't a correction. Tell the person.
 - It is on a screen of Home Assistant itself: that text belongs to

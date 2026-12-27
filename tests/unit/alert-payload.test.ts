@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
+import { LANGUAGES } from "@/i18n/languages";
 import { wordsFor } from "@/i18n/tables";
 import vectors from "../fixtures/alert-vectors.json";
 import { alertText } from "@/lib/alert-copy";
@@ -59,7 +60,7 @@ describe("alert payload", () => {
       const opened = decryptAlert(key, vector.ciphertext);
       expect(opened, vector.name).toEqual(vector.envelope);
       expect(alertText(opened.k, opened.d, ENGLISH), vector.name).toEqual(vector.text);
-      expect(Object.keys(vector.texts)).toEqual(["de", "fr", "es", "it"]);
+      expect(["en", ...Object.keys(vector.texts)]).toEqual(LANGUAGES.map(({ tag }) => tag));
       for (const [language, text] of Object.entries(vector.texts)) {
         expect(alertText(opened.k, opened.d, wordsFor(language, false)), `${vector.name}, ${language}`).toEqual(text);
       }
