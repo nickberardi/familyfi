@@ -18,7 +18,7 @@ export type AskCard = {
   sign: "pause" | "moon" | "book" | "clock";
   /** "Bedtime starts at 9 PM", "Bedtime" once on, "Emma is paused", "TV is blocked". */
   line: string;
-  /** "Emma asked for", "Emma asked to be unpaused", "Cassie asked to unblock TV". */
+  /** "Emma asked for", "Emma asked to be unblocked", "Cassie asked to unblock TV". */
   title: string;
   /** What was asked, in the paused ink under the title: "30 more minutes", "for 2 hours"; null with no length. */
   asked: string | null;

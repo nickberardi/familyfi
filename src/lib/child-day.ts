@@ -93,7 +93,7 @@ export type DaySubject = {
   /** Rules that block all internet all the time (an always-on internet rule); `allowed` while a parent lifted one until a time. */
   /** `to`: when it stops blocking again today, for a pause's break; absent: the rest of today. `ends`: a break's pause that ends after midnight, told by its time. */
   /**
-   * `label` is the rule's name; a pause's break has none, and is "Paused". `pause` marks a pause's
+   * `label` is the rule's name; a pause's break has none, and is "Blocked". `pause` marks a pause's
    * break or a Thing's lifted Block button rule, `open` when that pause has no end (a yes to the
    * child's ask for a length): told in the voice's own words, blocked again until `to`.
    */
@@ -104,15 +104,15 @@ export type DaySubject = {
 
 /** The words that differ between this phone (your apps) and a Thing (it), each a whole sentence or line. */
 export type DayVoice = {
-  /** "Paused" for the phone, "Blocked" for a Thing. */
+  /** "Blocked". */
   pauseWord: string;
-  /** "Paused until 5 PM", "Blocked until 5 PM". */
+  /** "Blocked until 5 PM". */
   pausedUntil: (at: string) => string;
   /** "Blocked by Dad". */
   pausedBy: (by: string) => string;
-  /** "Paused again", "Blocked again". */
+  /** "Blocked again". */
   pausedAgain: string;
-  /** "Paused again at 9 PM." */
+  /** "Blocked again at 9 PM." */
   pausedAgainAt: (at: string) => string;
   /** "Ask to unblock". */
   endAsk: string;
@@ -567,7 +567,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   const liftEnd = (candidate: DayWindow) => Math.min(candidate.allowed?.until ?? now, endOf(candidate, now));
   const blockingAlways = subject.always?.find((rule) => !rule.allowed || now >= rule.allowed.until);
   const lifted = subject.always?.filter((rule) => rule.allowed && now < rule.allowed.until).sort((a, b) => a.allowed!.until - b.allowed!.until)[0];
-  // A pause's break is the pause, in the voice's word: "Paused again", "Blocked again".
+  // A pause's break is the pause, in the voice's word: "Blocked again".
   const liftedAlways = lifted?.pause ? { ...lifted, label: voice.pauseWord } : lifted;
   // Another lifted always-on rule, the next to come back after that one: told once it has.
   const comeBack = subject.always?.filter((rule) => rule !== lifted && rule.allowed && now < rule.allowed.until).sort((a, b) => a.allowed!.until - b.allowed!.until)[0];

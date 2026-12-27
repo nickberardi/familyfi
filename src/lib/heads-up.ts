@@ -126,7 +126,7 @@ export function headsUpBlocks(day: GroupDay, now: Date, days: number = HEADS_UP_
 /** What a pause's block holds for a name, in every language: `shownName` says it. */
 const PAUSE_NAME = "Paused"; // not shown: a block's `pause` says it is one
 
-/** A block's name as shown; a pause is named as the day names it (docs/design.md): "Paused". */
+/** A block's name as shown; a pause is named as the day names it (docs/design.md): "Blocked". */
 function shownName(name: string, pause: boolean, { t }: Words): string {
   return pause ? t("child.dayPaused") : name;
 }
@@ -212,7 +212,7 @@ function endWords(block: HeadsUpBlock, timeZone: string, voice: HeadsUpVoice, mi
 export type HeadsUpEntry = {
   from: Date;
   blocked: boolean;
-  /** "Bedtime", "Paused", or "Not blocked" when nothing blocks (the day's own words). */
+  /** "Bedtime", "Blocked", or "Not blocked" when nothing blocks (the day's own words). */
   title: string;
   /** "Starts at 9 PM", "Ends at 7 AM", "No end time", "Nothing planned". */
   line: string;
@@ -228,7 +228,7 @@ export type HeadsUpEntry = {
   ask: boolean;
   /**
    * The one-line widget's words before its relative time: "Bedtime starts in", "Bedtime ends in",
-   * "Your pause ends in"; with no `until` the whole line: "Paused · No end time", "Not blocked · Nothing planned".
+   * "Unblocked in"; with no `until` the whole line: "Blocked · No end time", "Not blocked · Nothing planned".
    */
   short: string;
   /** Whether the block named is the group's pause, which the widget draws with the pause sign rather than the block sign. */
@@ -259,7 +259,7 @@ export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: str
     const under = (since: Date, name: string, pause: boolean, short: string): HeadsUpEntry => ({ from: since, blocked: true, title: name, line, until: block.to, name, ask: false, short, pause, unknown: false });
     // A pause that ran into Bedtime is told as the pause until it is over, then as Bedtime.
     const switchAt = block.switchAt && block.switchAt.getTime() > from.getTime() ? block.switchAt : null;
-    // Its one line names what ends it: the pause is over before then, so "Your pause ends in 11 hr" would be wrong.
+    // Its one line names what ends it: the pause is over before then, so "Unblocked in 11 hr" would be wrong.
     if (switchAt) entries.push(under(from, shownName(block.name, block.pause, words), block.pause, endsIn(block.endName, block.endPause)));
     const pause = block.switchAt ? block.endPause : block.pause;
     const name = shownName(block.switchAt ? block.endName : block.name, pause, words);
