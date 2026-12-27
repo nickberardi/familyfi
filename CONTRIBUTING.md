@@ -22,6 +22,7 @@ Set `FAMILYFI_MODE=dev` to use a mock gateway and a seeded household instead of 
 | [DNS categories](docs/dns-categories.md) | How DNS filtering reports work |
 | [API](docs/api.md) | The HTTP contract and authentication ([OpenAPI](openapi/familyfi.v1.yaml)) |
 | [Development](docs/development.md) and [testing](docs/testing.md) | Conventions, commands and checks |
+| [Adding a language](docs/languages/adding.md) and [correcting one](docs/languages/README.md) | The steps for FamilyFi's text in another language |
 | [Design system](docs/design.md) | How FamilyFi looks and reads, kept in step with the design project |
 | [Voice and tone](docs/voice.md) | How FamilyFi reads everywhere, and the house style for the user guide |
 

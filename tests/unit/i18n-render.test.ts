@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
+import { LANGUAGES } from "@/i18n/languages";
 import type { Table } from "@/i18n/words";
 import { FILES } from "@/i18n/tables";
 import KNOWN_NAMES from "@/i18n/known-names.json";
@@ -206,8 +207,8 @@ describe("native string files", () => {
     const dir = folder({ "i18n.json": { outputs: [{ out: "res", format: "android", areas: ["a"] }] } });
     const names = (includeDraft: boolean) =>
       render(path.join(dir, "i18n.json"), { includeDraft, text }).map(({ file }: { file: string }) => path.relative(dir, file));
-    const german = names(true).filter((name: string) => !/values-(fr|es|it)\//.test(name));
-    expect(german).toEqual(["values", "values-de", "values-de-rAT"].map((name) => `res/${name}/familyfi_words.xml`));
+    const others = LANGUAGES.map(({ tag }) => `values-${tag}`).filter((folder) => !["values-en", "values-de"].includes(folder));
+    expect(names(true)).toEqual(["values", "values-de", "values-de-rAT", ...others].map((name) => `res/${name}/familyfi_words.xml`));
     expect(names(false)).toEqual(["res/values/familyfi_words.xml"]);
   });
 
@@ -227,7 +228,7 @@ describe("native string files", () => {
     };
     expect(languages(false)).toEqual([new Set(["en"]), 1]);
     // Every language, and any region a speaker has corrected.
-    expect(Object.keys(FILES)).toEqual(expect.arrayContaining(["en", "de", "fr", "es", "it"]));
+    expect(Object.keys(FILES)).toEqual(expect.arrayContaining(LANGUAGES.map(({ tag }) => tag)));
     expect(languages(true)).toEqual([new Set(Object.keys(FILES)), Object.keys(FILES).length]);
   });
 

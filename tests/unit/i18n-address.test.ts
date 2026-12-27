@@ -1,6 +1,7 @@
 /** What every translation keeps to, whoever corrects it: how it speaks to the reader, its marks, and names no two rules share. */
 import { describe, expect, it } from "vitest";
 
+import { LANGUAGES } from "@/i18n/languages";
 import { FILES, wordsFor } from "@/i18n/tables";
 import { windowSign } from "@/lib/ask-alert";
 import { COUNTRY_CODES } from "@/lib/countries";
@@ -50,8 +51,8 @@ describe("names FamilyFi suggests, saved in any language", () => {
   const languages = Object.keys(FILES).filter((tag) => !tag.includes("-")).map((tag) => wordsFor(tag, false));
   const suggested = SCHEDULE_SUGGESTIONS.flatMap((suggestion) => suggestion.rules);
 
-  it("has five languages to read them in", () => {
-    expect(languages.map(({ locale }) => locale).sort()).toEqual(["de", "en", "es", "fr", "it"]);
+  it("has every language to read them in", () => {
+    expect(languages.map(({ locale }) => locale).sort()).toEqual(LANGUAGES.map(({ tag }) => tag).sort());
   });
 
   it.each(languages.map((words) => [words.locale, words] as const))("is the suggestion setup made: %s", (_, words) => {
@@ -70,7 +71,7 @@ describe("names FamilyFi suggests, saved in any language", () => {
 });
 
 describe("countries", () => {
-  it.each(["de", "fr", "es", "it"])("each has a name of its own in %s", (tag) => {
+  it.each(LANGUAGES.map(({ tag }) => tag))("each has a name of its own in %s", (tag) => {
     const names = FILES[tag]!.countries!;
     expect(Object.keys(names).sort()).toEqual([...COUNTRY_CODES].sort());
     expect(new Set(Object.values(names)).size).toBe(COUNTRY_CODES.length);

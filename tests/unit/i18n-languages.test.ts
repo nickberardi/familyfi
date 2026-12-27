@@ -3,15 +3,14 @@ import { chooseLocale, LANGUAGES, offeredLanguages, parseAcceptLanguage } from "
 
 describe("languages", () => {
   it("offers drafts only in development", () => {
-    expect(LANGUAGES).toEqual([
-      { tag: "en", name: "English", status: "released" },
-      { tag: "de", name: "Deutsch", status: "draft" },
-      { tag: "fr", name: "Français", status: "draft" },
-      { tag: "es", name: "Español", status: "draft" },
-      { tag: "it", name: "Italiano", status: "draft" },
-    ]);
-    expect(offeredLanguages(true)).toEqual(["en", "de", "fr", "es", "it"]);
+    expect(offeredLanguages(true)).toEqual(LANGUAGES.map(({ tag }) => tag));
+    // By hand, so that a language reaches a release only on purpose.
     expect(offeredLanguages(false)).toEqual(["en"]);
+  });
+
+  it.each(LANGUAGES)("names $tag in itself", ({ tag, name }) => {
+    const own = new Intl.DisplayNames([tag], { type: "language" }).of(tag)!;
+    expect(name).toBe(own[0]!.toLocaleUpperCase(tag) + own.slice(1));
   });
 
   it("chooses the first preferred language that is offered, keeping its region", () => {

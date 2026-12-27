@@ -24,6 +24,8 @@ scripts/
 ├── i18n/known-names.mjs  write src/i18n/known-names.json, FamilyFi's own rule names in every language (`pnpm run i18n`)
 ├── i18n/countries.mjs  write a language's src/i18n/<language>/countries.json, the name of every country
 │                      (`node scripts/i18n/countries.mjs de`), from Node's own list
+├── i18n/vectors.mjs   write a language's examples in tests/fixtures/*-vectors.json, which the apps are tested against
+│                      (`node scripts/i18n/vectors.mjs fr`), for the cases German has
 ├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`),
 │                      or on text left in an app's moved files (`--root`, `--moved`);
 │                      `--text` checks src/i18n alone and needs nothing installed;

@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
+import { LANGUAGES } from "@/i18n/languages";
 import { wordsFor } from "@/i18n/tables";
 import { EXCLUDED, MODULES, RUNNERS, type VectorFile } from "@/lib/display-vectors";
 
@@ -43,7 +44,7 @@ describe("display vectors", () => {
     expect(JSON.parse(JSON.stringify(run!(vector.input, words)))).toEqual(vector.expected);
   });
 
-  it.each(["de", "fr", "es", "it"])("has a case in %s for every function that writes text", (language) => {
+  it.each(LANGUAGES.map(({ tag }) => tag).filter((tag) => tag !== "en"))("has a case in %s for every function that writes text", (language) => {
     const covered = new Set(file.vectors.filter((vector) => vector.language === language).map((vector) => vector.fn));
     expect(Object.entries(RUNNERS).filter(([fn, run]) => run.length === 2 && !covered.has(fn)).map(([fn]) => fn)).toEqual([]);
   });
