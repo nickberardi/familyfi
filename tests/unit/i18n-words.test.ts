@@ -213,6 +213,29 @@ describe("tables", () => {
   });
 });
 
+describe("one o'clock, whose article differs in Spanish and Italian", () => {
+  const said = (locale: string, text: string, time: string): string =>
+    loose(createWords(locale, { waits: { at: text } }))("waits.at", { time });
+
+  it.each([
+    ["es", "Hasta las {{time}}", ["1 PM", "Hasta la 1 PM"], ["1:30 AM", "Hasta la 1:30 AM"], ["01:00", "Hasta la 01:00"]],
+    ["es-MX", "Empieza a las {{time}}.", ["01:45", "Empieza a la 01:45."], ["11:00", "Empieza a las 11:00."], ["10 PM", "Empieza a las 10 PM."], ["13:00", "Empieza a las 13:00."]],
+    ["it", "Fino alle {{time}}", ["1 PM", "Fino all’1 PM"], ["1:30 AM", "Fino all’1:30 AM"], ["01:00", "Fino alle 01:00"], ["11 PM", "Fino alle 11 PM"]],
+    ["it-CH", "Dopo le {{time}}, dalle {{time}}", ["1 PM", "Dopo l’1 PM, dall’1 PM"], ["2 PM", "Dopo le 2 PM, dalle 2 PM"]],
+    ["de", "alle {{time}}", ["1 PM", "alle 1 PM"]],
+  ])("%s: %s", (locale, text, ...cases) => {
+    for (const [time, expected] of cases as string[][]) expect(said(locale, text, time!)).toBe(expected);
+  });
+
+  it("is written the same way for the apps' native text", () => {
+    const patterns = (file: string) => fs.readFileSync(file, "utf8").match(/\\b\S+ \(\?=.*?M\)/g);
+    const web = patterns("src/i18n/words.ts");
+    expect(web).toHaveLength(2);
+    expect(patterns("native/familyfi-words/apple/FFWords.swift")).toEqual(web);
+    expect(patterns("native/familyfi-words/android/FFWords.kt")).toEqual(web);
+  });
+});
+
 describe("the words provider", () => {
   it("draws each language's words on the server, without a console error", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

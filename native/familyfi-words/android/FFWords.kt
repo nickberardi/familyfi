@@ -32,8 +32,17 @@ object FFWords {
       context.createConfigurationContext(settings).resources.getQuantityString(plurals, count.toInt())
     }
     // Text without values is no format: a "%" in it is a percent sign.
-    return if (values.isEmpty()) text else String.format(locale, text, *values)
+    if (values.isEmpty()) return text
+    val filled = String.format(locale, text, *values)
+    val (pattern, article) = oneOClock[locale.language] ?: return filled
+    return pattern.replace(filled, article)
   }
+
+  /** One o'clock's article in Spanish ("a la 1 PM") and Italian ("all’1 PM"), as `src/i18n/words.ts` explains. */
+  private val oneOClock = mapOf(
+    "es" to (Regex("""\blas (?=0?1(:[0-5][0-9]| [AP]M))""") to "la "),
+    "it" to (Regex("""\b(al|dal|del)?le (?=1(:[0-5][0-9])? [AP]M)""") to "$1l’"),
+  )
 
   /** The language the text is in ("de"): English on a phone set to one familyfi doesn't have. */
   fun language(context: Context): String =
