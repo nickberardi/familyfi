@@ -2,7 +2,7 @@ import { listText } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import { formatClock } from "./display";
 import { groupHeaderActions, rulesToUnblock, unblocks, type GroupRun } from "./group-actions";
-import { minutesText } from "./lengths";
+import { lengthText, minutesText } from "./lengths";
 import { askSheetCustomOption, type CustomPause, type PauseSheetPicker } from "./pause-sheet";
 import { ASK_AHEAD_MINUTES, activeWindowsEnd, askableWindows, ruleInternetWindows, type Rule } from "./rules";
 import type { Group, GroupAsk } from "./types";
@@ -55,12 +55,12 @@ function askedByForTime(name: string, ask: GroupAsk, rules: Pick<Rule, "id" | "n
   const rule = ruleOf(ask, rules)?.name;
   // Time off the rule's block, never "of" it, as the alert says.
   if (rule) return length ? t("groups.askByRuleFor", { name, length, rule }) : t("groups.askByRule", { name, rule });
-  return length ? t("groups.askByMoreFor", { name, length }) : t("groups.askByMore", { name });
+  return ask.minutes ? t("groups.askByMoreFor", { name, length: lengthText(ask.minutes, words) }) : t("groups.askByMore", { name });
 }
 
 /**
  * The line on the group's card and page while an ask waits, which opens the answer sheet: "Asked
- * to be unpaused", "Asked for 30 minutes off Bedtime". On a shared Thing it names the child who
+ * to be unblocked", "Asked for 30 minutes off Bedtime". On a shared Thing it names the child who
  * asked: "Cassie asked to unblock it". Null with nothing waiting.
  */
 export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" | "name">[], now: Date, words: Words): string | null {
@@ -75,10 +75,10 @@ export function groupAskLine(group: Pick<Group, "ask">, rules: Pick<Rule, "id" |
   if (ask.about === "pause") return length ? t("groups.askLineUnpauseFor", { length }) : t("groups.askLineUnpause");
   const rule = ruleOf(ask, rules)?.name;
   if (rule) return length ? t("groups.askLineRuleFor", { length, rule }) : t("groups.askLineRule", { rule });
-  return length ? t("groups.askLineMoreFor", { length }) : t("groups.askLineMore");
+  return ask.minutes ? t("groups.askLineMoreFor", { length: lengthText(ask.minutes, words) }) : t("groups.askLineMore");
 }
 
-/** The answer sheet's title: "Sam asked to be unpaused"; on a shared Thing "Cassie asked to unblock TV". */
+/** The answer sheet's title: "Sam asked to be unblocked"; on a shared Thing "Cassie asked to unblock TV". */
 export function askSheetTitle(group: Pick<Group, "name">, ask: GroupAsk, rules: Pick<Rule, "id" | "name">[], words: Words): string {
   const { t } = words;
   const name = ask.from ? ask.from.name : group.name;

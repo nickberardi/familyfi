@@ -3,7 +3,7 @@
 The words FamilyFi uses in Italian, on every screen, in alerts and in what the server says. Read it
 before you add or change an entry in `src/i18n/it/`. The voice is the one in [voice.md](../voice.md).
 There is one Italian for Italy and Switzerland, and a note in a row where a region says it
-differently. Italian is a draft until a release offers it.
+differently.
 
 Each word has its meaning in English (the gloss), one example with its meaning, and what not to use.
 Where two good words compete, the last column says why this one was chosen. **(to confirm)** marks a word
@@ -126,9 +126,9 @@ A badge, a mark or a status has no noun to agree with, so it is a noun or a phra
 | English | Italian | Example | Not, and why |
 | --- | --- | --- | --- |
 | Block | Blocca, il blocco | "Vuoi bloccare internet per Sam?" (Block all internet for Sam?) | The object is the internet, a category, an app or a website, never a person: "blocca Sam" is blocking a contact. Apple and Google say blocca too. Where a sentence could also mean locking a phone, name what is blocked. |
-| Unblock | Button: Sblocca. In a sentence: togliere il blocco. With all internet: sbloccare internet | "Vuoi togliere il blocco per Sam?" (Unblock Sam?) | "Togliere il blocco" is right whether all internet or one rule is blocking. Menu: "Togli blocco per Sam" (unblock Sam). For a rule, see Lift. To a child, say what works: "Internet funziona di nuovo." (Your internet is unpaused.) Not disattivare il blocco. |
+| Unblock | Button: Sblocca. In a sentence: togliere il blocco. With all internet: sbloccare internet | "Vuoi togliere il blocco per Sam?" (Unblock Sam?) | "Togliere il blocco" is right whether all internet or one rule is blocking. Menu: "Togli blocco per Sam" (unblock Sam). For a rule, see Lift. To a child, say what works: "Internet funziona di nuovo." (Your internet is unblocked.) Not disattivare il blocco. |
 | Pause | Button: Pausa. In a sentence: mettere in pausa. State: in pausa. Noun: la pausa | "Internet in pausa fino alle 20:00" (all internet paused until 8 PM) | For the internet and apps of a person or group. When English pauses a rule, see Lift. Not interrompere or fermare. |
-| Unpause (said to or by a child) | togliere la pausa, senza pausa | "Sam ha chiesto di togliere la pausa" (Sam asked to be unpaused) | |
+| Asked to be unblocked | ha chiesto di togliere il blocco, senza blocco | "Sam ha chiesto 2 ore senza blocco" (Sam asked to be unblocked for 2 hours) | Not "togliere la pausa": to a child, a pause by a parent is a blocco too. |
 | Resume | Riprendi | "In pausa finché non riprendi" (paused until you resume) | Apple's own word. Not ripristina, which is restoring a backup. |
 | Keep blocked longer, extend | prolungare | "Vuoi prolungare il blocco per Sam?" (Keep Sam blocked longer?) | Not estendere. |
 | Allowance | il permesso | "pause, permessi e assegnazione dei dispositivi" (pauses, allowances and device assignment) | An app's permission on a phone is an autorizzazione, so the two never meet. |
@@ -139,9 +139,9 @@ A badge, a mark or a status has no noun to agree with, so it is a noun or a phra
 | All internet | Tutto internet | "Tutto internet · tutti i dispositivi" (all internet, all devices) | Only as a label. In a sentence "internet" is enough, and as a choice of what a rule blocks "Internet": the full words are cut off on a phone. Not l’intero internet. |
 | No internet | Senza internet | "Senza internet in questa fascia oraria" (no internet, scheduled) | Not offline for a person. A device can be offline. |
 | On, off | See the table above. Verbs: attivare, disattivare | "Attiva l’accesso remoto." (Turn on remote access.) | Not accendere or spegnere, which are for a device's power. Not abilitare. |
-| Ask, an ask | chiedere, la richiesta | "Sam ha chiesto più tempo" (Sam asked for more time) | Always "ha chiesto", not "chiede". Not domanda. A child's own buttons are "Chiedi di sbloccare" (ask to unblock), "Chiedi di togliere la pausa" (ask to unpause) and "Chiedi più tempo" (ask for more time). |
+| Ask, an ask | chiedere, la richiesta | "Sam ha chiesto più tempo" (Sam asked for more time) | Always "ha chiesto", not "chiede". Not domanda. A child's own buttons are "Chiedi di sbloccare" (ask to unblock) and "Chiedi più tempo" (ask for more time). |
 | Time off a rule | senza | "Sam ha chiesto 30 minuti senza la regola “Ora di dormire”" (asked for 30 minutes off Bedtime) | With no length: "un po’ di tempo senza la regola “Ora di dormire”". |
-| Off for now (said to a child) | per ora non vale | "“Ora di dormire” per ora non vale" (Bedtime is off for now) | For apps: "Per ora in pausa". |
+| Off for now (said to a child) | per ora non vale | "“Ora di dormire” per ora non vale" (Bedtime is off for now) | For an app: "Per ora non disponibile". Not in pausa, since the app screens say blocco. In an alert the rule has its noun: "La regola “Giochi” non vale fino alle 20:00." |
 | Extra time | il tempo in più | "Il tempo in più finisce tra 5 minuti" (Your extra time ends in 5 minutes) | |
 | More time | Più tempo | "Più tempo" | Apple's words. Google says "Chiedi più tempo" too. Not Tempo extra. |
 | For…, Until… (choices) | Per…, Fino a… | "Fino alle 20:00" (until 8 PM) | Before a time field: "Fino alle". With a rule: "Fino alla fine della regola “Ora di dormire”" (until Bedtime ends). |
@@ -150,7 +150,7 @@ A badge, a mark or a status has no noun to agree with, so it is a noun or a phra
 | For the rest of today | Per il resto della giornata | "Per il resto della giornata" | Not per tutto oggi. |
 | Now, next, started (a rule or window) | Adesso, Dopo, In corso | "“Ora di dormire” è in corso." (Bedtime has started.) | In corso never changes. Not Iniziata. |
 | Waiting for an answer | In attesa di una risposta | "Hai già chiesto. In attesa di una risposta." (You already asked. Waiting for an answer.) | |
-| Yes, a yes | Sì, ha detto di sì | "Mamma ha detto di sì" (Mum said yes), "Con un sì, Sam ha 2 ore senza pausa." (Yes unpauses Sam for 2 hours.) | Not ha approvato. |
+| Yes, a yes | Sì, ha detto di sì | "Mamma ha detto di sì" (Mum said yes), "Con un sì, Sam ha 2 ore senza blocco." (Yes unblocks Sam for 2 hours.) | Not ha approvato. |
 | Not now | Non ora | "Non ora" | Not rifiuta, which sounds hard on a child. |
 | Not this time | Questa volta no | "Mamma ha detto: questa volta no" (Mum said not this time) | |
 | Heads-up | l’avviso | "Avviso prima di un blocco" (heads-up before a block) | Not preavviso, which is what an employer gives. An alert is a notifica, and a notice in Checkup is a segnalazione. |
@@ -178,6 +178,12 @@ never share one.
 | Adult (the category) | Per adulti | "Per adulti · Blocco" (adult, blocked) | Not Adulti, which is the people. |
 | Gambling | Azzardo | "Azzardo" | The full name, Gioco d’azzardo, is cut off under an icon. Not Scommesse, which is only betting. |
 | Dating, AI, VPN | Incontri, IA, VPN | | Apple writes IA in Italian. Not AI. |
+| Filter (a kind of rule), filter rule | il filtro, la regola con filtro | "Le tue regole con filtro" (your filter rules) | Like "regola con orari". Not regola di filtraggio. |
+| Content filtering | il filtro dei contenuti | "Filtro dei contenuti" (the page) | Not filtraggio. UniFi's own Italian name is to confirm. |
+| Filtering service (the plugin) | il servizio di filtro | "Scegli servizio di filtro" (choose filtering service) | Not plugin, which only the API says. UniFi Network and CyberSecure keep their names. |
+| Basic filtering, Block ads, Safe Search (filter switches) | Filtro di base, Blocco pubblicità, SafeSearch | "Serve “Filtro di base”" (needs basic filtering) | Filter names are nouns. SafeSearch is Google's own spelling in Italian. |
+| Carries over (a rule, to another service) | passa com’è | "La tua regola passa com’è" (your rule carries over as it is) | |
+| Parental controls (a heading) | Controllo genitori | | Not Controllo parentale, which is about relatives. |
 | Quarantine (the built-in rule) | la quarantena | "Vuoi attivare la quarantena?" (Turn on Quarantine?) | As a title: Quarantena. |
 | Lock DNS (the built-in rule) | la protezione DNS | "Protezione DNS" (DNS protection) | Not Blocca DNS, which reads as blocking DNS itself. The rule keeps devices on the home's own DNS. |
 | Built-in (a rule) | Di sistema | "Quarantena · Di sistema" | Never changes. Not Integrata. The built-in admin is l’account admin integrato, where “account” gives the word its ending. |
@@ -206,6 +212,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Your child (one, unnamed) | qualcuno in famiglia | "Qualcuno in famiglia ha chiesto più tempo" (Your child asked for more time) | Not tuo figlio, which is a boy. Where no one has to be named, say "Nuova richiesta di più tempo" (new ask for more time). |
 | Family member | una persona della famiglia, la persona | "Aggiungi una persona" (add a family member) | Not il familiare or il membro, whose articles have a gender. |
 | Child, teen, adult (roles) | Bambini, Ragazzi, Adulti. The label Role: Fascia d’età | "Fascia d’età: Bambini" (role: Child), "Ragazzi · 2 dispositivi" (teen, 2 devices) | The name of the age group, in the plural, since Bambino and Adulto have a gender. The label makes the plural read right beside one name, so not Ruolo, which is only for admin. In a sentence: "le persone nella fascia d’età “Bambini”" (people set as Child), never "fascia" alone, which is a window. |
+| Family Sharing (Apple) | “In famiglia” (to confirm) | "Aggiungi Sam a “In famiglia”" (add Sam to Family Sharing) | Apple's own name. Always quoted, since the words are also ours. |
 | Someone, everyone, no one | qualcuno, tutti, nessuno | "Tutti online adesso" (everyone online right now) | |
 | A parent, your parents (said to a child) | un genitore, i tuoi genitori | "Chiedi qui e decidono i tuoi genitori." (Ask here and your parents decide.) | Not adulto responsabile. |
 | Device | il dispositivo | "3 dispositivi" (3 devices) | Not apparecchio. |
@@ -263,6 +270,8 @@ been checked on a console set to Italian. Apple's and Google's menus use the nam
 | English | Italian | Example | Not, and why |
 | --- | --- | --- | --- |
 | Pair | abbinare, l’abbinamento | "Abbina dispositivo" (pair device) | Apple's own word. Not associare or accoppiare. |
+| Check number (on a TV) | il numero di controllo | "Numero di controllo" | Not codice, which is the pairing code beside it. |
+| Join (a TV, to a home) | aggiungere | "Vuoi aggiungere questa TV?" (Join this home?) | Not unirsi, which people do. |
 | Pairing code | il codice di abbinamento | "Mostra codice di abbinamento" (show pairing code) | |
 | One-time (a code, a key) | monouso | "Crea un codice monouso" (create a one-time code) | |
 | Not checking in (a phone) | non raggiunge FamilyFi | "Non raggiunge FamilyFi" | |
@@ -306,6 +315,8 @@ been checked on a console set to Italian. Apple's and Google's menus use the nam
 | Installation, instance | l’installazione | "Un’installazione, una casa." (One instance, one household.) | |
 | Unknown, none, nothing | Non disponibile, Nessuno, Niente | "Niente in programma" (nothing planned) | For a row with a known noun: "Nessun gruppo" (no group). |
 | Screen Time | Tempo di utilizzo | "Tempo di utilizzo" | Apple's own words. |
+| Routine (the rules a phone keeps with Screen Time) | la routine | "La tua routine è cambiata" (your routine changed) | Not programma. Said to a child. To a parent, name its rules: "Regole inviate a …". |
+| Apps With Screen Time Access | App con accesso a Tempo di utilizzo (to confirm) | | A page in Apple's settings. |
 | Downtime, app limits | la pausa di utilizzo, le limitazioni app | | Apple's own words. |
 | Card, sheet | la scheda | "Questa scheda si aggiorna quando si connette." (This sheet updates when it connects.) | |
 | Phone, Messages, Maps (Apple's apps) | Telefono, Messaggi, Mappe | "Telefono, Messaggi, FaceTime e Mappe funzionano sempre." (… always work.) | Apple's own names. |

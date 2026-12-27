@@ -4,8 +4,6 @@
  * string resources, and the Swift and Kotlin that know FamilyFi's own rule names.
  *
  *   node scripts/i18n/render.mjs <manifest.json>    write every file
- *     --include-draft      draft languages too, to try one out in a development build; so does
- *                          FAMILYFI_DRAFT_LANGUAGES=1, which the apps' builds are given
  *     --out-root <dir>     write under this folder instead of the manifest's
  *
  * Nothing it writes is committed: an app's build and tests run it first. The apps run this file from
@@ -39,11 +37,8 @@ export const GENERATED = "// Written by familyfi's scripts/i18n/render.mjs";
 const SIGNS = { bedtime: "moon", homeworkTime: "book" };
 
 /** The languages to write, each followed by its regions. */
-function languagesToWrite(includeDraft, text) {
-  return LANGUAGES.filter(({ status }) => includeDraft || status === "released").flatMap(({ tag }) => [
-    tag,
-    ...regionsOf(tag, text),
-  ]);
+function languagesToWrite(text) {
+  return LANGUAGES.flatMap(({ tag }) => [tag, ...regionsOf(tag, text)]);
 }
 
 /** An area's text in one language: its region over its language over English, as `tableFor` layers it. */
@@ -144,7 +139,7 @@ export const summaries = (languages, text = TEXT) =>
 
 /**
  * The sign of a rule, by the name it was saved with, in Swift or Kotlin. It holds every language's
- * names, drafts too: they are compared, never shown, and a rule keeps the name another phone gave it.
+ * names: they are compared, never shown, and a rule keeps the name another phone gave it.
  */
 export function knownNameSigns(language, text = TEXT) {
   const known = readJson(path.join(text, "known-names.json"));
@@ -245,8 +240,8 @@ function androidFolder(language) {
 }
 
 /** Every file a manifest asks for, as `{ file, content }`; `content` is null for one that must go. */
-export function render(manifest, { includeDraft = false, outRoot = path.dirname(path.resolve(manifest)), text = TEXT } = {}) {
-  const languages = languagesToWrite(includeDraft, text);
+export function render(manifest, { outRoot = path.dirname(path.resolve(manifest)), text = TEXT } = {}) {
+  const languages = languagesToWrite(text);
   return JSON.parse(fs.readFileSync(manifest, "utf8")).outputs.flatMap(({ out, format, areas, filled }) => {
     const target = path.resolve(outRoot, out);
     if (format === "xcstrings") return [{ file: target, content: xcstrings(areas, languages, text) }];
@@ -258,7 +253,7 @@ export function render(manifest, { includeDraft = false, outRoot = path.dirname(
       file: path.join(target, androidFolder(language), ANDROID_FILE),
       content: androidStrings(areas, language, text, filled),
     }));
-    // A language no longer written, such as a draft tried out, would still ship.
+    // A language no longer written would still ship.
     const left = (fs.existsSync(target) ? fs.readdirSync(target) : [])
       .map((folder) => path.join(target, folder, ANDROID_FILE))
       .filter((file) => fs.existsSync(file) && !files.some((each) => each.file === file));
@@ -270,14 +265,14 @@ function main(args) {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { "include-draft": { type: "boolean" }, "out-root": { type: "string" } },
+    options: { "out-root": { type: "string" } },
   });
   const [manifest] = positionals;
   if (!manifest) {
-    console.error("usage: render.mjs <manifest.json> [--include-draft] [--out-root <dir>]");
+    console.error("usage: render.mjs <manifest.json> [--out-root <dir>]");
     return 2;
   }
-  for (const { file, content } of render(manifest, { includeDraft: values["include-draft"] || process.env.FAMILYFI_DRAFT_LANGUAGES === "1", outRoot: values["out-root"] })) {
+  for (const { file, content } of render(manifest, { outRoot: values["out-root"] })) {
     const name = path.relative(process.cwd(), file);
     if (content === null) {
       fs.rmSync(file);

@@ -3,21 +3,13 @@ import { headers } from "next/headers";
 
 import { ENGLISH } from "@/i18n/english";
 import { prefersHour12 } from "@/i18n/format";
-import { chooseLocale, offeredLanguages, parseAcceptLanguage } from "@/i18n/languages";
+import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
 import { wordsFor } from "@/i18n/tables";
 import type { Words } from "@/i18n/words";
 
-import { familyfiMode } from "./env";
-
-/** The languages this server answers in. Draft languages are offered only in development. */
-export function languagesOffered(source: Record<string, string | undefined> = process.env): string[] {
-  const mode = familyfiMode(source);
-  return offeredLanguages(mode === "dev" || mode === "test");
-}
-
 /** The language to answer a web request in, from its `Accept-Language`. */
-export function localeFor(acceptLanguage: string | null, source: Record<string, string | undefined> = process.env): string {
-  const tag = chooseLocale(parseAcceptLanguage(acceptLanguage), languagesOffered(source));
+export function localeFor(acceptLanguage: string | null): string {
+  const tag = chooseLocale(parseAcceptLanguage(acceptLanguage));
   return isTag(tag) ? tag : tag.split("-")[0]!;
 }
 

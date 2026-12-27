@@ -7,20 +7,15 @@ const TRANSLATION_GUIDE = `${SOURCE_URL}/blob/main/docs/languages/README.md`;
 /** The GitHub issue form for a correction (`.github/ISSUE_TEMPLATE/translation.yml`). */
 export const TRANSLATION_ISSUE = `${SOURCE_URL}/issues/new?template=translation.yml`;
 
-/** Whether to ask for corrections: once a language besides English is offered. */
-export function showTranslationHelp(offered: readonly string[]): boolean {
-  return offered.some((tag) => tag !== "en");
-}
-
 /**
  * What a person pastes into their own agent to correct a translation. `asked` is the browser's
  * `Accept-Language`, which can hold anything, so only the names of a real language, script and region
  * are taken from it. It names the language they are reading; when FamilyFi shows them English, the
  * language they asked for first.
  */
-export function translationPrompt(asked: string, offered: readonly string[]): string {
+export function translationPrompt(asked: string): string {
   const tags = parseAcceptLanguage(asked);
-  const shown = chooseLocale(tags, offered);
+  const shown = chooseLocale(tags);
   const language = languageName(/^en\b/.test(shown) ? (tags[0] ?? "") : shown);
   const text = language ? `FamilyFi's ${language} text` : "FamilyFi's text in a language I speak"; // not shown: an agent reads it, in English
   return `Help me correct ${text}. Read ${TRANSLATION_GUIDE} and follow it.`; // not shown: an agent reads it, in English

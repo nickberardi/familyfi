@@ -20,8 +20,6 @@ const ask = (path: string, language?: string, headers: Record<string, string> = 
 
 describe("answers in the request's language", () => {
   beforeEach(async () => {
-    // German is still a draft, offered outside production.
-    vi.stubEnv("FAMILYFI_MODE", "test");
     // A Friday, 15:00 in New York.
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T20:00:00Z") });
     await resetDatabase();
@@ -30,7 +28,6 @@ describe("answers in the request's language", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllEnvs();
   });
 
   it("writes a group's status line on the request's clock, in the list and alone", async () => {

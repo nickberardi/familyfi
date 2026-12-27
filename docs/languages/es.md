@@ -3,7 +3,7 @@
 The words FamilyFi uses in Spanish, on every screen, in alerts and in what the server says. Read it
 before you add or change an entry in `src/i18n/es/`. The voice is the one in [voice.md](../voice.md).
 There is one Spanish for Spain and Latin America, and a note in a row where a region says it
-differently. Spanish is a draft until a release offers it.
+differently.
 
 Each word has its meaning in English (the gloss), one example with its meaning, and what not to use.
 Where two good words compete, the last column says why this one was chosen. A word marked
@@ -23,8 +23,8 @@ Where two good words compete, the last column says why this one was chosen. A wo
   another. Never coger, pulsar, ordenador, vale or checar, and never móvil or celular for a phone.
 - **Where Apple or Google use one name in Spain and another in Latin America, write the Latin American
   one,** since one `es-ES` folder can hold Spain's. The row gives both.
-- **Simple past, not the perfect:** "Mamá puso tu internet en pausa" (Mum paused your internet), not
-  "ha puesto". For something that is still so, the present is better: "Sam pide más tiempo" (Sam asked for more time).
+- **Simple past, not the perfect:** "Mamá bloqueó tu internet" (Mum blocked your internet), not
+  "ha bloqueado". For something that is still so, the present is better: "Sam pide más tiempo" (Sam asked for more time).
 - **Open and close questions:** "¿Quitar este dispositivo?" The ¿ goes where the question starts: "Si lo quitas, ¿qué
   pasa?" There are no exclamation marks, so ¡ is never needed.
 - **Quote with “ and ”.** Quote the name of a page, button or switch in a sentence: En “Reglas” (under
@@ -56,7 +56,7 @@ unknown, so nothing in the sentence may agree with it.
 - **For, of, by, to:** "para {{name}}", "de {{name}}", "por {{name}}", and "a {{name}}" after aplicar. Never an article before a name, and never "del" or "al": "el
   teléfono de {{name}}" ({{name}}'s phone).
 - **Who did it** comes last, after a comma: "Bloqueo hasta las {{time}}, por {{name}}" (blocked until … by …).
-  In a sentence, make the person act: "{{name}} puso tu internet en pausa".
+  In a sentence, make the person act: "{{name}} bloqueó tu internet".
 - **A person who asks or answers can be the subject:** "{{name}} pide más tiempo", "{{name}} dice que sí". A group or a list of names
   can't, since "Las consolas tiene" is wrong. Put it after a colon: "Con bloqueo: {{names}}" (… blocked).
 - **A rule, a window or a single device takes a singular verb, and any adjective needs our noun first:** "“{{rule}}” empieza a las {{time}}"
@@ -115,7 +115,7 @@ name comes, so **"y" or "o" never stands right before a placeholder that holds a
   "Última conexión: {{time}}" (last seen), "Inicio de la conexión: {{time}}" (connected since), "Última revisión: {{time}}" (checked). The same goes for `{{date}}`.
 - **No article** after a label and a colon, after a day, or in a range: "Empieza: {{day}}, {{time}}" (starts tomorrow at 8 PM), "Bloqueo: {{times}}"
   (blocked 20:00–21:00). `{{day}}` is "hoy", "mañana" or a short day such as "vie", so never write "el {{day}}".
-- When a time says when somebody did something, put it first: "A las {{time}} pediste quitar la pausa" (you asked to be unpaused at …).
+- When a time says when somebody did something, put it first: "A las {{time}} pediste el desbloqueo" (you asked to be unblocked at …).
   At the end it would read as the time they want.
 - Never "Son las {{time}}" (it is …), which is wrong at one o'clock in two places. Write "Hora: {{time}}".
 - The entries for AM and PM stay "{{time}} AM" and "{{time}} PM", as phones show them, not "p. m.".
@@ -139,10 +139,10 @@ name comes, so **"y" or "o" never stands right before a placeholder that holds a
 | English | Spanish | Example | Not, and why |
 | --- | --- | --- | --- |
 | Block | bloquear, el bloqueo | "¿Bloquear todo internet para Sam?" (Block all internet for Sam?) | The object is internet, an app or a website, not a person: "bloquear a Sam" is what you do to a contact. Not cortar, restringir or inhabilitar. |
-| Unblock | desbloquear, el desbloqueo | "¿Desbloquear internet para Sam?" (Unblock Sam?) | The object is internet or what is blocked, never a person. Never a rule, see Lift. To a child, say what works: "Tu internet ya funciona." (Your internet is unpaused.) |
+| Unblock | desbloquear, el desbloqueo | "¿Desbloquear internet para Sam?" (Unblock Sam?) | The object is internet or what is blocked, never a person. Never a rule, see Lift. To a child, say what works: "Tu internet ya funciona." (Your internet is unblocked.) |
 | Unlock (a phone) | desbloquear el teléfono, always with the phone named | "Primero desbloquea el teléfono" (unlock to unblock) | Spanish has one word for unblock and unlock, and phones use it. Never put both meanings in one sentence. |
 | Pause | pausar, poner en pausa, la pausa | "Pausar para todos los grupos" (pause for everyone) | Not detener or suspender. |
-| Unpause, end a pause | quitar la pausa | "{{name}} pide quitar la pausa" (asked to be unpaused) | Not despausar. |
+| Unpause, end a pause | quitar la pausa | "La regla se aplica otra vez al quitar la pausa." (The rule applies again when the pause ends.) | Not despausar. |
 | Resume | reanudar | "En pausa hasta que reanudes" (paused until you resume). With no one named: "hasta que se reanude" | Not continuar, which is the button to go on. |
 | Allowance | el permiso | "Pausas, permisos y asignación de dispositivos" (pauses, allowances and device assignment) | Not la excepción. |
 | Allow | permitir | "Permitir 30 minutos" (allow 30 minutes) | Not autorizar, which sounds like an office. |
@@ -154,9 +154,9 @@ name comes, so **"y" or "o" never stands right before a placeholder that holds a
 | No internet | sin internet | "Sin internet, según el horario" (no internet, on schedule) | Not sin conexión for a person. A device can be offline. |
 | Loses internet, gets it back | quedarse sin internet, volver a tener internet | "{{device}} se queda sin internet." (loses all internet) | |
 | On, off | A switch or value with no noun: Sí, No. With our noun it agrees: "Cuarentena activada". In a sentence: activar, desactivar | "Activa el acceso remoto." (Turn on remote access.) | Not encendido or apagado, which are for a device with power: "la TV está encendida". Not habilitar. On a page about one rule, "regla" is understood: "Activa · bloquea ahora" (On · Blocking now). |
-| Ask, an ask | pedir, la petición | "Sam pide desbloquear YouTube durante 30 minutos" (asked to unblock YouTube for 30 minutes) | Not solicitar or la solicitud, which are for forms, and not el pedido, which is an order in a shop. Not preguntar, which is asking a question. |
+| Ask, an ask | pedir, la petición | "Sam pide desbloquear internet durante 30 minutos" (Sam asked to be unblocked for 30 minutes) | Not solicitar or la solicitud, which are for forms, and not el pedido, which is an order in a shop. Not preguntar, which is asking a question. |
 | Ask to unblock, ask for time (a child's buttons) | Pedir desbloqueo, Pedir tiempo, Pedir más tiempo | "Pídelo aquí y tus padres deciden." (Ask here and your parents decide.) | |
-| Yes (to an ask) | sí, decir que sí | "Con un sí, la regla “{{rule}}” no se aplica a {{thing}} hasta las {{time}}." (Yes lifts … on … until ….) | Not aprobar. |
+| Yes (to an ask) | sí, decir que sí | "Un sí levanta toda la regla “{{rule}}” para {{thing}} hasta las {{time}}." (Yes lifts all of … on … until ….) For a child with no name: "para quien lo pide" | Not aprobar. |
 | Answer | responder, la respuesta | "Esperando respuesta" (waiting for an answer) | Not contestar, which is for a call. |
 | More time | más tiempo | "Más tiempo" | Not tiempo extra as a button, Google's name for a different thing. It is fine for "your extra time ends": "Tu tiempo extra termina en 5 minutos". |
 | Not now | Ahora no | "Ahora no" | Not rechazar or denegar, which sound hard on a child. |
@@ -182,6 +182,13 @@ group and a rule of the same name never share one.
 | Applies to | se aplica a | "Se aplica a: Sam" (applies to Sam) | |
 | Category | la categoría | "Categorías" | |
 | A category misses a website | no incluye | "La categoría Video no incluye 2 sitios web" (misses 2 websites) | Not "le faltan". |
+| Routine (what a child's phone gets: the day's rules) | la rutina | "Tu rutina cambió" (your routine changed) | Only to the child. To a parent, "las reglas". |
+| A rule starts, didn't start | empieza, no empezó | "La regla “{{rule}}” no empezó en {{phone}}" (… didn't start on …) | Not no se inició. |
+| Content filtering, filtering service | el filtrado de contenido, el servicio de filtrado | "Servicios de filtrado" (filtering services) | Filtrado is what the service does, filtro is one thing it filters. Not la filtración, which is a leak. |
+| Filter, filter rule | el filtro, la regla de filtro | "Todavía no tienes reglas de filtro." (You have no filter rules yet.) | |
+| Basic filtering, Safe Search, Block ads (filter switches) | Filtrado básico, Búsqueda segura, Bloqueo de anuncios | "Necesita “Filtrado básico” o “Bloqueo de anuncios”." (Needs basic filtering or Block ads.) | Nouns, as all filter names are. Google also says SafeSearch in Spain. |
+| Parental controls, Privacy (a filter's sections) | Control parental, Privacidad | | |
+| Not offered by (a service), carries over | No disponible en, pasa como está | "Tu regla pasa como está" (your rule carries over as it is) | |
 | Get around (a rule) | saltarse | "Un dispositivo con su propio DNS puede saltarse esto." (… can get around this.) | Not evadir or eludir, which are for the law. |
 | Social media, gaming, messaging | Redes sociales, Juegos, Mensajería | "Solo juegos" (gaming only) | Not Social or Gaming. Not Mensajes, the name of Apple's and Google's own app, which can keep working while the category is blocked. |
 | Video | Video | "Video" | Spain: Vídeo. |
@@ -277,6 +284,8 @@ been checked on a console set to Spanish. Apple's and Google's menus use the nam
 | --- | --- | --- | --- |
 | Pair | vincular, la vinculación | "Vincular dispositivo" (pair device) | Google's word in Spain and Latin America. Not emparejar. Apple says enlazar for its watch, so quote that only when naming Apple's own button. |
 | Pairing code | el código de vinculación | "Mostrar código de vinculación" (show pairing code) | |
+| Check number (on a TV) | el número de control | "Número de control 42" | Not el código, which is the pairing code beside it. |
+| Join (a home, on the TV) | unirse | "¿Unirse a esta casa?" (Join this home?) | |
 | Connect (an agent, Home Assistant) | conectar | "Conectar un agente" (connect an agent) | |
 | Revoke, unpair (a paired device) | desvincular | "¿Desvincular {{name}}?" (Revoke …?) | Not cerrar sesión, which is signing out. An API key in UniFi is "revocar". |
 | Remove, delete | quitar, eliminar | "Eliminar regla" (delete rule) | Quitar takes something off a list. Eliminar destroys it. Not borrar, which is Clear: "Borrar" empties a field or a choice. For ticked devices, "Quitar selección" (clear), as Borrar would seem to delete them. Never eliminar with a person's name: "¿Eliminar el grupo {{name}}?" (delete …?). |
@@ -326,9 +335,12 @@ been checked on a console set to Spanish. Apple's and Google's menus use the nam
 | Update, version, release | actualizar, la actualización, la versión | "Hay una actualización" (there is an update) | |
 | Screen Time | Tiempo en pantalla | "Tiempo en pantalla" | Apple's own words. Spain: Tiempo de uso. |
 | Always allowed (Screen Time) | Siempre permitidas | | Apple's own words in Latin America. It agrees with "apps". |
+| Family Sharing | Compartir en familia (unconfirmed) | "{{phone}} no está en tu grupo de Compartir en familia" (… isn't in your Family Sharing) | Spain: En familia. |
+| Apps With Screen Time Access | Apps con acceso a Tiempo en pantalla (unconfirmed) | | A menu in the iPhone's settings. |
 | Shortcuts, Control Center | Atajos, centro de control | | Apple's own words. Android's shortcuts are "accesos directos". |
 | Passcode, Precise Location | el código, Ubicación precisa | "Configura un código para este iPhone." (Set a passcode for this iPhone.) | Apple's own words in Latin America. Spain: Ubicación exacta. |
 | Location, Always (the choice) | la ubicación, Siempre | "Usar la ubicación" (use location) | |
+| While Using the App (the choice) | Al usar la app (unconfirmed) | "Elige “Al usar la app”." (Choose While Using the App.) | |
 | iCloud Private Relay | Retransmisión privada de iCloud | | Apple's own words. Spain: Relay privado de iCloud. |
 | Nearby devices (Android) | Dispositivos cercanos | "FamilyFi Me necesita “Dispositivos cercanos”" (needs Nearby devices) | Google's own words. |
 | Quick Settings, tile (Android) | Configuración rápida, la tarjeta | "Agregar a Configuración rápida" (add to Quick Settings) | Google's own words. Spain: Ajustes rápidos, recuadro. |
