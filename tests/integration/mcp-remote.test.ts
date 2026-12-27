@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { agentPrompt } from "@/lib/agent-prompt";
 import { POST as createInvite } from "@/app/api/v1/paired/invites/route";
 import { POST as claimRoute } from "@/app/api/v1/paired/invites/[id]/claim/route";
@@ -119,7 +119,6 @@ describe("FamilyFi's MCP address", () => {
     await resetDatabase();
     ownApi.calls = [];
   });
-  afterEach(() => vi.unstubAllEnvs());
 
   it("publishes its OAuth discovery at the address remote access serves", async () => {
     const resource = (await (await resourceMetadata(remote("/.well-known/oauth-protected-resource/api/v1/mcp"))).json()) as { resource: string; authorization_servers: string[] };
