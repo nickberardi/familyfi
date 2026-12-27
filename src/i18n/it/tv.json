@@ -1,7 +1,7 @@
 {
   "blocked": "Questa TV è bloccata",
   "open": "Puoi guardare la TV",
-  "openDetail": "Buon divertimento!",
+  "openDetail": "Buon divertimento.",
   "until": "Fino alle {{time}}.",
   "noEnd": "Senza orario di fine.",
   "setByParents": "Questo orario lo hanno deciso i tuoi genitori. Non puoi chiedere di cambiarlo.",

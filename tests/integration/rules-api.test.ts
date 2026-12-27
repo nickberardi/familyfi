@@ -435,7 +435,7 @@ describe("household rules", () => {
     expect(paused.status).toBe(200);
     const body = ((await paused.json()) as { group: PublicGroup }).group;
     expect(body.access).toBe("paused");
-    expect(body.suspension.by?.name).toBe("Recovery admin");
+    expect(body.suspension.by?.name).toBe("Built-in admin");
 
     await runReconcileOnce();
     const [policy] = policiesNamed(client, "FamilyFi Emma's Internet Pause");
@@ -557,7 +557,7 @@ describe("household rules", () => {
 
       const until = inMinutes(30);
       const paused = await ruleOf(await onRule.pause(video.id, { until: until.toISOString() }));
-      expect(paused.pause).toEqual({ active: true, until: until.toISOString(), by: { accountId: expect.anything(), name: "Recovery admin" } });
+      expect(paused.pause).toEqual({ active: true, until: until.toISOString(), by: { accountId: expect.anything(), name: "Built-in admin" } });
       expect(paused.enabled).toBe(true);
       await runReconcileOnce();
       const lifted = client.state.policies.find((item) => item.id === policy!.id);
@@ -965,7 +965,7 @@ describe("household rules", () => {
       expect(paused.status).toBe(200);
       const group = ((await paused.json()) as { group: PublicGroup }).group;
       expect([group.access, group.internetRuleIds]).toEqual(["paused", []]);
-      expect(group.suspension).toMatchObject({ active: true, until: null, by: { name: "Recovery admin" } });
+      expect(group.suspension).toMatchObject({ active: true, until: null, by: { name: "Built-in admin" } });
 
       // The rule that carries it is not a household rule: hidden, and not editable or deletable.
       const block = await prisma().rule.findFirstOrThrow({ where: { systemGroupId: emma.id } });
@@ -1464,7 +1464,7 @@ describe("household rules", () => {
 
       const until = inMinutes(30);
       const paused = await ruleOf(await onRule.pause("quarantine", { until: until.toISOString() }));
-      expect(paused.pause).toMatchObject({ active: true, until: until.toISOString(), by: { name: "Recovery admin" } });
+      expect(paused.pause).toMatchObject({ active: true, until: until.toISOString(), by: { name: "Built-in admin" } });
       expect(paused.enabled).toBe(true);
       await runReconcileOnce();
       // Disabled in place, keeping their devices; quarantine itself stays on.

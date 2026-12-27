@@ -30,6 +30,13 @@ import { literalText } from "./literals.mjs";
 import { GENERATED } from "./render.mjs";
 import { entriesOf, LANGUAGES, readJson, readText, regionsOf, valueNames } from "./text.mjs";
 
+/** The entries written for a developer, such as a call's missing field or a malformed DNS answer. They stay in English, which every language falls back to. */
+const ENGLISH_ONLY = "scripts/i18n/english-only.json";
+const englishOnly = (text) => {
+  const list = path.join(text, "../..", ENGLISH_ONLY);
+  return fs.existsSync(list) ? readJson(list) : [];
+};
+
 /** The names i18next's `t` reads as its own options (`TOptionsBase`); `count` is meant to be one. */
 const OPTIONS = new Set(
   `context fallbackLng interpolation joinArrays keyPrefix keySeparator lng lngs ns nsSeparator ordinal postProcess
@@ -171,10 +178,13 @@ export { literalText };
 /** What is wrong in `src/i18n` under `root`, a line each; empty when all is well. */
 export function textProblems(root, languages = LANGUAGES) {
   const text = path.join(root, "src/i18n");
-  const english = readEnglish(text);
+  const all = readEnglish(text);
+  const untranslated = englishOnly(text);
+  const english = new Map([...all].filter(([key]) => !untranslated.includes(key)));
   return [
     ...blankProblems(text, "en", "write its text"),
-    ...optionProblems(english),
+    ...optionProblems(all),
+    ...untranslated.filter((key) => !all.has(key)).map((key) => `${key}: not in English; remove it from ${ENGLISH_ONLY}`),
     ...knownNameProblems(root),
     ...languages.flatMap((language) => {
       const { tag } = language;

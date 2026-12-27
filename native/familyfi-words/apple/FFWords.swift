@@ -17,9 +17,21 @@ enum FFWords {
   /// The text of `key` ("lengths.hours") with its values in order, the count first. A key the catalog
   /// lacks is returned as it is.
   static func text(_ key: String, _ values: CVarArg...) -> String {
+    let language = locale.language.languageCode?.identifier ?? ""
+    if language == "en" {
+      return ownerEndingInS(filled(key, values.map { value in
+        (value as? String).map { $0.lowercased().hasSuffix("s") ? $0 + endsInS : $0 } ?? value
+      }))
+    }
     let text = filled(key, values)
-    guard !values.isEmpty, let (pattern, article) = oneOClock[locale.language.languageCode?.identifier ?? ""] else { return text }
+    guard !values.isEmpty, let (pattern, article) = oneOClock[language] else { return text }
     return text.replacingOccurrences(of: pattern, with: article, options: .regularExpression)
+  }
+
+  /// "Games’ devices", not "Games’s devices", with the mark `src/i18n/words.ts` explains.
+  private static let endsInS = "\u{E002}"
+  private static func ownerEndingInS(_ text: String) -> String {
+    text.replacingOccurrences(of: "\(endsInS)(?:(['’])s\\b)?", with: "$1", options: .regularExpression)
   }
 
   /// One o'clock's article in Spanish ("a la 1 PM") and Italian ("all’1 PM"), as `src/i18n/words.ts` explains.

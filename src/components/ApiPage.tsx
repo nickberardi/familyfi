@@ -70,7 +70,7 @@ export function ApiPage({ demo }: { demo: boolean }) {
         </p>
       ) : null}
       {demo ? (
-        <p data-testid="api-demo-note" className="mx-4 mt-4 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px] md:mx-6">
+        <p data-testid="api-demo-note" lang="en" className="mx-4 mt-4 rounded-[9px] bg-[var(--ff-note-fill)] px-3 py-2.5 text-[14px] md:mx-6">
           <Marked text={t("shell.apiDemo", { code: "demo_locked" })} mark={(code) => <code className="font-mono">{code}</code>} />
         </p>
       ) : null}

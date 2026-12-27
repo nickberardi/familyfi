@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import { createWords, type Words } from "@/i18n/words";
 import { assignDevicesCopy, deviceName, networkLabel } from "@/lib/device-assign";
-import { deviceHeaderActions, deviceStatus, endsInS } from "@/lib/device-actions";
+import { deviceHeaderActions, deviceStatus } from "@/lib/device-actions";
 import { applyDeviceSheet, deviceSheet, runDeviceHeaderAction } from "@/lib/device-block-writes";
 import { deviceDetail } from "@/lib/device-detail";
 import {
@@ -168,7 +168,6 @@ describe("one device's block in words", () => {
     notes("Cassie", "Cassie’s");
     notes("Games", "Games’");
     notes(ODD, `${ODD}’s`);
-    expect(["Cassie", "Games", "CHRIS", ""].map(endsInS)).toEqual([false, true, true, false]);
   });
 
   it("says when its group's block ends, and that the rest stay", () => {

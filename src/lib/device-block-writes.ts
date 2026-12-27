@@ -1,6 +1,5 @@
 import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
-import { endsInS } from "./device-actions";
 import { deviceName } from "./device-assign";
 import { asShownGroup, ownBlock, ownLift, ownPauseLift, ownUnblock } from "./device-overrides";
 import { groupSheet, type GroupPauseSheetTarget } from "./group-pause-sheet";
@@ -49,7 +48,7 @@ export function deviceSheet(
     now,
     recent,
     {
-      groupBlock: pausedWithGroup || onBreak ? { note: words.t(endsInS(group.name) ? "groups.deviceSheetWhenBlockEndsEndingInS" : "groups.deviceSheetWhenBlockEnds", { name: group.name }), until } : null,
+      groupBlock: pausedWithGroup || onBreak ? { note: words.t("groups.deviceSheetWhenBlockEnds", { name: group.name }), until } : null,
       unblock: ownUnblock(device, now),
     },
     words,
@@ -65,7 +64,7 @@ export function deviceSheet(
 function sheetBody(group: Group, target: GroupPauseSheetTarget, onlyTimes: boolean, words: Words): string {
   const longer = target.mode === "extend";
   const { t } = words;
-  const rest = group.deviceCount === 1 ? [] : [t(endsInS(group.name) ? "groups.deviceSheetRestEndingInS" : "groups.deviceSheetRest", { name: group.name })];
+  const rest = group.deviceCount === 1 ? [] : [t("groups.deviceSheetRest", { name: group.name })];
   if (target.kind === "block") {
     if (longer) return t("groups.deviceSheetBlockMore");
     return [t("groups.deviceSheetBlock"), ...rest, group.kind === "family" ? t("groups.deviceSheetBlockFamily") : t("groups.deviceSheetBlockThings")].join(" ");

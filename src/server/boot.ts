@@ -28,7 +28,7 @@ export async function boot() {
   const { startAlertSender } = await import("./alerts/sender");
   try {
     await ensureRecoveryAccount();
-    if (await settleRecoveryPassword()) console.log("The recovery admin password changed, so its sessions were signed out.");
+    if (await settleRecoveryPassword()) console.log("The built-in admin password changed, so its sessions were signed out.");
     await ensureHousehold();
     await ensureUpstreamCategories();
     if (settings.FAMILYFI_MODE !== "prod") {

@@ -57,6 +57,17 @@ function expectOne(root: string, ...parts: string[]) {
 }
 
 describe("translation checks", () => {
+  it("wants no translation of what only a developer reads, and says when the list names nothing", () => {
+    const root = copy();
+    const list = path.join(root, "scripts/i18n/english-only.json");
+    const keys = JSON.parse(fs.readFileSync(list, "utf8")) as string[];
+    expect(keys).toContain("errors.jsonBody");
+    fs.writeFileSync(list, JSON.stringify(keys.filter((key) => key !== "errors.jsonBody")));
+    expectOne(root, "de errors.jsonBody: missing");
+    fs.writeFileSync(list, JSON.stringify([...keys, "errors.nothing"]));
+    expectOne(root, "errors.nothing: not in English");
+  });
+
   it("finds nothing wrong in this repository", () => {
     expect(problems(repoRoot)).toEqual([]);
     // It reads every file that may hold text, on a machine that may be busy.

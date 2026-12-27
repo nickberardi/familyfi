@@ -1,7 +1,7 @@
 {
   "blocked": "Cette télé est bloquée",
   "open": "Tu peux regarder",
-  "openDetail": "Amuse-toi bien !",
+  "openDetail": "Amuse-toi bien.",
   "until": "Jusqu’à {{time}}.",
   "noEnd": "Sans heure de fin.",
   "setByParents": "Tes parents ont fixé cette heure. Tu ne peux pas demander à la changer.",
@@ -45,5 +45,5 @@
   "joinNote": "Choisis « Rejoindre » pour ajouter cette télé. Rejoins seulement un foyer que tu connais.",
   "join": "Rejoindre",
   "joinNot": "Pas ce foyer",
-  "unreachableBody": "Les règles de ta famille s’affichent ici quand cette télé peut joindre FamilyFi. Réessaie à la maison."
+  "unreachableBody": "Les règles de ta famille s’affichent ici quand cette télé peut joindre FamilyFi. Réessaie quand tu es chez toi."
 }

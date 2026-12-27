@@ -94,7 +94,7 @@ describe("a card's state in words", () => {
     const labels = ends.flatMap((until) => people.map((by) => cardStateLabel(group({ suspension: { active: true, until, by } }), [], NY, NOW, ENGLISH)));
     expect(labels).toEqual([
       "All internet paused until resumed",
-      "All internet paused until resumed by Nick",
+      "All internet paused by Nick until resumed",
       "All internet paused until 8:00 PM",
       "All internet paused until 8:00 PM by Nick",
     ]);
@@ -137,7 +137,7 @@ describe("a card's state in words", () => {
 describe("groups in words", () => {
   it("counts the rules a deletion takes: none, one and two", () => {
     expect([0, 1, 2].map((count) => deleteGroupConfirm({ name: "Sam" }, count, ENGLISH).body)).toEqual([
-      "Its devices become Unassigned until you assign them. A linked login stays.",
+      "The devices become Unassigned until you assign them. A linked login stays.",
       "The 1 rule only Sam uses is deleted, and its devices become Unassigned until you assign them. A linked login stays.",
       "The 2 rules only Sam uses are deleted, and its devices become Unassigned until you assign them. A linked login stays.",
     ]);
@@ -174,7 +174,7 @@ describe("groups in words", () => {
 
   it("joins names as the language does", () => {
     const rules = ["Video", "Games", "Social"].map((name, index) => rule({ id: `r${index}`, name, kind: "category", mode: "always", windows: [] } as never));
-    expect(unblockAnswer(group({ internetRuleIds: [] }), rules, NY, NOW, ENGLISH).say).toContain(`Its ${listText(["“Video”", "“Games”", "“Social”"], ENGLISH)} rules are always on, so they stay on.`);
+    expect(unblockAnswer(group({ internetRuleIds: [] }), rules, NY, NOW, ENGLISH).say).toContain(`The ${listText(["“Video”", "“Games”", "“Social”"], ENGLISH)} rules are always on, so they stay on.`);
   });
 
   it("writes the hours under the bar on the household's clock", () => {

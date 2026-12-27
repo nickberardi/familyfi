@@ -33,10 +33,18 @@ object FFWords {
     }
     // Text without values is no format: a "%" in it is a percent sign.
     if (values.isEmpty()) return text
+    if (locale.language == "en") {
+      val marked = values.map { if (it is String && it.endsWith("s", ignoreCase = true)) it + ENDS_IN_S else it }
+      return ownerEndingInS.replace(String.format(locale, text, *marked.toTypedArray())) { it.groupValues[1] }
+    }
     val filled = String.format(locale, text, *values)
     val (pattern, article) = oneOClock[locale.language] ?: return filled
     return pattern.replace(filled, article)
   }
+
+  /** "Games’ devices", not "Games’s devices", with the mark `src/i18n/words.ts` explains. */
+  private const val ENDS_IN_S = "\uE002"
+  private val ownerEndingInS = Regex("$ENDS_IN_S(?:(['’])s\\b)?")
 
   /** One o'clock's article in Spanish ("a la 1 PM") and Italian ("all’1 PM"), as `src/i18n/words.ts` explains. */
   private val oneOClock = mapOf(

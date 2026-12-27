@@ -29,7 +29,7 @@
   "openToAnswer": "Öffne FamilyFi, um zu antworten.",
   "screenTimeOff": "Bildschirmzeit ist aus: {{phone}}",
   "screenTimeOffUnnamed": "Bildschirmzeit ist auf einem Handy mit FamilyFi Me aus",
-  "screenTimeOffBody": "Erlaube FamilyFi Me auf diesem Handy den Zugriff auf die Bildschirmzeit, damit es Apps blockieren kann.",
+  "screenTimeOffBody": "Erlaube FamilyFi Me dort den Zugriff auf die Bildschirmzeit, damit es Apps blockieren kann.",
   "phoneQuiet": "{{phone}} meldet sich nicht",
   "phoneQuietUnnamed": "Ein Handy mit FamilyFi Me meldet sich nicht",
   "phoneQuietBody": "Es hat FamilyFi seit einem Tag nicht erreicht. Vielleicht ist es aus oder offline.",

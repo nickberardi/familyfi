@@ -18,7 +18,7 @@
   "cardOpenHint": "Opens the card",
   "cardCloseHint": "Closes the card",
   "groupGone": "This group is no longer in the household.",
-  "personGone": "This person is no longer in the household.",
+  "personGone": "This family member is no longer in the household.",
   "ruleGone": "This rule is no longer in the household.",
   "ruleOrGroupGone": "This rule or group is no longer available.",
   "askGone": "This ask was already answered or has closed.",
@@ -32,7 +32,7 @@
   "dayOff": "{{day}}, off",
   "deviceMenuDetails": "View details",
   "deviceMenuMove": "Move to group",
-  "menuNewPerson": "New person…",
+  "menuNewPerson": "Add a family member…",
   "menuNewGroup": "New group…",
   "menuFindDevice": "Find a device",
   "menuRefresh": "Refresh",
@@ -42,6 +42,6 @@
   "crashBody": "This screen ran into a problem. Your household's rules and pauses haven't changed.",
   "crashShare": "Share details",
   "crashNoticeTitle": "FamilyFi closed unexpectedly",
-  "crashNoticeBody": "Your household's rules and pauses haven't changed. Sharing the details helps us fix it.",
+  "crashNoticeBody": "Your household's rules and pauses haven't changed. Sharing the details helps get it fixed.",
   "crashNoticeOk": "OK"
 }

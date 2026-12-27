@@ -189,7 +189,7 @@ group and a rule of the same name never share one.
 | Basic filtering, Safe Search, Block ads (filter switches) | Filtrado básico, Búsqueda segura, Bloqueo de anuncios | "Necesita “Filtrado básico” o “Bloqueo de anuncios”." (Needs basic filtering or Block ads.) | Nouns, as all filter names are. Google also says SafeSearch in Spain. |
 | Parental controls, Privacy (a filter's sections) | Control parental, Privacidad | | |
 | Not offered by (a service), carries over | No disponible en, pasa como está | "Tu regla pasa como está" (your rule carries over as it is) | |
-| Get around (a rule) | saltarse | "Un dispositivo con otro servidor DNS puede saltarse esta entrada." (… can get around that entry.) | Not evadir or eludir, which are for the law. |
+| Get around (a rule) | saltarse | "Un dispositivo con su propio DNS puede saltarse esto." (… can get around this.) | Not evadir or eludir, which are for the law. |
 | Social media, gaming, messaging | Redes sociales, Juegos, Mensajería | "Solo juegos" (gaming only) | Not Social or Gaming. Not Mensajes, the name of Apple's and Google's own app, which can keep working while the category is blocked. |
 | Video | Video | "Video" | Spain: Vídeo. |
 | Adult (the category) | Contenido +18. In a sentence: contenido para adultos | "Contenido +18 · Bloqueo" (adult, blocked) | Not Erotismo, which sounds like a genre on offer and is too mild for pornography. Not "Para adultos" or "Adultos", which is the people: "Adultos · Con bloqueo" would block the parents. |
@@ -197,7 +197,7 @@ group and a rule of the same name never share one.
 | Dating, AI | Citas, IA | | |
 | Quarantine (the built-in rule) | la cuarentena, as a name Cuarentena | "¿Activar la cuarentena?" (Turn on Quarantine?) | |
 | Lock DNS (the built-in rule) | Protección de DNS | "Protección de DNS" (DNS protection) | Not "Bloquear DNS", which reads as blocking DNS itself. The rule keeps devices on the home's own DNS. |
-| Built-in | de FamilyFi | "“Cuarentena” es una regla de FamilyFi" (Quarantine is built in) | Not integrada. |
+| Built-in (a rule, a category) | de FamilyFi | "“Cuarentena” es una regla de FamilyFi" (Quarantine is built in) | Not integrada, which is only for the built-in admin. |
 | Block countries (the built-in rule) | Bloquear países | "Bloquear países" | |
 | Bedtime | Hora de dormir | "Hora de dormir" | Not Tiempo de descanso or Tiempo de inactividad, the names of features by Google and (unconfirmed) Apple. |
 | Children's bedtime, teens' bedtime | Hora de dormir de los niños, Hora de dormir de los adolescentes | | |
@@ -214,13 +214,13 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Family | la familia | "Familia" (the page) | |
 | Things | Aparatos, one is un grupo de aparatos | "Personas y aparatos" (people and Things) | Not Cosas, which says nothing, and not Equipos, which are also teams. After a name in a narrow menu: "TV (grupo)" (TVs (group)). On a child's watch it is the same word. |
 | Group (either kind) | el grupo | "Todos los grupos" (all groups) | |
-| Everyone | todos los grupos (a rule), toda la familia (people) | "En pausa para todos los grupos" (paused for everyone) | |
+| Everyone | todos los grupos (a rule), todas las personas (Lock DNS, which leaves Things out), toda la familia (people) | "En pausa para todos los grupos" (paused for everyone) | |
 | Household | el hogar | "Tu hogar está listo." (Your household is ready.) | Not la casa, which is the building. |
 | House, home | la casa | "Agregar una casa" (add a house), "casa principal" (main house) | |
 | Your child, your kids | the name, te piden, or tus hijos | "Cuando tus hijos piden más tiempo" (when your child asks for more time) | Not tu hijo, see People and gender. Not el menor or el usuario. |
 | Someone where a name would go | alguien de tu familia | "las reglas de alguien de tu familia" (your child's rules) | |
-| Family member | el familiar | "Agregar un familiar" (add a family member) | The noun serves any gender. "Un familiar" is right for everyone. |
-| Person | la persona | "Persona nueva" (new person) | |
+| Family member | el familiar | "Agregar un familiar" (add a family member) | The noun serves any gender. "Un familiar" is right for everyone. Not "persona nueva" for adding one, which sounds like a stranger. |
+| Person | la persona | "Personas y aparatos" (people and Things) | For one member of the family, write familiar. |
 | Child, teen, adult (roles) | In a list headed Rol: Infantil, Joven, Adulto. Beside a name: rol infantil, rol joven, rol adulto | "Sam · rol adulto" (Sam, adult) | The word agrees with "rol", not with the person. Not Niño or Adulto alone beside a name. In a sentence: "las personas con rol infantil", "las personas adultas". Over a list of times the plurals are fine: "Niños: {{times}}", "Adolescentes", "Adultos". |
 | A parent (said to a child) | tus padres | "Pide a tus padres que lo activen." (Ask a parent to turn it back on.) | Also for one parent. Not papás, which is regional, and not "tu padre o tu madre". |
 | Parent, adult (said to a parent) | una persona adulta | "en el teléfono de una persona adulta" (on a parent's phone) | |
@@ -265,9 +265,9 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Sync | la sincronización, sincronizar | "Sincronizar ahora" (sync now) | |
 | Diagnostics, maintenance | Diagnóstico, Mantenimiento | | |
 | Applied, failed, partial, pending, superseded (a change) | Aplicado, Con errores, Parcial, Pendiente, Reemplazado | "Cambio aplicado" (applied) | They agree with "el cambio", never with a name. |
-| DNS resolver, DNS server | el servidor DNS | "el servidor DNS del hogar" (the household's DNS resolver) | Not "el resolver" or "resolutor". |
+| DNS resolver, DNS server | el servidor DNS | "Revisa si tu servidor DNS filtra estas categorías." (Checks whether your DNS resolver filters these.) | Not "el resolver" or "resolutor". |
 | Wired, wireless | Por cable, Por Wi-Fi | "Por cable · Sala" (wired, Sala) | Not cableado or inalámbrico, which would agree with a name. |
-| Trust (a server, a certificate) | confiar en | "Confiar en este servidor" (trust this instance) | |
+| Trust (a server, a certificate) | confiar en | "Confiar en este FamilyFi" (trust this FamilyFi) | |
 | Fingerprint, pinned certificate | la huella, el certificado fijado | "Fijar este certificado" (pin this certificate) | |
 | DNS-over-HTTPS endpoint, DoH override | la dirección DNS-over-HTTPS, el servidor propio | "Quitar servidor propio" (remove override) | Not la anulación. |
 | DNS lookups | las consultas DNS | "tu gateway no ve esas consultas" (your gateway doesn't see those lookups) | |
@@ -294,7 +294,8 @@ been checked on a console set to Spanish. Apple's and Google's menus use the nam
 | Signed in as, acts as | Sesión iniciada como, actúa en nombre de | "Sesión iniciada como Sam" | |
 | Username, password | el nombre de usuario, la contraseña | | Not la clave, which is the key. |
 | API key | la clave API | "Pega una clave API." (Paste an API key.) | |
-| Admin, recovery admin | admin, admin de recuperación | "¿Quitar el rol de admin?" (Turn off admin?) | Not administrador, which is long and has a gender. In a sentence: "otra persona con rol de admin" (another admin). |
+| Admin | admin | "¿Quitar el rol de admin?" (Turn off admin?) | Not administrador, which is long and has a gender. In a sentence: "otra persona con rol de admin" (another admin). |
+| Built-in admin | la cuenta de admin integrada | "Esta es la cuenta de admin integrada." (This is the built-in admin account.) | Always with "cuenta", so that "integrada" agrees with our noun and it reads as an account, not a person. Not "admin de FamilyFi", which is every admin in the household, and not "admin de recuperación", its old name. |
 | AI assistant (Claude, ChatGPT) | el asistente de IA | "Asistentes de IA" (AI assistants) | Not AI or bot. |
 | AI agent (Claude Code, Codex) | el agente de IA | "Vincular agente" (Pair Agent) | |
 | Claude | Claude | | Not claude.ai. |

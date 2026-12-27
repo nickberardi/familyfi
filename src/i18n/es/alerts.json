@@ -106,7 +106,7 @@
   "accessOff": "Sin notificaciones",
   "sound": "Sonido",
   "soundAsks": "Sonido para las peticiones",
-  "soundAsksNote": "Suena un sonido corto cuando tus hijos piden más tiempo. En silencio, la notificación aparece igual, sin el sonido.",
+  "soundAsksNote": "Se oye un sonido corto cuando tus hijos piden más tiempo. En silencio, la notificación aparece igual, sin el sonido.",
   "soundAnswers": "Sonido para las respuestas",
   "soundAnswersNote": "Un sonido alegre para un sí y uno suave para un no. En silencio, la notificación aparece igual, sin el sonido.",
   "meTitle": "Notificaciones",

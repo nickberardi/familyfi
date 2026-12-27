@@ -48,7 +48,7 @@ test.describe("accessibility", () => {
 
   test("add sheets", async ({ page }) => {
     await signIn(page);
-    for (const [route, title] of [["/family", "New person"], ["/things", "New group"]] as const) {
+    for (const [route, title] of [["/family", "Add a family member"], ["/things", "New group"]] as const) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
       await page.getByRole("button", { name: title, exact: true }).click();

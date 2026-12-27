@@ -24,7 +24,7 @@ describe("pause ending notice", () => {
     expect(allowanceEndingNotice({ name: "Sam" }, until, NOW, ENGLISH)).toEqual({
       at: until - PAUSE_ENDING_LEAD_MS,
       title: "Unblock for Sam ends in 5 minutes",
-      body: "Its rules apply again then. Choose More time to keep it unblocked.",
+      body: "The rules apply again then. Choose More time to keep the unblock going.",
     });
     expect(allowanceEndingNotice({ name: "Sam" }, NOW + PAUSE_ENDING_LEAD_MS, NOW, ENGLISH)).toBeNull();
   });

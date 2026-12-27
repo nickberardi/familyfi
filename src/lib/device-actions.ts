@@ -46,23 +46,17 @@ function liftedAlone(ruleId: string | undefined, ownRules: Rule[], group: Group,
 /** The grey line: the device's state (`badge`) beside the rest of its group's (`rest`). `excused`: it has a lift of its own. */
 function noteOf(group: Group, badge: DeviceStatus["badge"], rest: DeviceStatus["badge"], blockedAlone: boolean, excused: boolean, { t }: Words): string {
   const { name } = group;
-  const s = endsInS(name);
-  if (group.deviceCount === 1) return t(s ? "groups.deviceNoteFollowsEndingInS" : "groups.deviceNoteFollows", { name });
+  if (group.deviceCount === 1) return t("groups.deviceNoteFollows", { name });
   if (badge === "blocked") {
     return blockedAlone && rest !== "blocked"
-      ? t(s ? "groups.deviceNoteBlockedAloneEndingInS" : "groups.deviceNoteBlockedAlone", { name })
-      : t(s ? "groups.deviceNoteBlockedTogetherEndingInS" : "groups.deviceNoteBlockedTogether", { name });
+      ? t("groups.deviceNoteBlockedAlone", { name })
+      : t("groups.deviceNoteBlockedTogether", { name });
   }
-  if (rest === "blocked") return t(s ? "groups.deviceNoteRestBlockedEndingInS" : "groups.deviceNoteRestBlocked", { name });
-  if (badge === "unblocked" && rest === "unblocked") return t(s ? "groups.deviceNoteUnblockedTogetherEndingInS" : "groups.deviceNoteUnblockedTogether", { name });
-  if (badge === "limited") return t(s ? "groups.deviceNoteLimitedTogetherEndingInS" : "groups.deviceNoteLimitedTogether", { name });
-  if (excused) return t(s ? "groups.deviceNoteExcusedEndingInS" : "groups.deviceNoteExcused", { name });
-  return t(s ? "groups.deviceNoteNotBlockedEndingInS" : "groups.deviceNoteNotBlocked", { name });
-}
-
-/** Whether a name ends in s, as "Games" does: English writes "Games’ devices", so a sentence about what is theirs has an entry for each. */
-export function endsInS(name: string): boolean {
-  return /s$/i.test(name);
+  if (rest === "blocked") return t("groups.deviceNoteRestBlocked", { name });
+  if (badge === "unblocked" && rest === "unblocked") return t("groups.deviceNoteUnblockedTogether", { name });
+  if (badge === "limited") return t("groups.deviceNoteLimitedTogether", { name });
+  if (excused) return t("groups.deviceNoteExcused", { name });
+  return t("groups.deviceNoteNotBlocked", { name });
 }
 
 /**
