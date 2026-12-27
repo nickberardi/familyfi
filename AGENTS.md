@@ -67,7 +67,7 @@ pass. Keep these distinctions when naming features and choosing data owners.
 | Enforcement, schedules or server boundaries | [Architecture](docs/architecture.md) |
 | DNS categories, resolvers or category marks | [DNS categories](docs/dns-categories.md) |
 | A group's badge, status line, Block/Unblock button, dropdown, or any Block switch (Control Center, Quick Settings, Siri, Home Assistant) | [Group states](docs/group-states.md), the key rule set for what a group card says and does |
-| Words a household reads: UI copy, the wiki, README, release notes | [Voice and tone](docs/voice.md), and [design.md](docs/design.md#copy) for screens |
+| Words a household reads, in any language: UI copy, the wiki, README, store listings, release notes | [Write and translate skill](.agents/skills/write-and-translate/SKILL.md) |
 | UI | [Design](docs/design.md) and its reference page for the surface, existing `src/ui` and `src/components/ui` primitives, local `designs/` references when present |
 | HTTP contract or authentication | [API](docs/api.md), `openapi/familyfi.v1.yaml`, authorization matrix in `tests/integration/authorization-matrix.test.ts` |
 | Database, environment or deployment | [Setup](docs/setup.md), [operations](docs/operations.md), [naming and migration rules](docs/development.md#naming) |
@@ -123,6 +123,7 @@ stale the moment the second one lands, and a stale description is read as the tr
 - [Release](.agents/skills/release/SKILL.md): prepare or publish a release when requested by the operator.
 - [Release playbook](.agents/skills/release-playbook/SKILL.md): carry out a major release (a new production line) or a minor release (a fix to a production line) across every repository and store, asking which when it isn't clear.
 - [Pull request](.agents/skills/pull-request/SKILL.md): review, open and hand over a pull request.
+- [Write and translate](.agents/skills/write-and-translate/SKILL.md): write, translate or correct the text families read, or add a language.
 - [Design sync](.agents/skills/design-sync/SKILL.md): bring `docs/design.md` and the FamilyFi Design System artifact back into agreement, in either direction.
 
 All repository skills live in `.agents/skills/`. `.claude/skills` is a directory symlink to it, so new skills are automatically shared with Claude Code. Add and edit skills only under `.agents/skills/`; maintain one definition per workflow. Skills reference the existing docs and scripts; they do not replace the rules in this file.

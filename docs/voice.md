@@ -123,8 +123,8 @@ notice. Name their labels as they are today, and say where to look if they move.
 Never guess. Every label, message, number and limit in user-facing writing comes from the code or the
 API contract, and changes when they do:
 
-- Screen copy lives in `src/lib/*-copy.ts`, the shared display functions in `src/lib` and the
-  components in `src/ui` and `src/components`.
+- Screen copy lives in `src/i18n/en/`, with every other language beside it. The functions in `src/lib`
+  and the components in `src/ui` and `src/components` choose which text shows.
 - Numbers (a code's lifetime, how often FamilyFi syncs, a limit) come from the constant that sets
   them, not from another page.
 - Rewording a page never changes what it says is true. If a fact looks wrong, check it in the code and
