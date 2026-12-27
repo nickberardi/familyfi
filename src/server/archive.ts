@@ -1,4 +1,6 @@
 import { gunzipSync, gzipSync } from "node:zlib";
+import { say, type Message } from "@/i18n/message";
+import { MessageError } from "./message-error";
 
 /**
  * The `.tar.gz` a household export travels in: a handful of named regular files, written and read
@@ -9,9 +11,9 @@ import { gunzipSync, gzipSync } from "node:zlib";
  */
 const BLOCK = 512;
 
-export class ArchiveError extends Error {
-  constructor(message: string) {
-    super(message);
+export class ArchiveError extends MessageError {
+  constructor(text: Message | string) {
+    super(text);
     this.name = "ArchiveError";
   }
 }
@@ -54,7 +56,7 @@ function padding(size: number): Buffer {
 export function writeArchive(files: ArchiveFile[], mtime = new Date()): Buffer {
   const parts: Buffer[] = [];
   for (const file of files) {
-    if (!/^[A-Za-z0-9._-]{1,100}$/.test(file.name)) throw new ArchiveError(`Cannot archive ${file.name}.`);
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(file.name)) throw new ArchiveError(`Cannot archive ${file.name}.`); // not shown: only FamilyFi names the files it writes
     parts.push(header(file.name, file.data.length, mtime), file.data, padding(file.data.length));
   }
   parts.push(Buffer.alloc(BLOCK * 2));
@@ -69,7 +71,7 @@ function field(block: Buffer, start: number, length: number): string {
 
 function parseOctal(block: Buffer, start: number, length: number): number {
   const text = field(block, start, length).trim();
-  if (!/^[0-7]+$/.test(text)) throw new ArchiveError("The archive is damaged.");
+  if (!/^[0-7]+$/.test(text)) throw new ArchiveError(say("errors.importDamaged"));
   return Number.parseInt(text, 8);
 }
 
@@ -81,26 +83,26 @@ export function readArchive(
   try {
     tar = gunzipSync(gzipped, { maxOutputLength: options.maxTotalBytes + BLOCK * 16 });
   } catch {
-    throw new ArchiveError("This is not a FamilyFi export: it is not a .tar.gz file, or it is too large.");
+    throw new ArchiveError(say("errors.importNotAnExport"));
   }
   const files = new Map<string, Buffer>();
   let offset = 0;
   while (offset + BLOCK <= tar.length) {
     const block = tar.subarray(offset, offset + BLOCK);
     if (block.every((byte) => byte === 0)) return files;
-    if (parseOctal(block, 148, 8) !== checksum(block)) throw new ArchiveError("The archive is damaged.");
+    if (parseOctal(block, 148, 8) !== checksum(block)) throw new ArchiveError(say("errors.importDamaged"));
     const name = field(block, 0, 100);
     const prefix = field(block, 345, 155);
     const type = String.fromCharCode(block[156]);
     const size = parseOctal(block, 124, 12);
-    if (prefix || (type !== "0" && type !== "\0")) throw new ArchiveError(`The archive holds ${prefix ? `${prefix}/` : ""}${name}, which is not a plain file.`);
-    if (!options.allowed.includes(name)) throw new ArchiveError(`The archive holds ${name}, which a FamilyFi export never does.`);
-    if (files.has(name)) throw new ArchiveError(`The archive holds ${name} twice.`);
-    if (size > options.maxFileBytes) throw new ArchiveError(`${name} is too large.`);
+    if (prefix || (type !== "0" && type !== "\0")) throw new ArchiveError(say("errors.importNotPlainFile", { file: `${prefix ? `${prefix}/` : ""}${name}` }));
+    if (!options.allowed.includes(name)) throw new ArchiveError(say("errors.importUnknownFile", { file: name }));
+    if (files.has(name)) throw new ArchiveError(say("errors.importFileTwice", { file: name }));
+    if (size > options.maxFileBytes) throw new ArchiveError(say("errors.importFileTooLarge", { file: name }));
     const start = offset + BLOCK;
-    if (start + size > tar.length) throw new ArchiveError("The archive is cut short.");
+    if (start + size > tar.length) throw new ArchiveError(say("errors.importCutShort"));
     files.set(name, Buffer.from(tar.subarray(start, start + size)));
     offset = start + size + padding(size).length;
   }
-  throw new ArchiveError("The archive is cut short.");
+  throw new ArchiveError(say("errors.importCutShort"));
 }

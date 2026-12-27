@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AssistantMode } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { getAssistantAccess, setAssistantAccess } from "@/server/assistant-access";
 import { readBody, withAdmin } from "@/server/guard";
 import { forgetRouteReached } from "@/server/tunnel/remote-access";
@@ -25,7 +26,7 @@ export async function PUT(request: Request) {
   return withAdmin(
     request,
     async () => {
-      const parsed = await readBody(request, Body, "Send a mode, and the address (and for Cloudflare Access its team domain and AUD tag) it needs.");
+      const parsed = await readBody(request, Body, say("errors.assistantFields"));
       if (!parsed.ok) return parsed.response;
       const assistant = await setAssistantAccess(parsed.data);
       // The remote-access port answers the new address at once.

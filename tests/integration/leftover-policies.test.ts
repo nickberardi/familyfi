@@ -21,6 +21,7 @@ import { withPolicyOwnership } from "@/server/unifi/policy-ownership";
 import { SITE_ID, configureConnectedHousehold, resetDatabase } from "../helpers/db";
 import { answered } from "../helpers/answered";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
+import { ENGLISH } from "@/i18n/english";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 const json = { "content-type": "application/json" };
@@ -38,13 +39,13 @@ async function signedIn(): Promise<SessionAuth> {
 }
 
 async function checkup(): Promise<CheckupState> {
-  return ((await (await answered("GET /api/v1/checkup", async () => ({ checkup: await checkupState() }))).json()) as { checkup: CheckupState }).checkup;
+  return ((await (await answered("GET /api/v1/checkup", async () => ({ checkup: await checkupState(ENGLISH) }))).json()) as { checkup: CheckupState }).checkup;
 }
 
 /** Removes leftovers. A body the request schema refuses goes through the route, whose refusal that is. */
 async function remove(body: unknown): Promise<Response> {
   const parsed = LeftoverRemovalBody.safeParse(body);
-  if (parsed.success) return answered("POST /api/v1/checkup/leftover-policies/remove", () => removeConfirmedLeftovers(parsed.data.policyIds));
+  if (parsed.success) return answered("POST /api/v1/checkup/leftover-policies/remove", () => removeConfirmedLeftovers(parsed.data.policyIds, ENGLISH));
   return removeLeftoversRoute(request("/api/v1/checkup/leftover-policies/remove", { method: "POST", auth: await signedIn(), headers: json, body: JSON.stringify(body) }));
 }
 

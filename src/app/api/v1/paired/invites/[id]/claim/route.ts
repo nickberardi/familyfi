@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { TUNNEL_HEADER } from "@/lib/constants";
 import { namedAppVersion } from "@/server/device-token";
 import { readBody } from "@/server/guard";
@@ -12,7 +13,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** Joins with an invite's single-use code. Every client gets the same answer: its device, bearer and refresh token. */
 export async function POST(request: Request, context: Ctx) {
-  const parsed = await readBody(request, Body, "The invite's token and a device name are required.");
+  const parsed = await readBody(request, Body, say("errors.inviteClaimFields"));
   if (!parsed.ok) return parsed.response;
   const { id } = await context.params;
   const joined = await claimInviteFrom({
@@ -23,7 +24,7 @@ export async function POST(request: Request, context: Ctx) {
     userAgent: request.headers.get("user-agent"),
     tunnelled: request.headers.get(TUNNEL_HEADER) === "tunnel",
   });
-  if (!joined.ok) return jsonError(joined.status, joined.code, joined.message);
+  if (!joined.ok) return jsonError(request, joined.status, joined.code, joined.message);
   // Paired from the home network: which device on it this is.
   await noteClaimAddress(joined.claim.device.id, homeNetworkAddress(request));
   return Response.json(joined.claim);

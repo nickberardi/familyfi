@@ -187,7 +187,7 @@ describe("Settings", () => {
       ["maintenance", "Maintenance"],
     ]);
     expect(settingsTab("Konsole")).toBe("household");
-    expect(parseHousePlace(houseAreaCopy(other).placePlaceholder)).toEqual({ latitude: 38.8977, longitude: -77.0365 });
+    expect(parseHousePlace(houseAreaCopy(other).placePlaceholder, other)).toEqual({ latitude: 38.8977, longitude: -77.0365 });
   });
 
   it("says why an address can't be used in the language shown", () => {

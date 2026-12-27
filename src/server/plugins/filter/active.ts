@@ -4,8 +4,10 @@
  * (`Household.contentFilterPlugin`, null for UniFi Network).
  */
 import type { Prisma } from "@prisma/client";
+import { say, type Message } from "@/i18n/message";
 import { prisma } from "../../db";
 import { currentHouseholdId } from "../../household-context";
+import { MessageError } from "../../message-error";
 import { clearPluginScope, pluginScopes, pluginStore } from "../../plugin-values";
 import type { FirewallPolicyWrite } from "../../unifi/types";
 import { CYBERSECURE_PLUGIN, CYBERSECURE_SPEC } from "./cybersecure";
@@ -47,7 +49,7 @@ export async function activeFilterPluginName(): Promise<FilterPluginName> {
  * always written under the name the switch leaves.
  */
 export async function lockedFilterPluginName(tx: Prisma.TransactionClient): Promise<FilterPluginName> {
-  const rows = await tx.$queryRaw<{ contentFilterPlugin: string | null }[]>`SELECT "contentFilterPlugin" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`;
+  const rows = await tx.$queryRaw<{ contentFilterPlugin: string | null }[]>`SELECT "contentFilterPlugin" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`; // not shown: a database query
   return filterPluginName({ contentFilterPlugin: rows[0]?.contentFilterPlugin ?? null });
 }
 
@@ -90,7 +92,7 @@ export function filterPlugin(input: {
   siteId: string;
   site?: UnifiSite;
   catalog?: UnifiCatalog;
-  explain?: (error: unknown) => string;
+  explain?: (error: unknown) => Message | string;
   /** The plugin whose records it reads, when they aren't its own yet: a switch's preview. Writes nothing then. */
   recordsOf?: FilterPluginName;
 }): FilterPlugin {
@@ -161,7 +163,7 @@ export async function forgetFilterObjects(connectionIdentity: string): Promise<s
 }
 
 /** Rows already under the name a switch would give them: a switch refuses rather than collide. */
-export class FilterSwitchCollision extends Error {}
+export class FilterSwitchCollision extends MessageError {}
 
 /**
  * Hands the household's filtering from one plugin to the other, in the caller's transaction: the
@@ -173,7 +175,7 @@ export async function switchFilterPlugin(tx: Prisma.TransactionClient, to: Filte
   if (from === to) return { from, switched: false };
   const houseId = currentHouseholdId();
   if ((await tx.pluginValue.count({ where: { houseId, plugin: to } })) > 0) {
-    throw new FilterSwitchCollision(`FamilyFi already has records for ${SPECS[to].offer.name}.`);
+    throw new FilterSwitchCollision(say("errors.filterServiceHasRecords", { service: SPECS[to].offer.name }));
   }
   await tx.pluginValue.updateMany({ where: { houseId, plugin: from }, data: { plugin: to } });
   await tx.household.update({ where: { id: houseId }, data: { contentFilterPlugin: to === DEFAULT_FILTER_PLUGIN ? null : to } });

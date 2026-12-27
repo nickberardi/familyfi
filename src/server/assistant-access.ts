@@ -1,4 +1,5 @@
 import { AssistantMode, RouteKind, type Household } from "@prisma/client";
+import { say, type Message } from "@/i18n/message";
 import { endAssistantLinks } from "./connection";
 import { prisma } from "./db";
 import { type Assistant, AUD_TAG, assistantOrigin, cloudflareAccessTeamDomain } from "./edge-auth";
@@ -56,7 +57,7 @@ export function assistantAddress(household: Columns): AssistantAddress | null {
   return teamDomain && aud ? { host, access: { url, teamDomain, aud } } : null;
 }
 
-function invalid(message: string): never {
+function invalid(message: Message): never {
   throw new ApiError(400, "invalid_request", message);
 }
 
@@ -71,15 +72,15 @@ export function assistantData(input: AssistantInput, current: Columns, routeHost
     return { assistantMode: input.mode, assistantUrl: current.assistantUrl, assistantTeamDomain: current.assistantTeamDomain, assistantAud: current.assistantAud };
   }
   const url = assistantOrigin(input.url ?? "");
-  if (!url) invalid("The assistant address must be an https address with no path, such as https://mcp.example.com.");
-  if (routeHosts.includes(new URL(url).host)) invalid("The assistant address must be a hostname of its own, not one a Remote access route uses.");
+  if (!url) invalid(say("errors.assistantAddress"));
+  if (routeHosts.includes(new URL(url).host)) invalid(say("errors.assistantAddressTaken"));
   if (input.mode === AssistantMode.myDomain) {
     return { assistantMode: input.mode, assistantUrl: url, assistantTeamDomain: current.assistantTeamDomain, assistantAud: current.assistantAud };
   }
   const teamDomain = cloudflareAccessTeamDomain(input.teamDomain ?? "");
-  if (!teamDomain) invalid("The team domain is your Cloudflare Zero Trust team, such as example.cloudflareaccess.com.");
+  if (!teamDomain) invalid(say("errors.assistantTeam"));
   const aud = (input.aud ?? "").trim().toLowerCase();
-  if (!AUD_TAG.test(aud)) invalid("The AUD tag is the 64-character Application Audience tag on the Cloudflare Access application's overview.");
+  if (!AUD_TAG.test(aud)) invalid(say("errors.assistantAud"));
   return { assistantMode: input.mode, assistantUrl: url, assistantTeamDomain: teamDomain, assistantAud: aud };
 }
 
@@ -140,11 +141,12 @@ export async function refuseAssistantOutside(request: Request): Promise<Response
   const at = mode === AssistantMode.devices ? null : mode === AssistantMode.myDomain ? OWN_ASSISTANT_MARK : mode === AssistantMode.cloudflare ? "1" : undefined;
   if (at !== undefined && mark === at) return null;
   return jsonError(
+    request,
     403,
     "assistant_access_refused",
     mode === AssistantMode.off
-      ? "Remote access for AI assistants is off. Turn it on in Pair Agent in the FamilyFi web app."
-      : "AI assistants reach FamilyFi at another address. Find the MCP address on Pair Agent in the FamilyFi web app.",
+      ? "Remote access for AI assistants is off. Turn it on in Pair Agent in the FamilyFi web app." // not shown: an assistant reads it, always in English
+      : "AI assistants reach FamilyFi at another address. Find the MCP address on Pair Agent in the FamilyFi web app.", // not shown: an assistant reads it, always in English
   );
 }
 

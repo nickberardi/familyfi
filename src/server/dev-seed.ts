@@ -20,7 +20,7 @@ import { saveRuleFilterValues } from "./plugin-values";
 import { lockedFilterPluginName } from "./plugins/filter/active";
 import { recoveryPassword, unifiMockEnabled } from "./env";
 import { pauseRuleName } from "./unifi/names";
-import { refreshResolverContexts } from "./upstream/discovery";
+import { refreshResolverContexts, writeContext } from "./upstream/discovery";
 import {
   DEV_MOCK_API_KEY,
   DEV_MOCK_BASE_URL,
@@ -31,6 +31,7 @@ import {
   DEV_MOCK_SITE_ID,
 } from "./unifi/dev-mock";
 import { currentHouseholdId } from "./household-context";
+import { ENGLISH } from "@/i18n/english";
 
 export const DEV_SEED_ADULT_USERNAME = DEV_ADMIN.username;
 
@@ -191,8 +192,9 @@ async function writeUpstreamChecks(verdicts: readonly DevVerdict[], scopes: (str
       rcode: index < blockedCount ? 3 : 0,
     }));
     for (const groupId of scopes) {
-      const context = groupId === null ? contexts.household : contexts.groups.get(groupId);
-      if (!context || context.source === "unknown") continue;
+      const found = groupId === null ? contexts.household : contexts.groups.get(groupId);
+      if (!found || found.source === "unknown") continue;
+      const context = writeContext(found, ENGLISH);
       await prisma().upstreamCheck.createMany({ data: [{
         categoryId: category.id, groupId, verdict: VERDICTS[item.verdict],
         blockedCount, totalCount: domains.length,

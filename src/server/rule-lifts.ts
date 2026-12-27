@@ -1,5 +1,6 @@
 import { GroupKind, Prisma, RuleLiftKind } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { mapLimited } from "@/lib/concurrency";
 import { QUARANTINE_RULE_ID, type BuiltInRule } from "@/lib/rules";
 import { extendSuspensionUntil, isSuspended } from "@/lib/schedule";
@@ -10,7 +11,7 @@ import { prisma, withTransaction } from "./db";
 import { demoLocked } from "./demo";
 import { sessionActor } from "./groups";
 import { loadHousehold } from "./household";
-import { ApiError, ResponseRefusal } from "./http";
+import { ApiError } from "./http";
 import {
   builtInRule,
   householdNetworkScope,
@@ -38,7 +39,7 @@ import { deleteRuleFilterValues } from "./plugin-values";
  * second parent's extend or a pause made indefinite: nothing was extended (docs/api.md).
  */
 export function pauseChanged(): ApiError {
-  return new ApiError(409, "pause_changed", "This changed while it was being extended. Check its time and try again.");
+  return new ApiError(409, "pause_changed", say("errors.pauseChanged"));
 }
 
 /** What ends a rule's pause for everyone. */
@@ -51,7 +52,7 @@ export const GROUP_LIFT_CLEARED = { ...RULE_PAUSE_CLEARED, pauseKind: RuleLiftKi
 export function futureUntil(value: string | null | undefined, now: Date): Date | null {
   if (!value) return null;
   const until = new Date(value);
-  if (until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", "until must be in the future.");
+  if (until.getTime() <= now.getTime()) throw new ApiError(400, "invalid_request", say("errors.liftUntilPast"));
   return until;
 }
 
@@ -62,8 +63,8 @@ export function futureUntil(value: string | null | undefined, now: Date): Date |
  */
 export async function lockGroup(groupId: string): Promise<void> {
   await lockHousehold(prisma());
-  await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${groupId} FOR UPDATE`;
-  await prisma().$queryRaw`SELECT "id" FROM "Device" WHERE "groupId" = ${groupId} ORDER BY "id" FOR UPDATE`;
+  await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${groupId} FOR UPDATE`; // not shown: a database query
+  await prisma().$queryRaw`SELECT "id" FROM "Device" WHERE "groupId" = ${groupId} ORDER BY "id" FOR UPDATE`; // not shown: a database query
   await lockRules(groupId, {});
 }
 
@@ -74,8 +75,8 @@ export async function lockGroup(groupId: string): Promise<void> {
 export async function lockRules(groupId: string, which: Prisma.RuleWhereInput): Promise<void> {
   const links = await prisma().ruleGroup.findMany({ where: { groupId, rule: which }, select: { ruleId: true }, orderBy: { ruleId: "asc" } });
   for (const { ruleId } of links) {
-    await prisma().$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${ruleId} FOR KEY SHARE`;
-    await prisma().$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "ruleId" = ${ruleId} AND "groupId" = ${groupId} FOR NO KEY UPDATE`;
+    await prisma().$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${ruleId} FOR KEY SHARE`; // not shown: a database query
+    await prisma().$queryRaw`SELECT "ruleId" FROM "RuleGroup" WHERE "ruleId" = ${ruleId} AND "groupId" = ${groupId} FOR NO KEY UPDATE`; // not shown: a database query
   }
 }
 
@@ -109,8 +110,8 @@ export async function extendRule(ruleId: string, minutes: number) {
     await requireOn(rule);
     const now = new Date();
     // A pause that has ended is over, whether or not sync has cleared it yet.
-    if (!isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now)) throw new ApiError(409, "not_paused", "Extend requires an active pause.");
-    if (!rule.pauseUntil) throw new ApiError(409, "indefinite", "A pause with no end time has nothing to extend.");
+    if (!isSuspended({ active: rule.pauseActive, until: rule.pauseUntil }, now)) throw new ApiError(409, "not_paused", say("errors.pauseNotActive"));
+    if (!rule.pauseUntil) throw new ApiError(409, "indefinite", say("errors.pauseIndefinite"));
     // Only over the pause it read: another write that landed meanwhile refuses this one.
     const written = await prisma().rule.updateMany({
       where: { id: ruleId, pauseActive: true, pauseUntil: rule.pauseUntil },
@@ -131,7 +132,7 @@ async function onRule(ruleId: string, scope: string, work: (rule: RuleWithWindow
 
 async function requireOn(rule: RuleWithWindows): Promise<void> {
   const enabled = isQuarantineRule(rule) ? (await loadHousehold()).quarantineEnforced : rule.enabled;
-  if (!enabled) throw new ApiError(409, "rule_off", "This rule is off.");
+  if (!enabled) throw new ApiError(409, "rule_off", say("errors.ruleOff"));
 }
 
 /** A Thing's Block button rule paused or resumed unblocks or blocks it anew: an earlier yes to unblock it is over. */
@@ -147,10 +148,10 @@ function builtInError(which: BuiltInRule = "quarantine"): ApiError {
     409,
     "rule_built_in",
     which === "dns"
-      ? "Lock DNS is built in: it can be switched, paused and resumed, and what it applies to changed, but nothing else edited, and it cannot be deleted."
+      ? say("errors.ruleBuiltInDns")
       : which === "countries"
-        ? "Block countries is built in: its countries and what it applies to can change, and it can be switched, paused and resumed, but it can't be renamed, rescheduled or deleted."
-        : "Quarantine is built in: it can be paused, extended and resumed, but not edited or deleted.",
+        ? say("errors.ruleBuiltInCountries")
+        : say("errors.ruleBuiltInQuarantine"),
   );
 }
 
@@ -169,10 +170,10 @@ async function switchQuarantineRule(
   if (session.device) {
     const verb = method === "POST" ? "/enable" : "";
     const refused = deviceScopeRefusal(session.device, method, `/api/v1/rules/${QUARANTINE_RULE_ID}${verb}`);
-    if (refused) throw new ResponseRefusal(refused);
+    if (refused) throw refused;
   }
   const locked = demoLocked();
-  if (locked) throw new ResponseRefusal(locked);
+  if (locked) throw locked;
   await setQuarantineEnforced(enabled);
   const change = await enqueueChange("quarantine");
   const rule = await prisma().rule.findUniqueOrThrow({ where: { id: QUARANTINE_RULE_ID }, include: ruleInclude });
@@ -227,10 +228,10 @@ export async function updateRule(session: SwitchSession, id: string, patch: z.in
       return { rule: await presentRule(rule), change };
     });
   }
-  if (patch.countries !== undefined) throw new ApiError(400, "invalid_request", "Only Block countries has countries.");
-  if (patch.blockPrivateRelay !== undefined) throw new ApiError(400, "invalid_request", "Only Lock DNS turns off iCloud Private Relay.");
+  if (patch.countries !== undefined) throw new ApiError(400, "invalid_request", say("errors.ruleCountriesOnly"));
+  if (patch.blockPrivateRelay !== undefined) throw new ApiError(400, "invalid_request", say("errors.rulePrivateRelayOnly"));
   if (patch.scope !== undefined && patch.scope !== existing.scope) {
-    throw new ApiError(400, "invalid_request", "A rule's scope can't change. Make a new rule to cover something else.");
+    throw new ApiError(400, "invalid_request", say("errors.ruleScopeFixed"));
   }
   const current = await presentRule(existing);
   return refusingRuleInput(async () => {
@@ -290,7 +291,7 @@ export async function deleteRule(id: string) {
   await withTransaction(async () => {
     // Held short of the delete's own lock, so a device's verb that has its group can still take the rule
     // and finish: the groups are written before the rule and its cover go.
-    await prisma().$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${id} FOR NO KEY UPDATE`;
+    await prisma().$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ${id} FOR NO KEY UPDATE`; // not shown: a database query
     // A group whose Block button stood for it goes back to all internet.
     await prisma().group.updateMany({ where: { blockButtonRuleId: id }, data: { blockButtonRuleId: null } });
     await prisma().rulePolicy.deleteMany({ where: { ruleId: id } });

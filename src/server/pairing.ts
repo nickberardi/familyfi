@@ -1,6 +1,7 @@
 import { ConnectionTrustMode, GroupKind, SessionKind, type Account, type Pairing, type Prisma } from "@prisma/client";
-import { actsLikeAgent, homeNetworkRefusal, homeNetworkRefused, type ClientScope, type ClientType } from "@/lib/client-type";
-import { bearerSessionData, isAdministratorAccount, mayPairAs, meSessionUsername, toPublicSession, type SignedInSession } from "./auth";
+import { actsLikeAgent, homeNetworkRefused, type ClientScope, type ClientType } from "@/lib/client-type";
+import { bearerSessionData, isAdministratorAccount, mayPairAs, meSessionUsername, remoteRefusal, toPublicSession, type SignedInSession } from "./auth";
+import { say } from "@/i18n/message";
 import { ensureConnectionIdentity, instanceFingerprint, publicEndpoint, removeDevice, signedEndpointManifest } from "./connection";
 import { randomToken, safeEqual, sha256 } from "./crypto";
 import { prisma } from "./db";
@@ -12,8 +13,9 @@ import { encodePairingCode, PAIRING_CODE_VERSION } from "./pairing-code";
 import { currentHouseholdId } from "./household-context";
 import { homeRoute } from "./tunnel/home-route";
 import { cancelTvCode, leaveForTv, tvPublicKey } from "./tv-pairing";
-import { normalizeTvCode, TvCodeError } from "@/lib/tv-code";
+import { normalizeTvCode, TV_CODE_INVALID, TvCodeError } from "@/lib/tv-code";
 import { sealForTv, tvCheckNumber } from "@/lib/tv-pairing";
+import { MessageError } from "./message-error";
 
 /**
  * How every paired device joins: an invite, then a claim that signs the device in. Pairing is the
@@ -59,14 +61,14 @@ function inviteStatus(invite: { claimedAt: Date | null; expiresAt: Date }, now =
  * made from it and then takes that too. False when it was already revoked.
  */
 async function holdDevice(db: Db, id: string): Promise<boolean> {
-  const held = await db.$queryRaw<unknown[]>`SELECT "id" FROM "PairedDevice" WHERE "id" = ${id} AND "revokedAt" IS NULL FOR SHARE`;
+  const held = await db.$queryRaw<unknown[]>`SELECT "id" FROM "PairedDevice" WHERE "id" = ${id} AND "revokedAt" IS NULL FOR SHARE`; // not shown: a database query
   return held.length > 0;
 }
 
 /** Holds the household a new invite belongs to, before anything else, as an import of its settings does. */
-const holdHousehold = (db: Db) => db.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR KEY SHARE`;
+const holdHousehold = (db: Db) => db.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR KEY SHARE`; // not shown: a database query
 
-const ACCOUNT_GONE = "The account to sign the phone in as no longer exists.";
+const ACCOUNT_GONE = say("errors.inviteAccountGone");
 
 /**
  * Makes an invite, unless whoever makes it, or the paired phone it is made from, lost access since the
@@ -77,9 +79,9 @@ async function createInvite(data: Prisma.PairingUncheckedCreateInput, fromDevice
     await holdHousehold(db);
     // The accounts before the phone, as deleting an account takes them.
     const ids = [data.createdByAccountId, ...(data.accountId ? [data.accountId] : [])];
-    const held = await db.$queryRaw<{ id: string; isAdmin: boolean }[]>`SELECT "id", "isAdmin" FROM "Account" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR SHARE`;
+    const held = await db.$queryRaw<{ id: string; isAdmin: boolean }[]>`SELECT "id", "isAdmin" FROM "Account" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR SHARE`; // not shown: a database query
     const madeByAdmin = held.some((account) => account.id === data.createdByAccountId && account.isAdmin);
-    if (!madeByAdmin || (fromDeviceId && !(await holdDevice(db, fromDeviceId)))) throw new ApiError(401, "unauthenticated", "Sign in required.");
+    if (!madeByAdmin || (fromDeviceId && !(await holdDevice(db, fromDeviceId)))) throw new ApiError(401, "unauthenticated", say("errors.signInRequired"));
     if (data.accountId && !held.some((account) => account.id === data.accountId)) throw new ApiError(404, "not_found", ACCOUNT_GONE);
     return db.pairing.create({ data, include: { endpoint: true } });
   });
@@ -156,15 +158,15 @@ export async function inviteHomeClient(input: { clientType?: "agent" | "home-ass
 }
 
 /** What Home Assistant is called unless its invite names it otherwise. */
-export const HOME_ASSISTANT_NAME = "Home Assistant";
+export const HOME_ASSISTANT_NAME = "Home Assistant"; // not shown: the device's saved name
 
 /** The invite stopped being claimable inside the claim's transaction, which rolls back its claim. */
 class VoidInvite extends Error {}
 
 /** The `clientId` belongs to another kind of device. */
-class ClientIdInUseError extends Error {
+class ClientIdInUseError extends MessageError {
   constructor() {
-    super("That identifier belongs to another kind of device.");
+    super(say("errors.inviteIdentifierInUse"));
   }
 }
 
@@ -178,8 +180,8 @@ type Signer = { account: Account; group?: undefined } | { account: null; group: 
  */
 async function holdSigner(db: Db, signer: Signer) {
   const held = signer.group
-    ? await db.$queryRaw<unknown[]>`SELECT "id" FROM "Group" WHERE "id" = ${signer.group.id} FOR SHARE`
-    : await db.$queryRaw<unknown[]>`SELECT "id" FROM "Account" WHERE "id" = ${signer.account.id} AND "isAdmin" FOR SHARE`;
+    ? await db.$queryRaw<unknown[]>`SELECT "id" FROM "Group" WHERE "id" = ${signer.group.id} FOR SHARE` // not shown: a database query
+    : await db.$queryRaw<unknown[]>`SELECT "id" FROM "Account" WHERE "id" = ${signer.account.id} AND "isAdmin" FOR SHARE`; // not shown: a database query
   if (!held.length) throw new VoidInvite();
 }
 
@@ -198,7 +200,7 @@ async function join(db: Db, input: {
 }): Promise<Pick<Joined, "device" | "bearer">> {
   const { invite, signer, now } = input;
   const account = signer.account;
-  if (!isValidScope(invite.clientType, invite.scope)) throw new Error(`A ${invite.clientType} cannot hold the ${invite.scope} scope.`);
+  if (!isValidScope(invite.clientType, invite.scope)) throw new Error(`A ${invite.clientType} cannot hold the ${invite.scope} scope.`); // not shown: a mistake in FamilyFi's own code
   // A re-paired phone or a re-enrolled companion retires the record it replaces, so it is never listed twice.
   const replaces = invite.replacesDeviceId;
   if (input.clientId) {
@@ -258,7 +260,7 @@ export async function claimResponse(joined: Joined, endpoint: Parameters<typeof 
     device: publicDeviceKind(device),
     session,
     token: bearer.token,
-    tokenType: "Bearer" as const,
+    tokenType: "Bearer" as const, // not shown: an HTTP header
     refreshToken: bearer.refreshToken,
     refreshExpiresAt: bearer.refreshExpiresAt.toISOString(),
     ...(remote
@@ -289,7 +291,7 @@ export async function claimInvite(input: { id: string; token: string; displayNam
   const joined = await prisma().$transaction(async (db) => {
     await holdSigner(db, signer);
     // And the phone it replaces, before the invite, as removing a phone takes them.
-    if (invite.replacesDeviceId) await db.$queryRaw`SELECT "id" FROM "PairedDevice" WHERE "id" = ${invite.replacesDeviceId} FOR UPDATE`;
+    if (invite.replacesDeviceId) await db.$queryRaw`SELECT "id" FROM "PairedDevice" WHERE "id" = ${invite.replacesDeviceId} FOR UPDATE`; // not shown: a database query
     const claimed = await db.pairing.updateMany({ where: { id: invite.id, claimedAt: null, expiresAt: { gt: now } }, data: { claimedAt: now } });
     if (claimed.count !== 1) return null;
     // A phone is called what the administrator named it when inviting it; what it calls itself is often just "iPhone".
@@ -385,12 +387,12 @@ export async function cancelInvite(id: string): Promise<boolean> {
 }
 
 /** What every refusal to pair as the recovery account says. */
-const RECOVERY_REFUSED = "No device signs in as the recovery admin. Choose a personal administrator, or sign in as one.";
+const RECOVERY_REFUSED = say("errors.invitePhoneAsRecovery");
 
-const COMPANION_HOST_REFUSED = "Only a signed-in paired phone can invite and claim its Watch or its Siri and shortcuts.";
+const COMPANION_HOST_REFUSED = say("errors.inviteCompanionNeedsPhone");
 
 /** What a companion is called when its app names none. */
-const COMPANION_NAME = { "app-watch": "Apple Watch", "app-controls": "Shortcuts and controls", "me-watch": "Watch" } as const;
+const COMPANION_NAME = { "app-watch": "Apple Watch", "app-controls": "Shortcuts and controls", "me-watch": "Watch" } as const; // not shown: the device's saved name
 
 function inviteBody(invite: { id: string; expiresAt: Date }, code: string) {
   return { invite: { id: invite.id, expiresAt: invite.expiresAt.toISOString(), code } };
@@ -410,18 +412,18 @@ type InviteInput =
  * `from` is how the request came in: through the tunnel or not, and the address it was made at.
  */
 export async function inviteDevice(session: SignedInSession, input: InviteInput, from: { tunnelled: boolean; origin: string }) {
-  if (!session.accountId) throw new ApiError(403, "administrator_required", "Sign in with an account to invite a device.");
+  if (!session.accountId) throw new ApiError(403, "administrator_required", say("errors.inviteNeedsAccount"));
   const parentDeviceId = session.deviceId ?? null;
   if (input.clientType === "agent" || input.clientType === "home-assistant") {
     const homeAssistant = input.clientType === "home-assistant";
     if (from.tunnelled) {
       throw homeAssistant
-        ? new ApiError(403, "home_assistant_remote", "Connect Home Assistant from the FamilyFi web app on the home network.")
-        : new ApiError(403, "agent_remote", "Connect an agent from the FamilyFi web app on the home network.");
+        ? new ApiError(403, "home_assistant_remote", say("errors.inviteHomeAssistantFromHome"))
+        : new ApiError(403, "agent_remote", say("errors.inviteAgentFromHome"));
     }
     // An agent or Home Assistant acts as whoever invites it.
     if (!mayPairAs(session.account)) {
-      throw new ApiError(403, "personal_account_required", `${homeAssistant ? "Home Assistant" : "An agent"} acts as whoever connects it, and nothing acts as the recovery admin. Sign in as yourself to connect ${homeAssistant ? "it" : "one"}.`);
+      throw new ApiError(403, "personal_account_required", homeAssistant ? say("errors.inviteHomeAssistantAsRecovery") : say("errors.inviteAgentAsRecovery"));
     }
     // The code carries the home network address, or else the one it was made at: the browser's
     // address can be a proxy with its own sign-in page, which an agent cannot get past.
@@ -435,11 +437,11 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
   }
   if (input.clientType === "me-tv") return inviteTv(session.accountId, input, parentDeviceId);
   const endpoint = await prisma().connectionEndpoint.findFirst({ where: { id: input.endpointId, householdId: currentHouseholdId(), enabled: true } });
-  if (!endpoint) throw new ApiError(404, "not_found", "Connection endpoint not found.");
+  if (!endpoint) throw new ApiError(404, "not_found", say("errors.routeNotFound"));
   if (input.clientType === "me") {
     const group = await prisma().group.findUnique({ where: { id: input.personId }, select: { id: true, kind: true } });
-    if (!group) throw new ApiError(404, "not_found", "Person not found.");
-    if (group.kind !== GroupKind.family) throw new ApiError(400, "family_group_required", "FamilyFi Me signs in for a person's group, not a group of things.");
+    if (!group) throw new ApiError(404, "not_found", say("errors.invitePersonNotFound"));
+    if (group.kind !== GroupKind.family) throw new ApiError(400, "family_group_required", say("errors.inviteMeNeedsPerson"));
     const { invite, code } = await invitePhone({ clientType: "me", endpointId: endpoint.id, displayName: input.displayName, groupId: group.id, createdByAccountId: session.accountId, madeByDeviceId: parentDeviceId });
     return inviteBody(invite, code);
   }
@@ -448,12 +450,12 @@ export async function inviteDevice(session: SignedInSession, input: InviteInput,
   if (!account) throw new ApiError(404, "not_found", ACCOUNT_GONE);
   // Only administrators have paired phones: a phone controls the household and its agents.
   if (!isAdministratorAccount(account)) {
-    throw new ApiError(400, "administrator_account_required", "A phone signs in only as an administrator.");
+    throw new ApiError(400, "administrator_account_required", say("errors.inviteAdministratorOnly"));
   }
   if (!mayPairAs(account)) throw new ApiError(400, "personal_account_required", RECOVERY_REFUSED);
   // Only a phone is re-paired as a phone: a Watch or agent is never replaced, and so never removed, this way.
   if (input.replacesDeviceId && !isFullApp(await prisma().pairedDevice.findUnique({ where: { id: input.replacesDeviceId } }))) {
-    throw new ApiError(404, "not_found", "The phone to re-pair no longer exists.");
+    throw new ApiError(404, "not_found", say("errors.invitePhoneGone"));
   }
   const { invite, code } = await invitePhone({ clientType: "app", endpointId: endpoint.id, displayName: input.displayName, accountId, createdByAccountId: session.accountId, parentDeviceId, replacesDeviceId: input.replacesDeviceId });
   return inviteBody(invite, code);
@@ -464,7 +466,7 @@ function tvCodeOf(text: string): string {
   try {
     return normalizeTvCode(text);
   } catch (caught) {
-    if (caught instanceof TvCodeError) throw new ApiError(400, "invalid_code", caught.message);
+    if (caught instanceof TvCodeError) throw new ApiError(400, "invalid_code", say(TV_CODE_INVALID));
     throw caught;
   }
 }
@@ -484,7 +486,7 @@ function checkOf(publicKey: string): string {
   try {
     return tvCheckNumber(publicKey);
   } catch {
-    throw new ApiError(502, "tv_unreachable", "That code didn't come from FamilyFi Me on a TV. Check the code on the TV and try again.");
+    throw new ApiError(502, "tv_unreachable", say("errors.tvCodeNotMe"));
   }
 }
 
@@ -498,28 +500,28 @@ function checkOf(publicKey: string): string {
 async function inviteTv(createdByAccountId: string, input: { displayName: string; groupId: string; tvCode: string; check: string; endpointId?: string }, madeByDeviceId: string | null) {
   const tvCode = tvCodeOf(input.tvCode);
   const group = await prisma().group.findUnique({ where: { id: input.groupId }, select: { id: true, kind: true } });
-  if (!group) throw new ApiError(404, "not_found", "Group not found.");
-  if (group.kind !== GroupKind.things) throw new ApiError(400, "things_group_required", "A TV asks for a group of things, such as the TV's own group, not a person.");
+  if (!group) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
+  if (group.kind !== GroupKind.things) throw new ApiError(400, "things_group_required", say("errors.inviteTvNeedsThings"));
   let endpointId: string;
   if (input.endpointId) {
     const endpoint = await prisma().connectionEndpoint.findFirst({ where: { id: input.endpointId, householdId: currentHouseholdId(), enabled: true }, select: { id: true } });
-    if (!endpoint) throw new ApiError(404, "not_found", "Connection endpoint not found.");
+    if (!endpoint) throw new ApiError(404, "not_found", say("errors.routeNotFound"));
     endpointId = endpoint.id;
   } else {
     const home = await homeRoute();
-    if (!home?.enabled) throw new ApiError(409, "home_route_required", "Save FamilyFi's address on your home network under In-home access first, or choose the route the TV pairs through.");
+    if (!home?.enabled) throw new ApiError(409, "home_route_required", say("errors.inviteTvNeedsRoute"));
     endpointId = home.id;
   }
   const publicKey = await tvPublicKey(tvCode);
   // The parent said Yes to this number: a TV whose key works out to another is not the one they checked.
-  if (checkOf(publicKey) !== input.check) throw new ApiError(409, "tv_check_changed", "The TV's check number changed. Enter the code the TV shows now.");
+  if (checkOf(publicKey) !== input.check) throw new ApiError(409, "tv_check_changed", say("errors.tvCheckChanged"));
   const { invite, code } = await invitePhone({ clientType: "me-tv", endpointId, displayName: input.displayName, groupId: group.id, createdByAccountId, madeByDeviceId });
   try {
     await leaveForTv(tvCode, sealForTv(publicKey, code));
   } catch (caught) {
     // The TV never got it, so nobody can claim it.
     await cancelInvite(invite.id);
-    if (caught instanceof TvCodeError) throw new ApiError(502, "tv_unreachable", "That code didn't come from FamilyFi Me on a TV. Check the code on the TV and try again.");
+    if (caught instanceof TvCodeError) throw new ApiError(502, "tv_unreachable", say("errors.tvCodeNotMe"));
     throw caught;
   }
   // Its `code` is the TV's own short code: the pairing code is the TV's alone.
@@ -546,13 +548,13 @@ export function companionHost(session: SignedInSession) {
 export async function meWatchHost(session: SignedInSession) {
   const device = session.kind === SessionKind.bearer ? session.device : null;
   if (!device || device.clientType !== "me" || device.scope !== "me:askOnly" || session.account || !device.groupId) {
-    throw new ApiError(403, "me_phone_required", "Only FamilyFi Me on a person's phone can set up its Watch.");
+    throw new ApiError(403, "me_phone_required", say("errors.inviteMeWatchNeedsPhone"));
   }
   const group = await prisma().group.findUnique({ where: { id: device.groupId }, select: { id: true, name: true, kind: true } });
-  if (!group || group.kind !== GroupKind.family) throw new ApiError(403, "me_phone_required", "Only FamilyFi Me on a person's phone can set up its Watch.");
+  if (!group || group.kind !== GroupKind.family) throw new ApiError(403, "me_phone_required", say("errors.inviteMeWatchNeedsPhone"));
   // The Watch is set up by whoever paired the phone, as far as the record goes.
   const paired = await prisma().pairing.findFirst({ where: { claimedDeviceId: device.id }, select: { createdByAccountId: true } });
-  if (!paired) throw new ApiError(403, "me_phone_required", "Only FamilyFi Me on a person's phone can set up its Watch.");
+  if (!paired) throw new ApiError(403, "me_phone_required", say("errors.inviteMeWatchNeedsPhone"));
   // The Watch ships inside FamilyFi Me, so it shares the phone's version.
   return { deviceId: device.id, createdByAccountId: paired.createdByAccountId, group: { id: group.id, name: group.name }, appVersion: session.appVersion };
 }
@@ -563,8 +565,8 @@ export async function claimMeWatch(host: Awaited<ReturnType<typeof meWatchHost>>
   try {
     joined = await inviteAndClaimMeWatch({ parentDeviceId: host.deviceId, createdByAccountId: host.createdByAccountId, group: host.group, clientId: input.clientId, displayName: input.displayName ?? COMPANION_NAME["me-watch"], userAgent, appVersion: host.appVersion });
   } catch (caught) {
-    if (caught instanceof ClientIdInUseError) throw new ApiError(409, "client_id_in_use", caught.message);
-    if (caught instanceof VoidInvite) throw new ApiError(403, "me_phone_required", "Only FamilyFi Me on a person's phone can set up its Watch.");
+    if (caught instanceof ClientIdInUseError) throw new ApiError(409, "client_id_in_use", caught.text);
+    if (caught instanceof VoidInvite) throw new ApiError(403, "me_phone_required", say("errors.inviteMeWatchNeedsPhone"));
     throw caught;
   }
   const { invite, claim } = joined;
@@ -600,7 +602,7 @@ export async function claimCompanion(
 /** An invite's status, so the screen that made it can tell when it was claimed. */
 export async function getInvite(id: string) {
   const invite = await prisma().pairing.findUnique({ where: { id }, include: { claimedDevice: true } });
-  if (!invite) throw new ApiError(404, "not_found", "Invite not found.");
+  if (!invite) throw new ApiError(404, "not_found", say("errors.inviteNotFound"));
   return {
     id: invite.id,
     status: inviteStatus(invite),
@@ -618,15 +620,15 @@ export async function claimInviteFrom(input: Parameters<typeof claimInvite>[0] &
   if (input.tunnelled) {
     const invite = await prisma().pairing.findUnique({ where: { id: input.id }, select: { clientType: true, scope: true } });
     if (invite && homeNetworkRefused(invite, input)) {
-      return { ok: false as const, status: 403, ...homeNetworkRefusal(invite.clientType) };
+      return { ok: false as const, status: 403, ...remoteRefusal(invite.clientType) };
     }
   }
   const claim = await claimInvite(input);
-  if (!claim) return { ok: false as const, status: 403, code: "invalid_pairing", message: "This invite is invalid, expired, or already used." };
+  if (!claim) return { ok: false as const, status: 403, code: "invalid_pairing", message: say("errors.inviteInvalid") };
   return { ok: true as const, claim };
 }
 
 /** Cancels an invite nobody has claimed yet. */
 export async function cancelPendingInvite(id: string) {
-  if (!(await cancelInvite(id))) throw new ApiError(404, "not_found", "No pending invite with that id.");
+  if (!(await cancelInvite(id))) throw new ApiError(404, "not_found", say("errors.inviteNotPending"));
 }

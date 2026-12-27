@@ -12,6 +12,7 @@ import {
   type FilterValue,
   type Rule,
 } from "@/server/plugins/filter/plugin";
+import { inEnglish } from "../helpers/english";
 
 const MAC = "02:00:00:00:00:01";
 
@@ -61,15 +62,15 @@ describe("content filter Mock plugin", () => {
     );
     const problems = checkAgainstOffer(nothing, everything);
     expect(problems.map((problem) => problem.field)).toEqual(["gambling", "basic", "schedule", "impact"]);
-    expect(problems[0].message).toBe("Nothing has nothing called gambling.");
-    expect(problems[3].message).toBe("Nothing can't filter groups.");
+    expect(inEnglish(problems[0].message)).toBe("Nothing has nothing called gambling.");
+    expect(inEnglish(problems[3].message)).toBe("Nothing can't filter groups.");
     expect(problems.every((problem) => problem.needs === undefined)).toBe(true);
   });
 
   it("a schedule mode the offer lacks is a problem", () => {
     const weeklyOnly: FilterPluginOffer = { ...MOCK_FULL_OFFER, schedules: ["weekly"] };
     const daily = rule("a", { basic: true }, { schedule: [{ mode: "daily", time: null }] });
-    expect(checkAgainstOffer(weeklyOnly, daily)).toEqual([
+    expect(inEnglish(checkAgainstOffer(weeklyOnly, daily))).toEqual([
       { field: "schedule", message: "Mock Filter can't keep that kind of schedule." },
     ]);
   });
@@ -84,14 +85,14 @@ describe("content filter Mock plugin", () => {
 
   it("always mixed with another mode is a problem", () => {
     const mixed = rule("a", { basic: true }, { schedule: [{ mode: "always" }, { mode: "daily", time: null }] });
-    expect(checkAgainstOffer(MOCK_FULL_OFFER, mixed)).toEqual([
+    expect(inEnglish(checkAgainstOffer(MOCK_FULL_OFFER, mixed))).toEqual([
       { field: "schedule", message: "A rule is always on or scheduled, not both." },
     ]);
   });
 
   it("a value of the wrong shape for its item is a problem", () => {
     const problems = checkAgainstOffer(MOCK_FULL_OFFER, rule("a", { basic: ["a.example"], "block-websites": true }));
-    expect(problems).toEqual([
+    expect(inEnglish(problems)).toEqual([
       { field: "basic", message: "Mock Filter can't take that value for Basic filtering." },
       { field: "block-websites", message: "Mock Filter can't take that value for Blocked websites." },
     ]);
@@ -103,7 +104,7 @@ describe("content filter Mock plugin", () => {
       targets: { devices: false, groups: true, networks: false, household: false },
     };
     const network = rule("a", { basic: true }, { impact: { mode: "networks", networkIds: ["network-1"] } });
-    expect(checkAgainstOffer(groupsOnly, network)).toEqual([
+    expect(inEnglish(checkAgainstOffer(groupsOnly, network))).toEqual([
       { field: "impact", message: "Mock Filter can't filter networks." },
     ]);
   });

@@ -1,5 +1,6 @@
 import { PushChannel, PushPlatform, type PushRegistration } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { ALERT_KINDS, alertKindsFor, isAlertKind } from "@/lib/alert-kinds";
 import { encryptSecret } from "../crypto";
 import { prisma } from "../db";
@@ -31,15 +32,15 @@ export type PushRegistrationInput = z.infer<typeof PushRegistrationInput>;
 export type AlertChoices = { kinds: Record<string, boolean> };
 
 function notRegistered() {
-  return new ApiError(404, "push_not_registered", "This device has not turned on alerts.");
+  return new ApiError(404, "push_not_registered", say("errors.alertsNotOn"));
 }
 
 /** The caller's own active app, or the refusal: 404 for no such device, 403 for anyone but the app itself. */
 async function ownApp(session: Caller, id: string) {
   const device = await prisma().pairedDevice.findUnique({ where: { id } });
-  if (!device || device.revokedAt) throw new ApiError(404, "not_found", "Paired device not found.");
+  if (!device || device.revokedAt) throw new ApiError(404, "not_found", say("errors.pairedDeviceNotFound"));
   if (session.deviceId !== id || !(device.clientType === "me" || isFullApp(device))) {
-    throw new ApiError(403, "own_device_required", "Only the FamilyFi app on this device can change its alerts.");
+    throw new ApiError(403, "own_device_required", say("errors.alertsOwnDevice"));
   }
   return device;
 }
@@ -56,7 +57,7 @@ function choices(registration: Pick<PushRegistration, "supportedKinds" | "mutedK
 export async function registerPush(session: Caller, id: string, input: PushRegistrationInput): Promise<AlertChoices> {
   const device = await ownApp(session, id);
   const key = parseAlertKey(input.key);
-  if (!key) throw new ApiError(400, "invalid_request", "key must be 32 bytes in base64.");
+  if (!key) throw new ApiError(400, "invalid_request", say("errors.alertsKey"));
   const token = encryptSecret(input.token);
   const sealedKey = encryptSecret(key.toString("base64url"));
   // A kind this server does not know is dropped: the phone may be newer than the server. So is one

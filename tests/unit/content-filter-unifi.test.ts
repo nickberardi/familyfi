@@ -16,6 +16,7 @@ import { pluginRules, type StoredFilterRule } from "@/server/plugins/filter/plug
 import type { UnifiPolicyObject, UnifiSite } from "@/server/plugins/filter/unifi-firewall";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
+import { inEnglish } from "../helpers/english";
 
 const SITE = "site-1";
 const MAC = "02:00:00:00:00:01";
@@ -120,11 +121,11 @@ describe("content filter conformance: UniFi", () => {
 describe("UniFi filter plugin", () => {
   it("Safe Search without basic filtering or ads is refused, and names basic filtering, then ads, as the fix", async () => {
     const fixture = makeFixture();
-    expect(fixture.plugin.check(rule("a", { SAFE_SEARCH: true }))).toEqual([
+    expect(inEnglish(fixture.plugin.check(rule("a", { SAFE_SEARCH: true })))).toEqual([
       { field: "SAFE_SEARCH", message: "UniFi Network needs basic filtering on to use Safe Search.", needs: ["FAMILY", "ADVERTISEMENT"] },
     ]);
     const [outcome] = await fixture.plugin.sync([rule("a", { SAFE_SEARCH: true })]);
-    expect(outcome.error).toBe("UniFi Network needs basic filtering on to use Safe Search.");
+    expect(inEnglish(outcome.error)).toBe("UniFi Network needs basic filtering on to use Safe Search.");
     expect(fixture.writes()).toBe(0);
   });
 
@@ -278,7 +279,7 @@ describe("UniFi filter plugin", () => {
 
 describe("UniFi filter plugin: Block ads", () => {
   it("the offer has Block ads as a privacy switch, off by default", () => {
-    expect(UNIFI_FILTER_OFFER.items.find((item) => item.id === "ADVERTISEMENT")).toMatchObject({
+    expect(inEnglish(UNIFI_FILTER_OFFER.items.find((item) => item.id === "ADVERTISEMENT"))).toMatchObject({
       name: "Block ads",
       description: "Ads on websites and in apps.",
       section: "privacy",
@@ -308,7 +309,7 @@ describe("UniFi filter plugin: Block ads", () => {
 
   it("Block ads on a whole network is refused", () => {
     const fixture = makeFixture();
-    expect(fixture.plugin.check(rule("a", { ADVERTISEMENT: true }, [MAC], { impact: { mode: "networks", networkIds: ["network-1"] } }))).toEqual([
+    expect(inEnglish(fixture.plugin.check(rule("a", { ADVERTISEMENT: true }, [MAC], { impact: { mode: "networks", networkIds: ["network-1"] } })))).toEqual([
       { field: "impact", message: "UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network." },
     ]);
   });
@@ -355,17 +356,17 @@ describe("UniFi filter plugin: websites in the content filter", () => {
   it("with the switch on, websites need basic filtering or ads", async () => {
     const fixture = makeFixture();
     const problem = { field: BLOCKED_WEBSITES, message: "UniFi Network needs basic filtering on to block websites.", needs: ["FAMILY", "ADVERTISEMENT"] };
-    expect(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true }))).toEqual([problem]);
+    expect(inEnglish(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true })))).toEqual([problem]);
     expect(fixture.plugin.check(rule("a", { ADVERTISEMENT: true, [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true }))).toEqual([]);
     const [outcome] = await fixture.plugin.sync([rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true })]);
-    expect(outcome.error).toBe(problem.message);
+    expect(inEnglish(outcome.error)).toBe(problem.message);
     expect(fixture.writes()).toBe(0);
   });
 
   it("on a whole network, the network refusal comes before anything is turned on for the websites", () => {
     const fixture = makeFixture();
     const onNetwork: Partial<Rule> = { impact: { mode: "networks", networkIds: ["network-1"] } };
-    expect(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true }, [MAC], onNetwork))).toEqual([
+    expect(inEnglish(fixture.plugin.check(rule("a", { [BLOCKED_WEBSITES]: sites, [WEBSITES_CONTENT_FILTER]: true }, [MAC], onNetwork)))).toEqual([
       { field: "impact", message: "UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network." },
     ]);
   });
@@ -417,8 +418,8 @@ describe("CyberSecure filter plugin", () => {
   it("sends its categories in the policy, and lets one stand in for basic filtering with Safe Search", () => {
     const body = cybersecureFilterBody(rule("a", { GAMBLING: true, FAMILY: true, SAFE_SEARCH: true }), 0, [MAC]);
     expect(body.categories).toEqual(["FAMILY", "GAMBLING"]);
-    expect(cybersecureProblems(rule("a", { GAMBLING: true, SAFE_SEARCH: true }))).toEqual([]);
-    expect(cybersecureProblems(rule("a", { SAFE_SEARCH: true }))[0].message).toBe("CyberSecure needs basic filtering on to use Safe Search.");
+    expect(inEnglish(cybersecureProblems(rule("a", { GAMBLING: true, SAFE_SEARCH: true })))).toEqual([]);
+    expect(inEnglish(cybersecureProblems(rule("a", { SAFE_SEARCH: true }))[0].message)).toBe("CyberSecure needs basic filtering on to use Safe Search.");
   });
 
   it("UniFi Network doesn't offer CyberSecure's categories, and its policy body is unchanged", () => {

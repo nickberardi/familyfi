@@ -1,4 +1,5 @@
 import { RuleLiftKind, type Ask } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { claimAsk, declineAsk, tellAnsweredAsks } from "./asks";
 import { afterCommit, prisma, withTransaction } from "./db";
 import { resumeDevice } from "./device-lifts";
@@ -35,7 +36,7 @@ async function allowAsk(session: Session, groupId: string, askId: string, until:
     await lockGroup(groupId);
     // Read before the ask is taken: only a waiting ask says which device it is about.
     const group = await prisma().group.findUnique({ where: { id: groupId }, include: groupInclude });
-    if (!group) throw new ApiError(404, "not_found", "Group not found.");
+    if (!group) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
     const ask = await claimAsk(session, askId, groupId);
     const answer = ask.about === "rule" ? await allowRule(session, group, ask, until) : await allowUnblock(session, group, ask, until);
     await afterCommit(() => tellAnsweredAsks(ask.id));
@@ -50,11 +51,11 @@ async function allowAsk(session: Session, groupId: string, askId: string, until:
  */
 async function allowRule(session: Session, group: GroupWithRules, ask: Ask, requested: string | null | undefined) {
   const rule = group.rules.find((link) => link.ruleId === ask.ruleId)?.rule;
-  if (!rule) throw new ApiError(404, "not_found", "That group does not have this rule.");
+  if (!rule) throw new ApiError(404, "not_found", say("errors.ruleNotOnGroup"));
   const now = new Date();
   const household = await loadHousehold();
   const window = askableWindows(ruleInternetWindows(rule), now, household.timezone, household.askAheadMinutes);
-  if (!window?.end) throw new ApiError(409, "not_in_window", "This rule is not blocking now.");
+  if (!window?.end) throw new ApiError(409, "not_in_window", say("errors.ruleNotBlocking"));
   const wanted = requested === undefined ? new Date(window.from.getTime() + (ask.minutes ?? 0) * 60_000) : futureUntil(requested, now);
   const until = !wanted || window.end < wanted ? window.end : wanted;
   return liftGroupRule(session, { groupId: group.id, ruleId: rule.id, kind: RuleLiftKind.allow }, { until: until.toISOString() }, { answering: ask.id });
@@ -73,20 +74,20 @@ async function allowUnblock(session: Session, group: GroupWithRules, ask: Ask, r
 
   const mac = group.asks[0]?.id === ask.id ? askedDeviceMac(group, now, timezone) : undefined;
   if (mac) {
-    if (requested) throw new ApiError(400, "invalid_request", "This ask is about one device, whose block ends for good. Leave out until.");
+    if (requested) throw new ApiError(400, "invalid_request", say("errors.askDeviceUntil"));
     const { device, change } = await resumeDevice(session, mac, { of: "block" }, ask.id);
     const fresh = await prisma().group.findUniqueOrThrow({ where: { id: group.id }, include: groupInclude });
     return { group: publicGroup(fresh, timezone, new Date()), device, change };
   }
 
-  if (requested === undefined && ask.minutes === null) throw new ApiError(400, "invalid_request", "This ask named no length. Send until, a time, or null for no end.");
+  if (requested === undefined && ask.minutes === null) throw new ApiError(400, "invalid_request", say("errors.askNeedsUntil"));
   const until = requested === undefined ? new Date(now.getTime() + ask.minutes! * 60_000) : futureUntil(requested, now);
   const body = { until: until?.toISOString() ?? null };
 
   const { blockedByPause, buttonRuleId, candidates, ends } = unblockTargets(group, now, timezone);
   const blocking = candidates.filter(({ rule, ...link }) => ends.get(rule.id) !== undefined && !lifted(link, now)).map(({ rule }) => rule.id);
   // What it asked about is over, such as a rule since switched off: a yes must not lift rules still to come.
-  if (!blockedByPause && blocking.length === 0) throw new ApiError(409, "not_blocked", "Nothing is blocking this group now.");
+  if (!blockedByPause && blocking.length === 0) throw new ApiError(409, "not_blocked", say("errors.unblockNothing"));
   if (blockedByPause && blocking.length === 0) {
     return until ? breakGroupBlock(session, group.id, until, options) : resumeGroup(session, group.id, { of: "block" }, options);
   }

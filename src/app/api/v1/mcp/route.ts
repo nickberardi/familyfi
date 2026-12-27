@@ -6,7 +6,7 @@ export async function POST(request: Request) {
   try {
     return await serveMcp(request);
   } catch (error) {
-    return jsonCaughtError(error);
+    return jsonCaughtError(request, error);
   }
 }
 

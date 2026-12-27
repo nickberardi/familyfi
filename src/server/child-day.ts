@@ -3,6 +3,7 @@ import { asOwnGroup, asPhoneGroup } from "@/lib/device-overrides";
 import { isWindowActive } from "@/lib/rule-windows";
 import { groupLift, ruleInternetWindows, rulePaused, type Rule } from "@/lib/rules";
 import type { Actor, Device, Group } from "@/lib/types";
+import { say } from "@/i18n/message";
 import { prisma } from "./db";
 import { deviceInclude, publicDevice } from "./devices";
 import { ASK_SHOWN_MS, askingAppSelect, getGroup, presentAsk } from "./groups";
@@ -49,7 +50,7 @@ export async function childGroupIds(ownGroupId: string): Promise<string[]> {
 
 /** Refuses a group a child's phone does not read, as if it were not there. */
 export async function requireChildReads(ownGroupId: string, groupId: string): Promise<void> {
-  if (!(await childGroupIds(ownGroupId)).includes(groupId)) throw new ApiError(404, "not_found", "Group not found.");
+  if (!(await childGroupIds(ownGroupId)).includes(groupId)) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
 }
 
 /**

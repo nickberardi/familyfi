@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ import enChild from "@/i18n/en/child.json";
 import enConnect from "@/i18n/en/connect.json";
 import enCountries from "@/i18n/en/countries.json";
 import enDevices from "@/i18n/en/devices.json";
+import enErrors from "@/i18n/en/errors.json";
 import enGroups from "@/i18n/en/groups.json";
 import enLengths from "@/i18n/en/lengths.json";
 import enRules from "@/i18n/en/rules.json";
@@ -22,12 +24,13 @@ import enSiri from "@/i18n/en/siri.json";
 import enTv from "@/i18n/en/tv.json";
 import enWatch from "@/i18n/en/watch.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
+import { layered } from "@/i18n/layers";
 import { tableFor, wordsFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
+const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, errors: enErrors, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
 const german = { lengths: deLengths, waits: deWaits };
 
 /** `t` as a caller without types has it. */
@@ -170,6 +173,15 @@ describe("tables", () => {
     const table = tableFor("de-at", undefined, files);
     expect(table.waits).toEqual({ ...enWaits, off: "Aus", never: "Niemals" });
     expect(table.lengths).toEqual(enLengths);
+  });
+
+  it("lays any app's own files the same way, with none of familyfi's text", () => {
+    const files = { en: { me: { x: "X", y: "Y" }, tv: { z: "Z" } }, de: { me: { x: "Ix" } }, "de-AT": { me: { y: "Ypsilon" } } };
+    expect(layered(files, "de-at")).toEqual({ me: { x: "Ix", y: "Ypsilon" }, tv: { z: "Z" } });
+    expect(layered(files, "de", ["me"])).toEqual({ me: { x: "Ix", y: "Y" } });
+    for (const locale of ["en", "nl", "", "*"]) expect(layered(files, locale), locale).toEqual(files.en);
+    // The apps bundle what it imports.
+    expect(fs.readFileSync("src/i18n/layers.ts", "utf8").match(/from "[^"]+"/g)).toEqual(['from "./languages"', 'from "./words"']);
   });
 
   it("has every English entry in German in the areas it has begun, with the same placeholders", () => {

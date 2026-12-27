@@ -21,8 +21,8 @@ import { ENGLISH } from "@/i18n/english";
 import { routeLookupCopy } from "@/lib/settings-copy";
 import type { ConnectionRoute, SyncStatus } from "@/lib/types";
 
-const APP: ConnectionReader = { device: "This device", app: "app", retrySeconds: RETRY_SECONDS };
-const ME: ConnectionReader = { device: "This iPhone", app: "me", retrySeconds: 60 };
+const APP: ConnectionReader = { device: "device", app: "app", retrySeconds: RETRY_SECONDS };
+const ME: ConnectionReader = { device: "iPhone", app: "me", retrySeconds: 60 };
 
 const base: ConnectionRoute = {
   id: "r",

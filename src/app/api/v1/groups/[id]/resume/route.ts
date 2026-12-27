@@ -1,5 +1,6 @@
 import { resumeGroup } from "@/server/group-lifts";
 import { withMutation } from "@/server/guard";
+import { jsonText } from "@/server/http";
 import { ResumeTargetBody, readVerbBody } from "@/server/lift-bodies";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -10,6 +11,6 @@ export async function POST(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const read = await readVerbBody(request, ResumeTargetBody);
     if (!read.ok) return read.response;
-    return Response.json(await resumeGroup(session, id, read.body));
+    return jsonText(request, await resumeGroup(session, id, read.body));
   });
 }

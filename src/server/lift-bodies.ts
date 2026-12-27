@@ -1,3 +1,4 @@
+import { say, type Message } from "@/i18n/message";
 import { z } from "zod";
 import { bodyTooLarge, jsonError, readText } from "./http";
 import { readJson } from "./guard";
@@ -35,17 +36,17 @@ export const AnswerBody = z.discriminatedUnion("answer", [
 ]);
 
 /** What each body takes, as its refusal says it. */
-const TAKES = new Map<z.ZodType, string>([
-  [EmptyBody, "This takes no fields."],
-  [ExtendBody, "This takes minutes, a positive integer, and nothing else."],
-  [EnableBody, "This takes enabled, true or false, and nothing else."],
-  [OpenUntilBody, "This takes only until, a time or null."],
-  [UntilBody, "This takes until, a time, and nothing else."],
-  [UnblockBody, "This takes only ruleId, and until, a time or null."],
-  [DeviceUnblockBody, "This takes only ruleId, and until, a time."],
-  [ResumeTargetBody, "This takes either of (block or unblock) or ruleId, and nothing else."],
-  [ExtendTargetBody, "This takes either of (block or unblock) or ruleId, with minutes, a positive integer, and nothing else."],
-  [AnswerBody, "This takes answer, yes or no, and with yes an optional until, a time or null."],
+const TAKES = new Map<z.ZodType, Message>([
+  [EmptyBody, say("errors.liftTakesNothing")],
+  [ExtendBody, say("errors.liftTakesMinutes")],
+  [EnableBody, say("errors.liftTakesEnabled")],
+  [OpenUntilBody, say("errors.liftTakesOpenUntil")],
+  [UntilBody, say("errors.liftTakesUntil")],
+  [UnblockBody, say("errors.liftTakesGroupUnblock")],
+  [DeviceUnblockBody, say("errors.liftTakesDeviceUnblock")],
+  [ResumeTargetBody, say("errors.liftTakesTarget")],
+  [ExtendTargetBody, say("errors.liftTakesTargetMinutes")],
+  [AnswerBody, say("errors.liftTakesAnswer")],
 ]);
 
 /** Reads a verb's body. Only a body whose every field is optional may be left out, which reads as `{}`. */
@@ -53,7 +54,7 @@ export async function readVerbBody<S extends z.ZodType>(request: Request, schema
   const read = schema.safeParse({}).success ? await readOptionalJson(request) : await readJson(request);
   if (!read.ok) return read;
   const parsed = schema.safeParse(read.value);
-  if (!parsed.success) return { ok: false, response: jsonError(400, "invalid_request", TAKES.get(schema)!) };
+  if (!parsed.success) return { ok: false, response: jsonError(request, 400, "invalid_request", TAKES.get(schema)!) };
   return { ok: true, body: parsed.data };
 }
 
@@ -63,11 +64,11 @@ export async function readVerbBody<S extends z.ZodType>(request: Request, schema
  */
 export async function readOptionalJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
   const text = await readText(request);
-  if (text === null) return { ok: false, response: bodyTooLarge() };
+  if (text === null) return { ok: false, response: bodyTooLarge(request) };
   if (text.trim() === "") return { ok: true, value: {} };
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {
-    return { ok: false, response: jsonError(400, "invalid_json", "Request body must be JSON.") };
+    return { ok: false, response: jsonError(request, 400, "invalid_json", say("errors.jsonBody")) };
   }
 }

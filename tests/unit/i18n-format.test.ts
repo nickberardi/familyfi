@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import displayVectors from "../fixtures/display-vectors.json";
 import { DayPicker } from "@/components/ui/DayPicker";
 import { compareNames, dateLocale, dayText, listText, weekdayName } from "@/i18n/format";
@@ -151,6 +151,22 @@ describe("days", () => {
     const iso = "2026-12-25T12:00:00";
     expect(dayText(iso, ENGLISH)).toBe(new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }));
     expect(dayText(iso, german)).toBe("25. Dez. 2026");
+  });
+
+  it("dates a day in the device's own English on an English page, and never in its other language", () => {
+    const iso = "2026-12-25T12:00:00";
+    const on = (locale: string) => {
+      const device = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ locale } as Intl.ResolvedDateTimeFormatOptions);
+      try {
+        return [dayText(iso, ENGLISH), dayText(iso, german)];
+      } finally {
+        device.mockRestore();
+      }
+    };
+    expect(on("en-US")).toEqual(["Dec 25, 2026", "25. Dez. 2026"]);
+    expect(on("en-GB")).toEqual(["25 Dec 2026", "25. Dez. 2026"]);
+    expect(on("de-DE")).toEqual(["Dec 25, 2026", "25. Dez. 2026"]);
+    expect(on("fr-FR")).toEqual(["Dec 25, 2026", "25. Dez. 2026"]);
   });
 });
 

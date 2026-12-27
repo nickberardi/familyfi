@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { lookupBaseUrl } from "./lookup-address";
 import { ApiError } from "./http";
 
@@ -17,9 +18,9 @@ export function setTvMailboxFetchForTests(fetchImpl: typeof fetch | null): void 
   fetchForTests = fetchImpl;
 }
 
-const NOT_SHOWING = "No TV is showing that code. Check the code on the TV. It shows a new one every 10 minutes.";
-const USED = "That TV's code was already used. Wait for the TV to show a new one.";
-const UNREACHABLE = "Couldn't reach FamilyFi's lookup service to find the TV. Check FamilyFi is online, then try again.";
+const NOT_SHOWING = say("errors.tvCodeNotShowing");
+const USED = say("errors.tvCodeUsed");
+const UNREACHABLE = say("errors.tvLookupUnreachable");
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   try {

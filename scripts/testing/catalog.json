@@ -750,6 +750,22 @@
         "runtime"
       ]
     },
+    "tests/unit/saved-messages.test.ts": {
+      "categories": [
+        "sync",
+        "contracts"
+      ]
+    },
+    "tests/unit/openapi-language-headers.test.ts": {
+      "categories": [
+        "contracts"
+      ]
+    },
+    "tests/unit/http-language.test.ts": {
+      "categories": [
+        "contracts"
+      ]
+    },
     "tests/unit/conditional-reads.test.ts": {
       "categories": [
         "contracts"
@@ -863,6 +879,17 @@
       "categories": [
         "rules",
         "groups"
+      ]
+    },
+    "tests/integration/saved-errors.test.ts": {
+      "categories": [
+        "sync",
+        "contracts"
+      ]
+    },
+    "tests/integration/response-language.test.ts": {
+      "categories": [
+        "contracts"
       ]
     },
     "tests/integration/conditional-reads.test.ts": {
@@ -1779,6 +1806,11 @@
         "display"
       ]
     },
+    "tests/unit/words-device.test.ts": {
+      "categories": [
+        "display"
+      ]
+    },
     "tests/unit/words-devices.test.ts": {
       "categories": [
         "display"
@@ -1840,6 +1872,11 @@
       "categories": [
         "display",
         "repository"
+      ]
+    },
+    "tests/unit/i18n-message.test.ts": {
+      "categories": [
+        "display"
       ]
     },
     "tests/unit/i18n-words.test.ts": {

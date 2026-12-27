@@ -1,3 +1,6 @@
+import { say, type Message } from "@/i18n/message";
+import { MessageError } from "../message-error";
+
 export class UnifiHttpError extends Error {
   readonly status: number;
   readonly method: string;
@@ -5,7 +8,7 @@ export class UnifiHttpError extends Error {
   readonly body: string;
 
   constructor(status: number, method: string, path: string, body: string) {
-    super(`UniFi ${method} ${path} failed with HTTP ${status}${body ? `: ${body.slice(0, 500)}` : ""}`);
+    super(`UniFi ${method} ${path} failed with HTTP ${status}${body ? `: ${body.slice(0, 500)}` : ""}`); // not shown: UniFi's own words, passed on as they are
     this.name = "UnifiHttpError";
     this.status = status;
     this.method = method;
@@ -14,9 +17,9 @@ export class UnifiHttpError extends Error {
   }
 }
 
-export class UnifiConfigError extends Error {
-  constructor(message: string) {
-    super(message);
+export class UnifiConfigError extends MessageError {
+  constructor(text: Message | string) {
+    super(text);
     this.name = "UnifiConfigError";
   }
 }
@@ -27,9 +30,7 @@ export class UnifiConfigError extends Error {
  */
 export class PreviousTargetError extends UnifiConfigError {
   constructor() {
-    super(
-      "FamilyFi couldn't reach the old gateway to remove its rules from it, so the connection was left unchanged. Forget the old gateway to switch anyway; any FamilyFi rules still on it stay there.",
-    );
+    super(say("errors.unifiPreviousUnreachable"));
     this.name = "PreviousTargetError";
   }
 }
@@ -44,17 +45,17 @@ export class UnifiNetworkError extends Error {
 
 export class UnifiTimeoutError extends Error {
   constructor(method: string, path: string) {
-    super(`UniFi ${method} ${path} timed out`);
+    super(`UniFi ${method} ${path} timed out`); // not shown: a technical error, not FamilyFi's sentence; Sync explains it, Checkup and gateway.devicesError pass it on raw
     this.name = "UnifiTimeoutError";
   }
 }
 
 /** A write to a UniFi policy FamilyFi has no record of creating on this console and site. */
-export class PolicyOwnershipError extends Error {
+export class PolicyOwnershipError extends MessageError {
   readonly policyId: string;
 
   constructor(action: "update" | "delete", policyId: string) {
-    super(`FamilyFi will not ${action} UniFi policy ${policyId}: it has no record of creating it on this console and site.`);
+    super(say(action === "update" ? "errors.policyNotOursUpdate" : "errors.policyNotOursDelete", { policy: policyId }));
     this.name = "PolicyOwnershipError";
     this.policyId = policyId;
   }

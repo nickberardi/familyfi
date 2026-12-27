@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { jsonWithETag } from "@/server/http";
+import { say } from "@/i18n/message";
+import { jsonText, jsonWithETag } from "@/server/http";
 import { readBody, withMutation, withSession } from "@/server/guard";
 import { FILTER_PLUGINS } from "@/server/plugins/filter/active";
 import { getFilterPluginSettings, setFilterPlugin } from "@/server/filter-plugin-settings";
@@ -14,9 +15,9 @@ export async function PUT(request: Request) {
   return withMutation(
     request,
     async () => {
-      const parsed = await readBody(request, Body, "plugin must be unifi or cybersecure.");
+      const parsed = await readBody(request, Body, say("errors.filterServiceFields"));
       if (!parsed.ok) return parsed.response;
-      return Response.json(await setFilterPlugin(parsed.data.plugin));
+      return jsonText(request, await setFilterPlugin(parsed.data.plugin));
     },
     { demoLock: true },
   );

@@ -1,4 +1,5 @@
 import { RuleKind, RuleLiftKind, RuleMode, RuleScope, type Rule } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerAsks, endEarlierUnblockYes, settleWaiting } from "./asks";
@@ -89,7 +90,7 @@ async function onGroup(session: Session, groupId: string, scope: string, { answe
 }
 
 function groupNotFound(): ApiError {
-  return new ApiError(404, "not_found", "Group not found.");
+  return new ApiError(404, "not_found", say("errors.groupNotFound"));
 }
 
 /** Lifts one rule for the group until `until`, or until resumed. */
@@ -106,7 +107,7 @@ type RuleLink = GroupWithRules["rules"][number];
 /** One of the group's rules, by id; never its hidden pause rule. */
 function ruleLinkOf(group: GroupWithRules, ruleId: string): RuleLink {
   const link = group.rules.find((item) => item.ruleId === ruleId && item.rule.systemGroupId === null);
-  if (!link) throw new ApiError(404, "not_found", "That group does not have this rule.");
+  if (!link) throw new ApiError(404, "not_found", say("errors.ruleNotOnGroup"));
   return link;
 }
 
@@ -142,7 +143,7 @@ export async function unblockGroup(session: Session, groupId: string, body: { ru
     const requested = futureUntil(body.until, now);
     // By default only the rules blocking now, each until its own windows end; given a time, every rule.
     const targets = candidates.filter(({ rule }) => body.until !== undefined || ends.get(rule.id) !== undefined);
-    if (targets.length === 0 && !blockedByPause && !ended.blocked) throw new ApiError(409, "not_blocked", "Nothing is blocking this group now.");
+    if (targets.length === 0 && !blockedByPause && !ended.blocked) throw new ApiError(409, "not_blocked", say("errors.unblockNothing"));
     for (const { rule } of targets) {
       await liftLink(session, groupId, rule.id, RuleLiftKind.allow, body.until === undefined ? (ends.get(rule.id) ?? null) : requested);
     }
@@ -181,12 +182,12 @@ export async function liftGroupRule(
 /** When the windows of a rule that blocks now end; null for an always-on rule. */
 export function ruleEnd(rule: Parameters<typeof ruleInternetWindows>[0], now: Date, timezone: string): Date | null {
   const end = activeWindowsEnd(ruleInternetWindows(rule), now, timezone);
-  if (end === undefined) throw new ApiError(409, "not_in_window", "This rule is not blocking now.");
+  if (end === undefined) throw new ApiError(409, "not_in_window", say("errors.ruleNotBlocking"));
   return end;
 }
 
 export function ruleOff(): ApiError {
-  return new ApiError(409, "rule_off", "This rule is off.");
+  return new ApiError(409, "rule_off", say("errors.ruleOff"));
 }
 
 /** A Thing's Block button rule lifted or put back unblocks or blocks it anew: an earlier yes to unblock it is over. */
@@ -237,8 +238,8 @@ export async function extendGroup(session: Session, groupId: string, body: LiftT
     const add = body.minutes * 60_000;
     if (body.of === "block") {
       const block = blockRuleOf(seen);
-      if (!block || !pauseOf(block, now).set) throw new ApiError(409, "not_paused", "Extend requires an active block.");
-      if (!block.expiresAt) throw new ApiError(409, "indefinite", "A block with no end time has nothing to extend.");
+      if (!block || !pauseOf(block, now).set) throw new ApiError(409, "not_paused", say("errors.blockNotActive"));
+      if (!block.expiresAt) throw new ApiError(409, "indefinite", say("errors.blockIndefinite"));
       const written = await prisma().rule.updateMany({
         where: { id: block.id, enabled: true, expiresAt: block.expiresAt },
         data: { expiresAt: extendSuspensionUntil(block.expiresAt, now, add) },
@@ -251,9 +252,9 @@ export async function extendGroup(session: Session, groupId: string, body: LiftT
     if (ruleId !== undefined && !ruleLinkOf(group, ruleId).rule.enabled) throw ruleOff();
     const liftsOf = (from: GroupWithRules) => (ruleId === undefined ? unblockLinks(from) : from.rules.filter((link) => link.ruleId === ruleId)).filter((link) => lifted(link, now));
     const before = liftsOf(seen);
-    if (before.length === 0) throw new ApiError(409, "not_unblocked", "Extend requires an active unblock.");
+    if (before.length === 0) throw new ApiError(409, "not_unblocked", say("errors.unblockNotActive"));
     const timed = before.filter((link) => link.pauseUntil !== null);
-    if (timed.length === 0) throw new ApiError(409, "indefinite", "An unblock with no end time has nothing to extend.");
+    if (timed.length === 0) throw new ApiError(409, "indefinite", say("errors.unblockIndefinite"));
     const key = (links: RuleLink[]) => links.map((link) => `${link.ruleId}@${link.pauseKind}@${link.pauseUntil?.getTime() ?? ""}`).sort().join(",");
     if (key(liftsOf(group)) !== key(before)) throw pauseChanged();
     const latest = new Date(Math.max(...timed.map((link) => link.pauseUntil!.getTime())));
@@ -270,7 +271,7 @@ export async function extendGroup(session: Session, groupId: string, body: LiftT
 export async function breakGroupBlock(session: Session, groupId: string, until: Date, options: Options) {
   return onGroup(session, groupId, "unblock", options, async ({ group, now }) => {
     const block = blockRuleOf(group);
-    if (!block || !pauseOf(block, now).set) throw new ApiError(409, "not_blocked", "Nothing is blocking this group now.");
+    if (!block || !pauseOf(block, now).set) throw new ApiError(409, "not_blocked", say("errors.unblockNothing"));
     const actor = sessionActor(session);
     const over = block.expiresAt !== null && until >= block.expiresAt;
     await prisma().rule.update({

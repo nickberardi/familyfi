@@ -206,11 +206,11 @@ export function HouseAreaCard({
   // Which write is running, so only Save says "Saving…" and both buttons lock meanwhile.
   const [writing, setWriting] = useState<"save" | "clear" | null>(null);
   const busy = writing !== null;
-  const parsed = parseHousePlace(place);
+  const parsed = parseHousePlace(place, words);
   // Still the console's place, unsaved: the hint says where it came from.
-  const offered = !area && consoleArea !== undefined && parsed !== null && !houseAreaChanged(consoleArea, place, consoleArea.radiusMeters);
+  const offered = !area && consoleArea !== undefined && parsed !== null && !houseAreaChanged(consoleArea, place, consoleArea.radiusMeters, words);
   const typed = place.trim() !== "";
-  const changed = houseAreaChanged(area, place, radius);
+  const changed = houseAreaChanged(area, place, radius, words);
   const size = Platform.OS === "web" ? "md" : "lg";
   const write = async (next: HouseArea | null) => {
     setWriting(next ? "save" : "clear");
@@ -223,7 +223,7 @@ export function HouseAreaCard({
   const save = () => {
     if (!parsed || !changed || disabled || busy) return;
     // A size-only change keeps the saved place exactly, not as the field rounds it.
-    const samePlace = area && !houseAreaChanged(area, place, area.radiusMeters);
+    const samePlace = area && !houseAreaChanged(area, place, area.radiusMeters, words);
     void write(samePlace ? { ...area, radiusMeters: radius } : { ...parsed, radiusMeters: radius });
   };
   // Clearing loses the saved place, so it asks first.

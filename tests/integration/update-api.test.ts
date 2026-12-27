@@ -9,6 +9,7 @@ import { POST as checkNowRoute } from "@/app/api/v1/settings/update/check/route"
 import { POST as installRoute } from "@/app/api/v1/settings/update/install/route";
 import { GET as settingsRoute } from "@/app/api/v1/settings/update/route";
 import { PUT as putScheduleRoute } from "@/app/api/v1/settings/update/schedule/route";
+import { ENGLISH } from "@/i18n/english";
 import { APP_VERSION } from "@/lib/version";
 import type { UpdateCheck, UpdateRun, UpdateSettings } from "@/lib/types";
 import { prisma } from "@/server/db";
@@ -59,17 +60,17 @@ const write = (auth: SessionAuth, path: string, method: string, body?: unknown) 
   request(path, { method, auth, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
 
 async function settings(): Promise<UpdateSettings> {
-  const response = await answered("GET /api/v1/settings/update", () => viewUpdateSettings());
+  const response = await answered("GET /api/v1/settings/update", () => viewUpdateSettings(ENGLISH));
   expect(response.status).toBe(200);
   return (await response.json()) as UpdateSettings;
 }
 
-const install = () => answered("POST /api/v1/settings/update/install", async () => ({ run: await installUpdate() }), 202);
+const install = () => answered("POST /api/v1/settings/update/install", async () => ({ run: await installUpdate(ENGLISH) }), 202);
 
 /** Saves the schedule. A body the request schema refuses goes through the route, whose refusal that is. */
 async function putSchedule(body: unknown) {
   const parsed = UpdateScheduleBody.safeParse(body);
-  if (parsed.success) return answered("PUT /api/v1/settings/update/schedule", () => setUpdateSchedule(parsed.data));
+  if (parsed.success) return answered("PUT /api/v1/settings/update/schedule", () => setUpdateSchedule(parsed.data, ENGLISH));
   return putScheduleRoute(write(await adminAuth(), "/api/v1/settings/update/schedule", "PUT", body));
 }
 

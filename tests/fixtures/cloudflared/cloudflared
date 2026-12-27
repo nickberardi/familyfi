@@ -58,6 +58,8 @@ case " $* " in
     fi
     echo "2026-09-23T00:00:00Z ERR tunnel not found" >&2; exit 1 ;;
   *" create "*)
+    # What a create-fails file next to the log holds is what the failed command prints.
+    if [ -e "$state/create-fails" ]; then cat "$state/create-fails" >&2; exit 1; fi
     creds=$(echo "$*" | sed -n 's/.*--credentials-file \([^ ]*\).*/\1/p')
     name=$(echo "$*" | awk '{print $NF}')
     # The first tunnel is 11111111-2222-3333-4444-555555555555, the next ...556, and so on.
@@ -68,6 +70,8 @@ case " $* " in
     echo "Created tunnel $name with id $id" >&2
     exit 0 ;;
   *" route dns "*)
+    # As create-fails, for a DNS route.
+    if [ -e "$state/route-fails" ]; then cat "$state/route-fails" >&2; exit 1; fi
     # A `dns` directory next to the log holds a file per hostname that already has a record.
     host=$(echo "$*" | awk '{print $NF}')
     if [ -e "$state/dns/$host" ]; then echo "2026-09-23T00:00:00Z ERR Failed to add route: code: 1003, reason: An A, AAAA, or CNAME record with that host already exists." >&2; exit 1; fi

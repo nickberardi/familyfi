@@ -134,8 +134,8 @@
   <string name="familyfi_alerts_soundAnswers">Play a sound for answers</string>
   <string name="familyfi_alerts_soundAnswersNote">A happy sound for a yes, and a soft one for a no. On silent, the alert still shows, without the sound.</string>
   <string name="familyfi_alerts_meTitle">Alerts</string>
-  <string name="familyfi_alerts_meIntro">Get an alert on %1$s when a parent answers your ask.</string>
-  <string name="familyfi_alerts_meSwitch">Alerts on %1$s</string>
+  <string name="familyfi_alerts_meIntro">Get an alert on this %1$s when a parent answers your ask.</string>
+  <string name="familyfi_alerts_meSwitch">Alerts on this %1$s</string>
   <string name="familyfi_alerts_on">On</string>
   <string name="familyfi_alerts_off">Off</string>
   <string name="familyfi_alerts_channelAsks">Asks for more time</string>

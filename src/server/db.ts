@@ -3,7 +3,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { say, type Message } from "@/i18n/message";
 import { env } from "./env";
+import { MessageError } from "./message-error";
 import { missingClientFields, modelFieldsFromPrismaSchema } from "./prisma-schema";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
@@ -13,12 +15,12 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
  * times without an offset and reads them back as UTC, so another session zone would move them.
  */
 export function createPrismaClient(url: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url, options: "-c TimeZone=UTC" }) });
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url, options: "-c TimeZone=UTC" }) }); // not shown: names in the database
 }
 
-export class SchemaMismatchError extends Error {
-  constructor(message: string) {
-    super(message);
+export class SchemaMismatchError extends MessageError {
+  constructor(text: Message) {
+    super(text);
     this.name = "SchemaMismatchError";
   }
 }
@@ -30,11 +32,9 @@ export function assertPrismaClientMatchesSchema(
   clientFieldNames = householdClientFields(),
 ): void {
   if (!schema) return;
-  const missing = missingClientFields(modelFieldsFromPrismaSchema(schema, "Household"), clientFieldNames);
+  const missing = missingClientFields(modelFieldsFromPrismaSchema(schema, "Household"), clientFieldNames); // not shown: names in the database
   if (missing.length) {
-    throw new SchemaMismatchError(
-      `Prisma client is missing Household.${missing.join(", Household.")}. Restart FamilyFi so it can regenerate the client after migrations.`,
-    );
+    throw new SchemaMismatchError(say("errors.databaseClientMissing", { fields: missing.map((field) => `Household.${field}`).join(", ") })); // not shown: names in the database
   }
 }
 
@@ -47,7 +47,7 @@ function readSchema(): string | undefined {
 }
 
 function householdClientFields(): string[] {
-  const model = Prisma.dmmf.datamodel.models.find((item) => item.name === "Household");
+  const model = Prisma.dmmf.datamodel.models.find((item) => item.name === "Household"); // not shown: names in the database
   return model?.fields.map((field) => field.name) ?? [];
 }
 

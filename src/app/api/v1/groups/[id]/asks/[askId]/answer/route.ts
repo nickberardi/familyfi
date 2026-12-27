@@ -1,5 +1,6 @@
 import { answerAsk } from "@/server/ask-answers";
 import { withAdmin } from "@/server/guard";
+import { jsonText } from "@/server/http";
 import { AnswerBody, readVerbBody } from "@/server/lift-bodies";
 
 type Ctx = { params: Promise<{ id: string; askId: string }> };
@@ -10,6 +11,6 @@ export async function POST(request: Request, ctx: Ctx) {
     const { id, askId } = await ctx.params;
     const read = await readVerbBody(request, AnswerBody);
     if (!read.ok) return read.response;
-    return Response.json(await answerAsk(session, id, askId, read.body));
+    return jsonText(request, await answerAsk(session, id, askId, read.body));
   }, { homeAssistant: true, watch: true });
 }

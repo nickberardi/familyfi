@@ -1,8 +1,10 @@
 import { createHash, X509Certificate } from "node:crypto";
 import { isIP } from "node:net";
 import { connect } from "node:tls";
+import { say, type Message } from "@/i18n/message";
 import { httpsOrigin } from "./connection";
 import { ApiError } from "./http";
+import { MessageError, errorText } from "./message-error";
 
 export type CertificatePin = {
   spkiSha256: string;
@@ -14,7 +16,7 @@ export type CertificatePin = {
   source: "probe" | "certificate";
 };
 
-export class ProbeError extends Error {}
+export class ProbeError extends MessageError {}
 
 /**
  * The pin a phone checks: SHA-256 of the certificate's DER SubjectPublicKeyInfo,
@@ -43,7 +45,7 @@ export function pinFromCertificate(pem: string): CertificatePin {
   try {
     certificate = new X509Certificate(pem);
   } catch {
-    throw new ProbeError("That is not a PEM certificate. Paste the block from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.");
+    throw new ProbeError(say("errors.pinNotPem"));
   }
   return describe(certificate, null, "certificate");
 }
@@ -59,19 +61,19 @@ export async function probeCertificate(value: string, { timeoutMs = 5000 }: { ti
   const port = Number(url.port || 443);
   return new Promise((resolve, reject) => {
     const socket = connect({ host, port, servername: isIP(host) ? undefined : host, rejectUnauthorized: false, ALPNProtocols: ["http/1.1"] });
-    const fail = (message: string) => {
+    const fail = (text: Message) => {
       socket.destroy();
-      reject(new ProbeError(message));
+      reject(new ProbeError(text));
     };
-    socket.setTimeout(timeoutMs, () => fail(`No answer from ${url.host} within ${timeoutMs / 1000} seconds.`));
+    socket.setTimeout(timeoutMs, () => fail(say("errors.pinNoAnswer", { host: url.host, count: timeoutMs / 1000 })));
     socket.once("error", (error: NodeJS.ErrnoException) =>
-      fail(error.code === "ENOTFOUND" ? `FamilyFi could not resolve ${host}.` : `FamilyFi could not complete a TLS handshake with ${url.host} (${error.code ?? error.message}).`),
+      fail(error.code === "ENOTFOUND" ? say("errors.pinNotResolved", { host }) : say("errors.pinHandshake", { host: url.host, code: error.code ?? error.message })), // not shown: a code or name to match
     );
     socket.once("secureConnect", () => {
       const certificate = socket.getPeerX509Certificate();
       const trusted = socket.authorized;
       socket.end();
-      if (!certificate) return fail(`${url.host} did not present a certificate.`);
+      if (!certificate) return fail(say("errors.pinNoCertificate", { host: url.host }));
       resolve(describe(certificate, trusted, "probe"));
     });
   });
@@ -82,8 +84,8 @@ export async function computePin(source: { url: string } | { certificate: string
   try {
     return "url" in source ? await probeCertificate(source.url) : pinFromCertificate(source.certificate);
   } catch (error) {
-    if (error instanceof ProbeError) throw new ApiError(422, "probe_failed", error.message);
-    if (error instanceof Error && "code" in error && error.code === "not_https_origin") throw new ApiError(400, "invalid_endpoint", error.message);
+    if (error instanceof ProbeError) throw new ApiError(422, "probe_failed", error.text);
+    if (error instanceof Error && "code" in error && error.code === "not_https_origin") throw new ApiError(400, "invalid_endpoint", errorText(error));
     throw error;
   }
 }

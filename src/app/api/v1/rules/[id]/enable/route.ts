@@ -1,4 +1,5 @@
 import { withMutation } from "@/server/guard";
+import { jsonText } from "@/server/http";
 import { EnableBody, readVerbBody } from "@/server/lift-bodies";
 import { switchRule } from "@/server/rule-lifts";
 
@@ -10,6 +11,6 @@ export async function POST(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const read = await readVerbBody(request, EnableBody);
     if (!read.ok) return read.response;
-    return Response.json(await switchRule(session, id, read.body.enabled));
+    return jsonText(request, await switchRule(session, id, read.body.enabled));
   });
 }

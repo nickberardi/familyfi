@@ -13,6 +13,9 @@
  * resolver's answer is indistinguishable from an ordinary one — see `doh.ts`.
  */
 
+import { say } from "@/i18n/message";
+import { MessageError } from "../message-error";
+
 export const TYPE_A = 1;
 export const TYPE_AAAA = 28;
 export const TYPE_OPT = 41;
@@ -42,7 +45,7 @@ export type DnsResponse = {
   extendedError: ExtendedError | null;
 };
 
-export class DnsMessageError extends Error {}
+export class DnsMessageError extends MessageError {}
 
 /**
  * A standard recursive query with an EDNS(0) OPT record in the additional section.
@@ -53,7 +56,7 @@ export class DnsMessageError extends Error {}
 export function encodeQuery(domain: string, type: number, id: number): Uint8Array<ArrayBuffer> {
   const labels = domain.split(".").filter(Boolean);
   for (const label of labels) {
-    if (label.length > 63) throw new DnsMessageError(`Label too long in "${domain}".`);
+    if (label.length > 63) throw new DnsMessageError(`Label too long in "${domain}".`); // not shown: a category's domains are checked when they are saved
   }
   const nameLength = labels.reduce((total, label) => total + 1 + label.length, 0) + 1;
   const OPT_LENGTH = 11; // root name, type, class, ttl, zero rdlength
@@ -70,7 +73,7 @@ export function encodeQuery(domain: string, type: number, id: number): Uint8Arra
     buffer[offset++] = label.length;
     for (let i = 0; i < label.length; i += 1) {
       const code = label.charCodeAt(i);
-      if (code > 0x7f) throw new DnsMessageError("Non-ASCII domain; punycode it first.");
+      if (code > 0x7f) throw new DnsMessageError("Non-ASCII domain; punycode it first."); // not shown: a category's domains are checked when they are saved
       buffer[offset++] = code;
     }
   }
@@ -96,14 +99,14 @@ export function encodeQuery(domain: string, type: number, id: number): Uint8Arra
 function skipName(bytes: Uint8Array, start: number): number {
   let offset = start;
   for (;;) {
-    if (offset >= bytes.length) throw new DnsMessageError("Truncated name.");
+    if (offset >= bytes.length) throw new DnsMessageError(say("errors.dnsNameTruncated"));
     const length = bytes[offset]!;
     if (length === 0) return offset + 1;
     if ((length & 0xc0) === 0xc0) {
-      if (offset + 1 >= bytes.length) throw new DnsMessageError("Truncated name pointer.");
+      if (offset + 1 >= bytes.length) throw new DnsMessageError(say("errors.dnsPointerTruncated"));
       return offset + 2;
     }
-    if ((length & 0xc0) !== 0) throw new DnsMessageError("Unknown label type.");
+    if ((length & 0xc0) !== 0) throw new DnsMessageError(say("errors.dnsLabelUnknown"));
     offset += 1 + length;
   }
 }
@@ -134,9 +137,9 @@ function readExtendedError(
     const optionCode = view.getUint16(offset);
     const optionLength = view.getUint16(offset + 2);
     const dataStart = offset + 4;
-    if (dataStart + optionLength > end) throw new DnsMessageError("Truncated EDNS option.");
+    if (dataStart + optionLength > end) throw new DnsMessageError(say("errors.dnsOptionTruncated"));
     if (optionCode === OPTION_EXTENDED_DNS_ERROR && optionLength < 2) {
-      throw new DnsMessageError("Truncated extended DNS error.");
+      throw new DnsMessageError(say("errors.dnsExtendedErrorTruncated"));
     }
     if (optionCode === OPTION_EXTENDED_DNS_ERROR && optionLength >= 2) {
       const infoCode = view.getUint16(dataStart);
@@ -145,18 +148,18 @@ function readExtendedError(
     }
     offset = dataStart + optionLength;
   }
-  if (offset !== end) throw new DnsMessageError("Truncated EDNS option header.");
+  if (offset !== end) throw new DnsMessageError(say("errors.dnsOptionHeaderTruncated"));
   return null;
 }
 
 export function decodeResponse(message: Uint8Array): DnsResponse {
-  if (message.length < 12) throw new DnsMessageError("Response shorter than a DNS header.");
+  if (message.length < 12) throw new DnsMessageError(say("errors.dnsHeaderShort"));
   const view = new DataView(message.buffer, message.byteOffset, message.byteLength);
   const id = view.getUint16(0);
   const flags = view.getUint16(2);
   let rcode = flags & 0x000f;
   if (!(flags & 0x8000) || (flags & 0x7800)) {
-    throw new DnsMessageError("Expected a standard DNS response.");
+    throw new DnsMessageError(say("errors.dnsNotResponse"));
   }
   const truncated = (flags & 0x0200) !== 0;
   const questionCount = view.getUint16(4);
@@ -167,7 +170,7 @@ export function decodeResponse(message: Uint8Array): DnsResponse {
   let offset = 12;
   for (let i = 0; i < questionCount; i += 1) {
     offset = skipName(message, offset);
-    if (offset + 4 > message.length) throw new DnsMessageError("Truncated question.");
+    if (offset + 4 > message.length) throw new DnsMessageError(say("errors.dnsQuestionTruncated"));
     offset += 4; // qtype + qclass
   }
 
@@ -177,15 +180,15 @@ export function decodeResponse(message: Uint8Array): DnsResponse {
 
   /** Walks one resource record, collecting what this section cares about. */
   function readRecord(section: "answer" | "other"): void {
-    if (offset >= message.length) throw new DnsMessageError("Missing resource record.");
+    if (offset >= message.length) throw new DnsMessageError(say("errors.dnsRecordMissing"));
     offset = skipName(message, offset);
-    if (offset + 10 > message.length) throw new DnsMessageError("Truncated resource record.");
+    if (offset + 10 > message.length) throw new DnsMessageError(say("errors.dnsRecordTruncated"));
     const type = view.getUint16(offset);
     const rdLength = view.getUint16(offset + 8);
     const rdStart = offset + 10;
-    if (rdStart + rdLength > message.length) throw new DnsMessageError("Truncated record data.");
+    if (rdStart + rdLength > message.length) throw new DnsMessageError(say("errors.dnsRecordDataTruncated"));
     if ((type === TYPE_A && rdLength !== 4) || (type === TYPE_AAAA && rdLength !== 16)) {
-      throw new DnsMessageError("Invalid address record length.");
+      throw new DnsMessageError(say("errors.dnsAddressLength"));
     }
 
     if (section === "answer") {

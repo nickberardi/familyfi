@@ -6,11 +6,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   return withAdmin(request, async (session) => {
-    const refused = browserOnly(session);
-    if (refused) return refused;
+    browserOnly(session);
     // Every demo visitor shares one household; its export would hand out the others' work.
     const locked = demoLocked();
-    if (locked) return locked;
+    if (locked) throw locked;
     const { archive, filename } = await exportHousehold();
     return new Response(new Uint8Array(archive), {
       headers: {

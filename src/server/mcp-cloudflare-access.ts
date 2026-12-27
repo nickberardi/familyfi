@@ -1,3 +1,5 @@
+import { ENGLISH } from "@/i18n/english";
+import { messageText } from "@/i18n/message";
 import { ACCESS_TOKEN_TTL_MS, ASSISTANT_HEADER, TUNNEL_HEADER } from "@/lib/constants";
 import { APP_VERSION } from "@/lib/version";
 import { CLOUDFLARE_ACCESS_INSTRUCTIONS, createServer, createTools, FamilyFiError } from "../../mcp/familyfi-mcp.mjs";
@@ -55,8 +57,8 @@ export function forgetCloudflareAccessBearersForTests(options: { keepUnsaved?: b
   if (!options.keepUnsaved) unsaved.clear();
 }
 
-function denied(message: string) {
-  return jsonError(403, "cloudflare_access_invalid", message);
+function denied(request: Request, message: string) {
+  return jsonError(request, 403, "cloudflare_access_invalid", message);
 }
 
 function serialised<T>(key: string, run: () => Promise<T>): Promise<T> {
@@ -151,9 +153,9 @@ function bearerFor(identity: CloudflareAccessIdentity, deviceId: string, renew =
  */
 export async function serveCloudflareAccessMcp(request: Request) {
   const assistant = await publishedAssistant();
-  if (!assistant) return denied("This address is not set up for assistants. On Pair Agent, choose Cloudflare Access under Remote access for AI assistants.");
+  if (!assistant) return denied(request, "This address is not set up for assistants. On Pair Agent, choose Cloudflare Access under Remote access for AI assistants.");
   const verified = await verifyCloudflareAccessJwt(request.headers.get(CLOUDFLARE_ACCESS_JWT_HEADER), assistant);
-  if (!verified.ok) return denied(verified.reason);
+  if (!verified.ok) return denied(request, verified.reason);
   void noteAssistantReached().catch(() => undefined);
   const identity = verified.identity;
 
@@ -192,7 +194,7 @@ export async function serveCloudflareAccessMcp(request: Request) {
       const code = await remoteAgentCode(pairingCode);
       if (!code.ok) throw new FamilyFiError(code.message);
       const claimed = await claimInviteFrom({ id: code.inviteId, token: code.token, displayName: code.name, userAgent: request.headers.get("user-agent"), tunnelled: true });
-      if (!claimed.ok) throw new FamilyFiError(claimed.message, { status: claimed.status, code: claimed.code });
+      if (!claimed.ok) throw new FamilyFiError(messageText(claimed.message, ENGLISH), { status: claimed.status, code: claimed.code });
       const joined = claimed.claim.device;
       try {
         await prisma().cloudflareAccessIdentity.create({ data: { teamDomain: identity.teamDomain, subject: identity.subject, deviceId: joined.id, ...sealRefresh(claimed.claim.refreshToken) } });

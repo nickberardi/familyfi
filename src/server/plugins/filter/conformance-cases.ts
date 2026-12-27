@@ -7,6 +7,8 @@
  */
 
 import assert from "node:assert/strict";
+import { ENGLISH } from "@/i18n/english";
+import { messageText } from "@/i18n/message";
 import type {
   FilterItem,
   FilterPlugin,
@@ -301,7 +303,7 @@ export const CONTENT_FILTER_CONFORMANCE: ConformanceCase[] = [
       const planned = await fixture.plugin.plan(set);
       assert.equal(planned.length, 1);
       assert.equal(planned[0].change, "new");
-      assert.ok(planned[0].kind.length > 0);
+      assert.ok(messageText(planned[0].kind, ENGLISH).length > 0);
       assert.equal(planned[0].ruleId, "a");
       assert.equal(fixture.writes(), writes);
       await fixture.plugin.sync(set);

@@ -2,6 +2,7 @@ import { isIP } from "node:net";
 import { AssignmentState, FamilyfiMacSource, type Household } from "@prisma/client";
 import { prisma, withTransaction } from "./db";
 import { clearDeviceOverrides } from "./device-overrides";
+import { say } from "@/i18n/message";
 import { currentHouseholdId } from "./household-context";
 import { ApiError } from "./http";
 import { normalizeMac } from "./mac";
@@ -136,10 +137,10 @@ export async function chooseFamilyfiComputer(mac: string | null): Promise<void> 
   try {
     normalized = normalizeMac(mac);
   } catch {
-    throw new ApiError(400, "invalid_mac", "MAC address must contain 12 hex digits.");
+    throw new ApiError(400, "invalid_mac", say("errors.macInvalid"));
   }
   const device = await prisma().device.findUnique({ where: { mac: normalized }, select: { mac: true } });
-  if (!device) throw new ApiError(404, "not_found", "Device not found.");
+  if (!device) throw new ApiError(404, "not_found", say("errors.deviceNotFound"));
   await adopt(normalized, FamilyfiMacSource.chosen);
 }
 
@@ -171,5 +172,5 @@ export function refuseGroupForFamilyfi(mac: string, familyfi: string | null, gro
 
 /** Refuses to block or unblock the FamilyFi computer on its own. */
 export function refuseBlockOfFamilyfi(mac: string, familyfi: string | null): void {
-  if (familyfi === mac) throw new ApiError(409, "familyfi_computer", "This computer runs FamilyFi, so it stays out of groups and is never blocked.");
+  if (familyfi === mac) throw new ApiError(409, "familyfi_computer", say("errors.deviceRunsFamilyFi"));
 }

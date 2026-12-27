@@ -13,13 +13,13 @@ import {
   unifiMockWarning,
 } from "@/server/env";
 import { RECOVERY_USERNAME } from "@/lib/constants";
-import { DEMO_SET_UP_LINK } from "@/lib/demo";
 import { DEV_ADMIN } from "@/server/dev-household";
-import { DEMO_LOCKED, demoLocked, nextDemoResetAt } from "@/server/demo";
+import { demoLocked, nextDemoResetAt } from "@/server/demo";
 import { findCloudflared } from "@/server/tunnel/cloudflared";
 import { envIssues as runtimeEnvIssues } from "../../scripts/runtime/env-issues.mjs";
 import * as runtime from "../../scripts/runtime/mode.mjs";
 import { buildDatabaseUrl as runtimeDatabaseUrl } from "../../scripts/runtime/print-database-url.mjs";
+import { jsonCaughtError } from "@/server/http";
 
 const secrets = {
   FAMILYFI_DEFAULT_PASSWORD: "recovery-pass",
@@ -137,7 +137,13 @@ describe("demo mode lock", () => {
     const locked = demoLocked();
     expect(locked?.status).toBe(403);
     // It says why, and points at setting FamilyFi up at home.
-    expect(await locked?.json()).toEqual({ error: { code: "demo_locked", message: DEMO_LOCKED, link: DEMO_SET_UP_LINK } });
+    expect(await jsonCaughtError(new Request("http://x/api/v1/settings/unifi"), locked).json()).toEqual({
+      error: {
+        code: "demo_locked",
+        message: "Settings and setup are locked in this shared demo. You can still try groups, rules, devices and pairing a phone.",
+        link: { label: "Set up your own", url: "https://github.com/nickberardi/familyfi#install" },
+      },
+    });
   });
 
   it("advertises a demo login a phone can pair as, never the recovery admin", () => {

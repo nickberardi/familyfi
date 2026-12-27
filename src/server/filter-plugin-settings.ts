@@ -2,6 +2,7 @@
  * Settings → Content filtering: which filter plugin the household uses, and switching it. A switch
  * hands the gateway's policies to the other plugin, which edits them in place on the next sync.
  */
+import { say } from "@/i18n/message";
 import { enqueueChange } from "./changes";
 import { prisma } from "./db";
 import { ApiError } from "./http";
@@ -33,11 +34,11 @@ export async function setFilterPlugin(to: FilterPluginName) {
       try {
         return (await prisma().$transaction((tx) => switchFilterPlugin(tx, to))).switched;
       } catch (error) {
-        if (error instanceof FilterSwitchCollision) throw new ApiError(409, "plugin_conflict", error.message);
+        if (error instanceof FilterSwitchCollision) throw new ApiError(409, "plugin_conflict", error.text);
         throw error;
       }
     },
-    { busy: () => new ApiError(409, "sync_running", "A sync with the gateway is still running. Try switching again in a minute.") },
+    { busy: () => new ApiError(409, "sync_running", say("errors.filterServiceBusy")) },
   );
   return { plugin: to, change: switched ? await enqueueChange("household") : null };
 }

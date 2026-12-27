@@ -20,6 +20,6 @@ export async function POST(request: Request) {
     response.cookies.set(CSRF_COOKIE, "", { ...sessionCookieOptions(0, secure), httpOnly: false, maxAge: 0 });
     return response;
   } catch (error) {
-    return jsonCaughtError(error);
+    return jsonCaughtError(request, error);
   }
 }

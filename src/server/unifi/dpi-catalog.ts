@@ -5,6 +5,7 @@ import type { UnifiClient } from "./client";
 import { clientForHousehold, connectionIdentity } from "./connection";
 import { UnifiConfigError } from "./errors";
 import { currentHouseholdId } from "../household-context";
+import { say } from "@/i18n/message";
 
 /**
  * The gateway's app and category catalog changes only with its firmware, yet every Family, Things,
@@ -45,7 +46,7 @@ export function forgetDpiCatalogs() {
 export async function listDpi(kind: "applications" | "categories", filter: string | undefined): Promise<DpiCatalogItem[]> {
   const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() } });
   if (!household || household.connectionStatus === "unconfigured") {
-    throw new ApiError(409, "unifi_unconfigured", `Configure UniFi in Settings before listing DPI ${kind}.`);
+    throw new ApiError(409, "unifi_unconfigured", kind === "categories" ? say("errors.unifiForCategories") : say("errors.unifiForApplications"));
   }
   try {
     const client = clientForHousehold(household);
@@ -53,7 +54,7 @@ export async function listDpi(kind: "applications" | "categories", filter: strin
     const search = filter?.trim().toLowerCase();
     return search ? items.filter((item) => item.name.toLowerCase().includes(search) || String(item.id).includes(search)) : items;
   } catch (error) {
-    if (error instanceof UnifiConfigError) throw new ApiError(409, "unifi_unconfigured", error.message);
+    if (error instanceof UnifiConfigError) throw new ApiError(409, "unifi_unconfigured", error.text);
     throw error;
   }
 }

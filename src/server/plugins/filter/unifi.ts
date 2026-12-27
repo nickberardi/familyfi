@@ -4,6 +4,8 @@
  */
 
 import { BLOCKED_WEBSITES, dpiCategoryItem, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
+import { say } from "@/i18n/message";
+import { CURATED_LABELS } from "@/lib/rules";
 import type { ContentFilterWrite } from "../../unifi/types";
 import { CURATED_CATEGORY_CANDIDATES } from "../../unifi/curated-categories";
 import type { FilterItem, FilterPluginOffer, Rule, RulePolicyProblem } from "./plugin";
@@ -25,19 +27,19 @@ export type { UnifiCatalog, UnifiFilterClient, UnifiFilterObject } from "./unifi
 export const UNIFI_PLUGIN = "unifi";
 
 export const UNIFI_FILTER_OFFER: FilterPluginOffer = {
-  name: "UniFi Network",
+  name: "UniFi Network", // not shown: a product name, the same in every language
   items: [
-    { id: "FAMILY", name: "Basic filtering", description: "Adult and other unsafe websites.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
-    { id: "SAFE_SEARCH", name: "Safe Search", description: "Hides explicit results on Google, Bing and YouTube.", section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
-    { id: "ADVERTISEMENT", name: "Block ads", description: "Ads on websites and in apps.", section: "privacy", type: "switch", defaultValue: false, value: false, pluginValue: null },
+    { id: FAMILY, name: say("errors.filterBasic"), description: say("errors.filterBasicAbout"), section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
+    { id: "SAFE_SEARCH", name: say("errors.filterSafeSearch"), description: say("errors.filterSafeSearchAbout"), section: "parental", type: "switch", defaultValue: false, value: false, pluginValue: null },
+    { id: ADVERTISEMENT, name: say("errors.filterAds"), description: say("errors.filterAdsAbout"), section: "privacy", type: "switch", defaultValue: false, value: false, pluginValue: null },
     ...CURATED_CATEGORY_CANDIDATES.map(
-      (slot): FilterItem => ({ id: dpiCategoryItem(slot.categoryId), name: slot.label, section: "parental", type: "pick", defaultValue: false, value: false, pluginValue: null }),
+      (slot): FilterItem => ({ id: dpiCategoryItem(slot.categoryId), name: say(CURATED_LABELS[slot.slot]), section: "parental", type: "pick", defaultValue: false, value: false, pluginValue: null }),
     ),
-    { id: BLOCKED_WEBSITES, name: "Websites", description: "Websites this rule always blocks.", section: "more", type: "enter", defaultValue: [], value: [], pluginValue: null },
+    { id: BLOCKED_WEBSITES, name: say("errors.filterWebsites"), description: say("errors.filterWebsitesAbout"), section: "more", type: "enter", defaultValue: [], value: [], pluginValue: null },
     {
       id: WEBSITES_CONTENT_FILTER,
-      name: "Use content filtering",
-      description: "Blocks these websites with UniFi’s content filter instead of a firewall policy. Needs basic filtering or Block ads.",
+      name: say("errors.filterWebsitesContent"),
+      description: say("errors.filterWebsitesContentAbout"),
       section: "more",
       type: "switch",
       defaultValue: false,

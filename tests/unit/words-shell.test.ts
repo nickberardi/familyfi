@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { tableFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
+import knownNames from "@/i18n/known-names.json";
 import { createWords, type Words } from "@/i18n/words";
 import { alertActions, alertFallbackText, alertKindLabels, alertsCardCopy, alertSoundCopy, alertText, meAlertFallbackText } from "@/lib/alert-copy";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
@@ -221,6 +222,21 @@ describe("names FamilyFi knows", () => {
     }
     const presets = ["child", "teen"].flatMap((familyRole) => internetRulePresets({ kind: "family", familyRole }, ENGLISH));
     expect(presets.map((preset) => knownName(preset.name))).toEqual(["bedtime", "homework", "bedtime", "schoolNights"]);
+  });
+
+  it("are the eight in known-names.json, each with its English", () => {
+    expect(knownNames).toMatchObject({
+      childrensBedtime: ["Children’s bedtime"],
+      teensBedtime: ["Teens’ bedtime"],
+      bedtime: ["Bedtime"],
+      homework: ["Homework"],
+      homeworkTime: ["Homework time"],
+      dinner: ["Dinner"],
+      schoolMornings: ["School mornings"],
+      schoolNights: ["School nights"],
+    });
+    expect(Object.keys(knownNames)).toHaveLength(8);
+    for (const [known, names] of Object.entries(knownNames)) for (const name of names) expect(knownName(name), name).toBe(known);
   });
 
   it("are not a name a family chose, nor a property of the list", () => {

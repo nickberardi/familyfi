@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
+import { ENGLISH } from "@/i18n/english";
 import { prisma } from "@/server/db";
 import { getFilterPluginSettings, setFilterPlugin } from "@/server/filter-plugin-settings";
 import { ruleFilterValues } from "@/server/plugin-values";
@@ -68,7 +69,7 @@ describe("switching the content filtering plugin", () => {
     const [policy] = ours();
     const before = await rows(UNIFI_PLUGIN);
 
-    const preview = await previewFilterPlugin(CYBERSECURE_PLUGIN);
+    const preview = await previewFilterPlugin(CYBERSECURE_PLUGIN, ENGLISH);
     expect(preview.rules).toEqual([{ ruleId: rule.id, notOffered: [], problems: [], entries: [] }]);
 
     const switched = await setFilterPlugin(CYBERSECURE_PLUGIN);
@@ -93,7 +94,7 @@ describe("switching the content filtering plugin", () => {
     const mixedPolicy = ours().find((policy) => policy.name === "FamilyFi Mixed")!;
     expect(ours()).toHaveLength(2);
 
-    const preview = await previewFilterPlugin(UNIFI_PLUGIN);
+    const preview = await previewFilterPlugin(UNIFI_PLUGIN, ENGLISH);
     const byRule = new Map(preview.rules.map((entry) => [entry.ruleId, entry]));
     expect(byRule.get(mixed.id)!.notOffered.map((item) => item.id)).toEqual(["GAMBLING"]);
     expect(byRule.get(mixed.id)!.entries.map((entry) => entry.change)).toEqual(["changed"]);
@@ -110,7 +111,7 @@ describe("switching the content filtering plugin", () => {
     expect(values.get(only.id)).toMatchObject({ GAMBLING: true });
 
     // The editor shows the kept pick apart, and a save from an app that sends it back still works.
-    const plan = await planRule({ id: mixed.id, name: "Mixed", groupIds: [groupId], mode: "always", filterValues: { FAMILY: true, GAMBLING: true } });
+    const plan = await planRule({ id: mixed.id, name: "Mixed", groupIds: [groupId], mode: "always", filterValues: { FAMILY: true, GAMBLING: true } }, ENGLISH);
     expect(plan.notOffered?.map((item) => item.id)).toEqual(["GAMBLING"]);
     expect(plan.offer.items.some((item) => item.id === "GAMBLING")).toBe(false);
     expect(plan.problems).toEqual([]);
@@ -126,7 +127,7 @@ describe("switching the content filtering plugin", () => {
     await updateRule(session, rule.id, { filterValues: { FAMILY: true, GAMBLING: true } });
     await runReconcileOnce();
     expect(ours()).toEqual([policy]);
-    expect((await syncStatus()).failingCount).toBeGreaterThan(0);
+    expect((await syncStatus({}, ENGLISH)).failingCount).toBeGreaterThan(0);
     const run = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } });
     expect(run).toMatchObject({ status: "partial", error: expect.stringContaining("GAMBLING needs CyberSecure") });
   });
@@ -179,11 +180,11 @@ describe("switching the content filtering plugin", () => {
     );
     const household = await prisma().household.findFirstOrThrow();
     await runCheckup(household, syncClient(household));
-    const leftovers = (await checkupState()).findings.find((finding) => finding.check === "leftover_policies")?.details.policies;
+    const leftovers = (await checkupState(ENGLISH)).findings.find((finding) => finding.check === "leftover_policies")?.details.policies;
     // The fixture gateway's own firewall leftover is listed too; only the content filters matter here.
     expect(leftovers?.filter((row) => row.name !== "FamilyFi Rogue Prefix")).toEqual([{ id: "old-filter", name: "FamilyFi Old filter", enabled: true, blocks: true, what: "categories", devices: 2, scheduled: false }]);
 
-    const result = await removeConfirmedLeftovers(["old-filter", own._id, "admin-filter"]);
+    const result = await removeConfirmedLeftovers(["old-filter", own._id, "admin-filter"], ENGLISH);
     expect(result.removed).toEqual(["old-filter"]);
     expect(result.skipped).toEqual([own._id, "admin-filter"]);
     expect(client.state.contentFilters.map((row) => row._id).sort()).toEqual(["admin-filter", own._id].sort());

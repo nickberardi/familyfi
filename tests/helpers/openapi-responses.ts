@@ -1,6 +1,7 @@
 /**
  * Checks a route handler's response against `openapi/familyfi.v1.yaml`: the status must
- * be documented for that path and method, and a JSON body must match its schema. The
+ * be documented for that path and method, a JSON body must match its schema, and a
+ * handler's language headers must be documented exactly where they are sent. The
  * integration config's `openapi-responses` plugin wraps every handler in `src/app/api`
  * with `checkedHandler`, so every response any integration test receives is checked —
  * familyfi-mobile generates its API types from this document, and a drifted field breaks it
@@ -14,7 +15,7 @@ import addFormats from "ajv-formats";
 import YAML from "yaml";
 
 type Operation = { responses?: Record<string, ResponseDoc> };
-type ResponseDoc = { $ref?: string; content?: Record<string, { schema?: unknown }> };
+type ResponseDoc = { $ref?: string; headers?: Record<string, unknown>; content?: Record<string, { schema?: unknown }> };
 
 const SPEC_ID = "familyfi-openapi";
 const spec = YAML.parse(readFileSync(path.resolve(__dirname, "../../openapi/familyfi.v1.yaml"), "utf8")) as {
@@ -67,6 +68,25 @@ export async function assertDocumentedResponse(method: string, pathTemplate: str
   }
 }
 
+/** What is wrong with an answer's language headers, given the headers the contract lists for it. Each is compared on its own. */
+export function languageHeaderProblems(documented: Record<string, unknown>, response: Response): string[] {
+  const headers = [
+    ["Content-Language", "Content-Language" in documented, response.headers.has("content-language")],
+    ["Vary: Accept-Language", "Vary" in documented, /\bAccept-Language\b/i.test(response.headers.get("vary") ?? "")],
+  ] as const;
+  return headers.filter(([, listed, sent]) => listed !== sent).map(([name, listed]) => `${name} is ${listed ? "documented but not sent" : "sent but not documented"}`);
+}
+
+/** Content-Language, and Accept-Language in Vary: documented where the handler sends them, and only there. */
+export function assertLanguageHeaders(method: string, pathTemplate: string, response: Response, request?: Request): void {
+  const documented = spec.paths[pathTemplate]?.[method.toLowerCase()]?.responses?.[String(response.status)];
+  const headers = (documented?.$ref ? lookup(documented.$ref) : documented)?.headers ?? {};
+  // Health's 200 sends them only with `gateway=true`, and its description says so.
+  const plainHealth = pathTemplate === "/api/v1/health" && response.status === 200 && (!request || new URL(request.url).searchParams.get("gateway") !== "true");
+  const problems = languageHeaderProblems(plainHealth ? {} : headers, response);
+  if (problems.length) throw new Error(`${method} ${pathTemplate} → ${response.status}: ${problems.join("; ")}.`);
+}
+
 /** A route handler that checks each response it returns before handing it back. */
 export function checkedHandler<Args extends unknown[]>(
   method: string,
@@ -76,6 +96,7 @@ export function checkedHandler<Args extends unknown[]>(
   return async (...args) => {
     const response = await handler(...args);
     await assertDocumentedResponse(method, pathTemplate, response);
+    assertLanguageHeaders(method, pathTemplate, response, args[0] instanceof Request ? args[0] : undefined);
     return response;
   };
 }
