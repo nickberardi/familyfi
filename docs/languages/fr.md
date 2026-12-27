@@ -196,7 +196,7 @@ These stand alone beside a name, so they never agree with it. Each is a noun, or
 | Unblock | Débloquer, débloqué, le déblocage. In a question or a notice about a name: lever le blocage | "Lever le blocage pour Emma ?" (Unblock Emma?), "Blocage levé pour Emma jusqu’à 20:00." (Emma unblocked until 8 PM.) | Never with a person as its object: "débloquer Emma" sounds like curing someone, and "Emma débloque" means she talks nonsense. "Lever le blocage" is right whether all internet or one rule was blocking. Not déverrouiller, which is unlocking a phone. |
 | Asked to unblock | demande un déblocage | "Emma demande un déblocage pour Télé pendant 30 minutes" (Emma asked to unblock TV for 30 minutes) | |
 | Pause | Mettre en pause, en pause, la pause | "Internet est en pause pour Emma" (Emma is paused) | "En pause" has one form for everyone. Not suspendre, which is lifting a rule for one group, below. Not "pauser". |
-| Unpause, asked to be unpaused | Mettre fin à la pause, demande la fin de la pause | "Emma demande la fin de la pause" (Emma asked to be unpaused) | To a child, say what works: "Internet est de retour." (Your internet is unpaused.), "Tes apps sont de retour." |
+| Unpause, asked to be unpaused | Mettre fin à la pause, demande la fin de la pause | "Emma demande la fin de la pause" (Emma asked to be unpaused), "Emma demande d’interrompre la pause pendant 30 minutes" (… for 30 minutes) | With a length, not "la fin de la pause pendant …": an end does not last. To a child, say what works: "Internet est de retour." (Your internet is unpaused.), "Tes apps sont de retour." |
 | Resume | Reprendre, la reprise. With a rule as object: Rétablir | "Rétablir les règles pour Emma" (Resume Emma) | "Reprendre" alone on a button. Not "Reprendre Emma", which is correcting or taking back a person. |
 | Allow | Autoriser, autorisé | "Autoriser 30 minutes" (Allow 30 minutes) | Apple's word. Not permettre. |
 | Allowance | l’exception | "pauses, exceptions et attribution des appareils" (pauses, allowances and device assignment) | Apple's word on an app request. Not l’autorisation, which is a phone's permission. |
@@ -209,7 +209,7 @@ These stand alone beside a name, so they never agree with it. Each is a noun, or
 | All internet | tout Internet | "Tout Internet · tous les appareils" (All internet · every device) | In a question or a sentence "Internet" alone is enough: "Bloquer Internet pour …". |
 | Everything else stays on | Le reste fonctionne. | "Bloque seulement cette catégorie. Le reste fonctionne." (Only this category. Everything else stays on.) | Not "reste allumé". |
 | No internet | Pas d’Internet | "Pas d’Internet de la journée" (No internet all day) | Not hors ligne for a person. A device can be hors ligne. |
-| On, off (a switch or a setting's value) | Oui, Non. With our noun: activé, désactivé | "La quarantaine est désactivée." (Quarantine is off.), "Activée · bloque en ce moment" (On · Blocking now, under a rule) | Apple writes "Non" for the value Off. Never "activé" where the noun is not known. |
+| On, off (a switch or a setting's value) | Oui, Non. With our noun: activé, désactivé | "La quarantaine est désactivée." (Quarantine is off.), "Activée · bloque en ce moment" (On · Blocking now, under a rule) | Apple writes "Non" for the value Off. Never "activé" where the noun is not known. Under "Internet", a rule that is off is "Libre": "Internet, Non" would say there is no internet. |
 | Turn on, turn off | activer, désactiver | "Active l’accès à distance." (Turn on remote access.) | Not allumer or éteindre, except a TV or another device itself. |
 | Ask, an ask | demander, la demande | "Emma demande plus de temps" (Emma asked for more time) | Present tense while it waits for an answer. A child's button is "Demander" with what for: "Demander plus de temps". |
 | Answer | répondre, la réponse | "Demande envoyée. En attente d’une réponse." (You asked. Waiting for an answer.) | |
@@ -297,6 +297,17 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Quick tunnel | Quick Tunnel | "via Quick Tunnel" (through Quick tunnel) | A Cloudflare product name. |
 | Watch (a network), manage (a network) | surveiller, gérer | "FamilyFi ne gère pas ce réseau" (this network isn't managed by FamilyFi) | Surveiller only for a network or devices, never for a child. |
 | UniFi policy | la politique UniFi. For a rule's own: l’entrée sur la passerelle | "Chaque créneau est une entrée sur ta passerelle." (Each window is a separate entry on your gateway.) | Not la stratégie, Microsoft's word. UniFi's French is to check. |
+| Hostname, reverse proxy, endpoint | le nom d’hôte, le proxy inverse, l’adresse | "Enregistrer l’adresse" (Save endpoint) | An endpoint is l’adresse, except in "Chemin introuvable", where it is a route. |
+| Self-signed, pinned (a certificate) | autosigné, épinglé | "Certificat épinglé" (Pinned certificate) | |
+| Fingerprint, pin (of a key or certificate) | l’empreinte | "Empreinte de la clé" (Key fingerprint) | |
+| Automatic, Advanced, My domain (ways home) | Cloudflare automatique, Cloudflare avancé, Mon domaine | "En ligne via Cloudflare automatique" (Connected through Cloudflare Automatic) | |
+| Team domain, AUD tag (Cloudflare Access) | le domaine d’équipe, la balise AUD | | |
+| Override (a DNS resolver) | le résolveur choisi | "Retirer ce résolveur" (Remove override) | Not le remplacement, which says nothing. |
+| Blocked upstream, test domain | Blocage en amont, le domaine de test | | |
+| iCloud Private Relay, private DNS | le Relais privé iCloud, le DNS privé | | Apple's and Google's own words. |
+| Smart-home devices | les appareils connectés de la maison | | Not la domotique, a specialist's word. |
+| Log (a server's) | le journal | "le journal du serveur" (the server log) | |
+| Updater (Watchtower), release notes | l’outil de mise à jour, les nouveautés | "Watchtower, l’outil de mise à jour" | |
 | Checkup | le Check-up | "Le Check-up a trouvé un problème" (Checkup found a problem) | Google uses Check-up too. Not Bilan, which sounds like a report on the child. |
 | Check (verb) | vérifier | "Vérifier" (Check now) | "Now" is left out on a button. |
 | Sync | la synchronisation, synchroniser | "Synchroniser" (Sync now) | |
@@ -316,6 +327,11 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | Connect (an agent, Home Assistant) | connecter | "Connecter un agent" (Connect an agent) | |
 | Revoke, unpair (a paired device) | dissocier | "Dissocier cet appareil ?" (Unpair this device?) | Not révoquer, except for an API key in UniFi. Not déconnecter, which is signing out. |
 | Revoked | Association supprimée | "Association supprimée le {{date}}" (Revoked …) | Not dissocié, which agrees. |
+| Single-use, one-time | à usage unique | "un code à usage unique" (a single-use code) | |
+| Scope, access (an agent's) | l’accès | "dans les limites de son accès" (within its scope) | |
+| Instance (a FamilyFi server) | le serveur | "Faire confiance à ce serveur" (Trust this instance) | |
+| Custom connector | le connecteur personnalisé | | |
+| Push relay | le relais push | "le relais push de FamilyFi" (FamilyFi's push relay) | |
 | Remove, delete | retirer, supprimer | "Supprimer la règle" (Delete rule) | Retirer takes something off a list. Supprimer destroys it. |
 | Login (an account) | le compte | "Créer un compte" (Create login) | Not l’identifiant or le login. A linked login is "le compte lié", since associé means paired. |
 | Sign in, sign out | se connecter, se déconnecter | "Se connecter" (Sign in) | Always with "se" for a person. |
@@ -346,15 +362,20 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | Alert | la notification | "Notifications" (Alerts) | Not l’alerte, which frightens. Apple and Google say notification. |
 | Screen Time | Temps d’écran, no article | "Autorise FamilyFi Me dans Temps d’écran." (Allow FamilyFi Me in Screen Time.) | Apple's own words. |
 | Always allowed, downtime, app limits | Toujours autorisées, Temps d’arrêt, Limites d’app | | Apple's own words. |
+| Always work (a child's list of apps) | Toujours utilisables | | Not Fonctionnent toujours, which is too long. |
+| System controls (Siri, Control Center) | les commandes système | | |
 | Shortcuts, Control Center | Raccourcis, Centre de contrôle | | Apple's own words. |
 | Phone, Messages, FaceTime and Maps | Téléphone, Messages, FaceTime et Plans | "Téléphone, Messages, FaceTime et Plans fonctionnent toujours." (… still work.) | Apple's own names. |
 | App | l’app, les apps | "Tes apps" (your apps) | Not l’application or l’appli. |
 | Passcode, Precise Location | le code, Position exacte | "Configure un code sur ton {{device}}." (Set a passcode for this …) | Apple's own words. |
 | Nearby devices (Android) | Appareils à proximité | "FamilyFi Me a besoin de l’autorisation « Appareils à proximité »." (needs Nearby devices) | Google's own words. |
-| Quick Settings, tile, Home screen (Android) | Réglages rapides, le bloc, l’écran d’accueil | "Ajouter aux Réglages rapides" (Add to Quick Settings) | Google's own words. Not la tuile. |
+| Quick Settings, tile, Home screen (Android) | Réglages rapides, le bloc, l’écran d’accueil | "Ajouter aux Réglages rapides" (Add to Quick Settings), "Bloquer" (Block, the name of a tile) | Google's own words. Not la tuile. |
 | Not blocked | Pas de blocage | "Pas de blocage jusqu’à 20:00" (Not blocked until …) | Not débloqué, which means it was blocked. |
 | Nothing planned | Rien de prévu | | |
 | Extra time (a child's) | le temps en plus | "Ton temps en plus se termine dans 5 minutes." (Your extra time ends in …) | |
+| Asks for more time (a list of them) | Demandes de temps en plus | | |
+| Starts in, ends in (a heads-up's title) | début dans, fin dans, after a colon | "Devoirs : début dans 10 minutes" (Homework starts in 10 minutes) | The colon keeps a rule's name from needing a gender or a plural. |
+| This is intended | C’est voulu | | |
 | Countdown | le compte à rebours | | |
 | Applying, applied, pending, partial, failed, superseded (a change) | Mise en place…, En place, En attente, En partie, Échec, Modification remplacée | | Not Appliqué or Remplacé alone, which agree. |
 | Problem, note (in Checkup) | le problème, la remarque | "2 remarques" (2 notes) | |
@@ -363,4 +384,5 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | Monogram | l’abréviation | "Abréviation, 4 caractères au plus" (Monogram, up to 4 characters) | Not le monogramme, which is embroidered. |
 | DNS resolver, certificate, token | le résolveur DNS, le certificat, le jeton | | |
 | Backup, export | la sauvegarde, l’export | "Exporter le foyer" (Export household) | |
+| Import, restore | importer, restaurer | "Importer un export" (Import an export) | |
 | Lock, unlock (a phone) | verrouiller, déverrouiller | "Déverrouille ton téléphone pour débloquer" (Unlock to unblock) | Only for a phone's screen. |

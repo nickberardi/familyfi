@@ -87,21 +87,24 @@ function errorsOf(page: Page): string[] {
 /** An entry's key drawn in place of its text, which is what a missing entry shows. */
 const KEY = new RegExp(`\\b(${[...WEB_AREAS, "errors", "phone", "watch", "siri", "me", "tv"].join("|")})\\.[a-z]\\w+`);
 
-// English as a reader sees it, so that wrong words fail here; German's own words may still change.
-const german = wordsFor("de-DE").t;
-const HEADINGS = {
-  "en-US": { family: "Family", rules: "Rules", settings: "Settings" },
-  "de-DE": { family: german("groups.pageFamily"), rules: german("rules.listTitle"), settings: german("settings.title") },
-};
+/** A browser in each translation. */
+const TRANSLATED = ["de-DE", "fr-FR", "es-ES", "it-IT"] as const;
 
-for (const locale of ["en-US", "de-DE"] as const)
+/** English as a reader sees it, so that wrong words fail here; a translation's own words may still change. */
+function headings(locale: string) {
+  if (locale === "en-US") return { family: "Family", rules: "Rules", settings: "Settings" };
+  const { t } = wordsFor(locale);
+  return { family: t("groups.pageFamily"), rules: t("rules.listTitle"), settings: t("settings.title") };
+}
+
+for (const locale of ["en-US", ...TRANSLATED])
   test.describe(`a ${locale} browser`, { tag: "@desktop" }, () => {
     test.use({ locale });
 
     test("draws Family, Rules, Settings and Setup as the server did, with no key in place of text", async ({ page }) => {
       const errors = errorsOf(page);
       await signIn(page);
-      const { family, rules, settings } = HEADINGS[locale];
+      const { family, rules, settings } = headings(locale);
       for (const [path, heading] of [["/family", family], ["/rules", rules], ["/settings", settings], ["/setup", /./]] as const) {
         await page.goto(path);
         await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
@@ -195,15 +198,15 @@ test("pages asked for at the same moment each keep their own language", { tag: "
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The English entries that say something else in German, as patterns: a value stands for any text on one line, which a stored technical error is not. */
-function englishOnly(): RegExp[] {
-  const [english, german] = [tableFor("en", WEB_AREAS), tableFor("de", WEB_AREAS)];
+/** The English entries that say something else in `locale`, as patterns: a value stands for any text on one line, which a stored technical error is not. */
+function englishOnly(locale: string): RegExp[] {
+  const [english, translated] = [tableFor("en", WEB_AREAS), tableFor(locale, WEB_AREAS)];
   // "Offline" is English for a window's start and German for a device's state; "{{name}} admin" leaves "Admin", the same in both.
-  const alsoGerman = new Set(Object.values(german).flatMap((entries) => Object.values(entries)));
+  const alsoTranslated = new Set(Object.values(translated).flatMap((entries) => Object.values(entries)));
   return Object.entries(english).flatMap(([area, entries]) =>
     Object.entries(entries).flatMap(([key, text]) => {
       const words = text.replace(/\{\{\w+\}\}/g, "");
-      if (text === german[area]?.[key] || alsoGerman.has(text) || alsoGerman.has(words.trim().replace(/^./, (first) => first.toUpperCase())) || !/[a-z]{3}/i.test(words)) return [];
+      if (text === translated[area]?.[key] || alsoTranslated.has(text) || alsoTranslated.has(words.trim().replace(/^./, (first) => first.toUpperCase())) || !/[a-z]{3}/i.test(words)) return [];
       return [new RegExp(`^${text.replace(/<\/?\w+>/g, "").split(/\{\{\w+\}\}/).map(literal).join(".+")}$`)];
     }),
   );
@@ -271,7 +274,7 @@ function faultsOf(page: Page, names: string[]): Promise<string[]> {
     while (walker.nextNode()) {
       const node = walker.currentNode as Text;
       if (node.parentElement!.closest("script, style, .ff-swagger, select")) continue;
-      for (const match of node.data.matchAll(/\d+ Geräte?|\p{L}{2,}|\d[\d:]*–[\d:]+/gu)) {
+      for (const match of node.data.matchAll(/\d+ (?:Geräte?|appareils?|dispositiv[oi]s?)(?!\p{L})|\p{L}{2,}|\d[\d:]*–[\d:]+/gu)) {
         const range = document.createRange();
         range.setStart(node, match.index);
         range.setEnd(node, match.index + match[0].length);
@@ -282,17 +285,21 @@ function faultsOf(page: Page, names: string[]): Promise<string[]> {
   }, names);
 }
 
-test.describe("a German page", () => {
-  test.use({ locale: "de-DE" });
+for (const locale of TRANSLATED) test.describe(`a ${locale} page`, () => {
+  test.use({ locale });
 
   test("shows no English of FamilyFi's own, on any page", { tag: "@desktop" }, async ({ page }) => {
     test.slow();
     await signIn(page);
     // Also the wordmark, whose "Fi" is an element of its own, and the name a rule with none yet has on the gateway.
-    const names = ["Family", "FamilyFi Untitled rule", "Untitled rule", ...(await householdNames(page))];
-    const english = englishOnly();
+    const household = await householdNames(page);
+    // A name after a word of the language's own ("Editar Gaming hours"), and minutes, which English shortens the same way.
+    const { t } = wordsFor(locale);
+    const told = household.flatMap((name) => [t("rules.editRule", { rule: name }), t("settings.checkupEditRule", { rule: name }), t("groups.editTitle", { name })]);
+    const names = [...told, t("settings.diagnosticsWindow", { minutes: 5 }), "Family", "FamilyFi Untitled rule", "Untitled rule", ...household];
+    const english = englishOnly(locale);
     // A name counts only between marks, as facts and lists are written, or before a time, so "TV" hides no "TV app" of FamilyFi's own.
-    const unnamed = (piece: string) => names.reduce((text, name) => text.replace(new RegExp(`(^|[·,:„“] ?)${literal(name)}(?=$| ?[·,:„“]| \\d)`, "g"), "$1…"), piece);
+    const unnamed = (piece: string) => names.reduce((text, name) => text.replace(new RegExp(`(^|[·,:„“”«][ \\u00A0]?)${literal(name)}(?=$|[ \\u00A0]?[·,:„“”»]| \\d)`, "g"), "$1…"), piece);
     const isEnglish = (text: string) => text !== "…" && english.some((pattern) => pattern.test(text));
     const found: Record<string, string[]> = {};
     for (const path of await everyPage(page)) {
@@ -310,7 +317,7 @@ test.describe("a German page", () => {
     await widen(page);
     const rail = page.locator("aside.ff-sidebar");
     const { left, right } = await rail.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
-    const { t } = wordsFor("de-DE");
+    const { t } = wordsFor(locale);
     // The foot is two lines: the version, then both links.
     for (const [first, last] of [[/^v\d/, /^v\d/], [t("shell.starUs"), t("shell.reportIssue")], [t("shell.tagline"), t("shell.tagline")]] as const) {
       const [start, end] = [await rail.getByText(first).boundingBox(), await rail.getByText(last).boundingBox()];
@@ -321,11 +328,11 @@ test.describe("a German page", () => {
     expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("installs FamilyFi with a German description", { tag: "@desktop" }, async ({ page }) => {
+  test("installs FamilyFi with its description in the language", { tag: "@desktop" }, async ({ page }) => {
     await page.goto("/login");
     const address = await page.locator('link[rel="manifest"]').getAttribute("href");
     const described = async (language: string) => (await (await page.request.get(address!, { headers: { "accept-language": language } })).json()).description;
-    expect(await described("de-DE")).toBe(wordsFor("de").t("shell.description"));
+    expect(await described(locale)).toBe(wordsFor(locale).t("shell.description"));
     expect(await described("en-US")).toBe("Family internet controls for a UniFi gateway");
   });
 
@@ -377,7 +384,7 @@ test.describe("a German page", () => {
         });
         await signIn(page);
         await open(page, "/sync");
-        await expect(page.getByTestId("sync-row-synced").getByText(wordsFor("de").t("settings.syncFailed"), { exact: true })).toBeVisible();
+        await expect(page.getByTestId("sync-row-synced").getByText(wordsFor(locale).t("settings.syncFailed"), { exact: true })).toBeVisible();
         await widen(page);
         expect(await faultsOf(page, [])).toEqual([]);
       });
@@ -387,7 +394,7 @@ test.describe("a German page", () => {
 for (const [locale, evening, hours] of [
   ["en-US", "8 PM–7 AM", ["12 AM", "6 AM", "Noon", "6 PM", "12 AM"]],
   ["en-GB", "20:00–07:00", ["00:00", "06:00", "12:00", "18:00", "00:00"]],
-  ["de-DE", "20:00–07:00", ["00:00", "06:00", "12:00", "18:00", "00:00"]],
+  ...TRANSLATED.map((locale) => [locale, "20:00–07:00", ["00:00", "06:00", "12:00", "18:00", "00:00"]] as const),
 ] as const)
   test.describe(`the clock of a ${locale} browser`, () => {
     test.use({ locale, viewport: { width: 390, height: 844 } });

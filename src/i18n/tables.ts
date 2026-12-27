@@ -19,6 +19,63 @@ import deTime from "./de/time.json";
 import deTv from "./de/tv.json";
 import deWaits from "./de/waits.json";
 import deWatch from "./de/watch.json";
+import frAlerts from "./fr/alerts.json";
+import frChild from "./fr/child.json";
+import frConnect from "./fr/connect.json";
+import frCountries from "./fr/countries.json";
+import frDevices from "./fr/devices.json";
+import frErrors from "./fr/errors.json";
+import frGroups from "./fr/groups.json";
+import frLengths from "./fr/lengths.json";
+import frMe from "./fr/me.json";
+import frPhone from "./fr/phone.json";
+import frRules from "./fr/rules.json";
+import frSettings from "./fr/settings.json";
+import frSetup from "./fr/setup.json";
+import frShell from "./fr/shell.json";
+import frSiri from "./fr/siri.json";
+import frTime from "./fr/time.json";
+import frTv from "./fr/tv.json";
+import frWaits from "./fr/waits.json";
+import frWatch from "./fr/watch.json";
+import esAlerts from "./es/alerts.json";
+import esChild from "./es/child.json";
+import esConnect from "./es/connect.json";
+import esCountries from "./es/countries.json";
+import esDevices from "./es/devices.json";
+import esErrors from "./es/errors.json";
+import esGroups from "./es/groups.json";
+import esLengths from "./es/lengths.json";
+import esMe from "./es/me.json";
+import esPhone from "./es/phone.json";
+import esRules from "./es/rules.json";
+import esSettings from "./es/settings.json";
+import esSetup from "./es/setup.json";
+import esShell from "./es/shell.json";
+import esSiri from "./es/siri.json";
+import esTime from "./es/time.json";
+import esTv from "./es/tv.json";
+import esWaits from "./es/waits.json";
+import esWatch from "./es/watch.json";
+import itAlerts from "./it/alerts.json";
+import itChild from "./it/child.json";
+import itConnect from "./it/connect.json";
+import itCountries from "./it/countries.json";
+import itDevices from "./it/devices.json";
+import itErrors from "./it/errors.json";
+import itGroups from "./it/groups.json";
+import itLengths from "./it/lengths.json";
+import itMe from "./it/me.json";
+import itPhone from "./it/phone.json";
+import itRules from "./it/rules.json";
+import itSettings from "./it/settings.json";
+import itSetup from "./it/setup.json";
+import itShell from "./it/shell.json";
+import itSiri from "./it/siri.json";
+import itTime from "./it/time.json";
+import itTv from "./it/tv.json";
+import itWaits from "./it/waits.json";
+import itWatch from "./it/watch.json";
 import { ENGLISH_TABLE } from "./english";
 import { layered } from "./layers";
 import { createWords, type Area, type Table, type Words } from "./words";
@@ -49,6 +106,69 @@ export const FILES: Record<string, Table> = {
     tv: deTv,
     waits: deWaits,
     watch: deWatch,
+  },
+  fr: {
+    alerts: frAlerts,
+    child: frChild,
+    connect: frConnect,
+    countries: frCountries,
+    devices: frDevices,
+    errors: frErrors,
+    groups: frGroups,
+    lengths: frLengths,
+    me: frMe,
+    phone: frPhone,
+    rules: frRules,
+    settings: frSettings,
+    setup: frSetup,
+    shell: frShell,
+    siri: frSiri,
+    time: frTime,
+    tv: frTv,
+    waits: frWaits,
+    watch: frWatch,
+  },
+  es: {
+    alerts: esAlerts,
+    child: esChild,
+    connect: esConnect,
+    countries: esCountries,
+    devices: esDevices,
+    errors: esErrors,
+    groups: esGroups,
+    lengths: esLengths,
+    me: esMe,
+    phone: esPhone,
+    rules: esRules,
+    settings: esSettings,
+    setup: esSetup,
+    shell: esShell,
+    siri: esSiri,
+    time: esTime,
+    tv: esTv,
+    waits: esWaits,
+    watch: esWatch,
+  },
+  it: {
+    alerts: itAlerts,
+    child: itChild,
+    connect: itConnect,
+    countries: itCountries,
+    devices: itDevices,
+    errors: itErrors,
+    groups: itGroups,
+    lengths: itLengths,
+    me: itMe,
+    phone: itPhone,
+    rules: itRules,
+    settings: itSettings,
+    setup: itSetup,
+    shell: itShell,
+    siri: itSiri,
+    time: itTime,
+    tv: itTv,
+    waits: itWaits,
+    watch: itWatch,
   },
 };
 

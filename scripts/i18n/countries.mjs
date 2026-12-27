@@ -18,6 +18,9 @@ const TEXT = path.resolve(import.meta.dirname, "../../src/i18n");
 /** Names people use, where Unicode's is the official one. */
 const SHORTER = {
   de: { BN: "Brunei", CI: "Elfenbeinküste", CV: "Kap Verde", HK: "Hongkong", MD: "Moldau", MO: "Macau", PS: "Palästinensische Gebiete" },
+  es: { CD: "RD Congo", CI: "Costa de Marfil", HK: "Hong Kong", MM: "Myanmar", MO: "Macao", PS: "Territorios Palestinos", RO: "Rumania", SA: "Arabia Saudita", UM: "Islas menores de EE. UU." },
+  fr: { HK: "Hong Kong", MM: "Birmanie", MO: "Macao", MU: "Île Maurice", VA: "Vatican", VN: "Vietnam" },
+  it: { CC: "Isole Cocos", CD: "Repubblica Democratica del Congo", CG: "Congo", HK: "Hong Kong", MM: "Myanmar", MO: "Macao" },
 };
 
 /** Every country's name in a language, by code, in the English file's order. */

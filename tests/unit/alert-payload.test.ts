@@ -59,7 +59,10 @@ describe("alert payload", () => {
       const opened = decryptAlert(key, vector.ciphertext);
       expect(opened, vector.name).toEqual(vector.envelope);
       expect(alertText(opened.k, opened.d, ENGLISH), vector.name).toEqual(vector.text);
-      expect(alertText(opened.k, opened.d, wordsFor("de", false)), vector.name).toEqual(vector.texts.de);
+      expect(Object.keys(vector.texts)).toEqual(["de", "fr", "es", "it"]);
+      for (const [language, text] of Object.entries(vector.texts)) {
+        expect(alertText(opened.k, opened.d, wordsFor(language, false)), `${vector.name}, ${language}`).toEqual(text);
+      }
     }
     expect(ALERT_KINDS.filter((kind) => !all.some((vector) => vector.envelope.k === kind))).toEqual([]);
   });

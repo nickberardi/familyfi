@@ -1,0 +1,16 @@
+{
+  "hours_one": "{{count}} heure",
+  "hours_many": "{{count}} d’heures",
+  "hours_other": "{{count}} heures",
+  "minutes_one": "{{count}} minute",
+  "minutes_many": "{{count}} de minutes",
+  "minutes_other": "{{count}} minutes",
+  "hoursAndMinutes": "{{hours}} {{minutes}}",
+  "moreHours_one": "{{count}} heure de plus",
+  "moreHours_many": "{{count}} d’heures de plus",
+  "moreHours_other": "{{count}} heures de plus",
+  "moreMinutes_one": "{{count}} minute de plus",
+  "moreMinutes_many": "{{count}} de minutes de plus",
+  "moreMinutes_other": "{{count}} minutes de plus",
+  "moreHoursAndMinutes": "{{hours}} {{minutes}} de plus"
+}

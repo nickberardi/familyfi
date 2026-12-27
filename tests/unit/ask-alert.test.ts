@@ -10,7 +10,10 @@ describe("a child's ask, held open on a parent's iPhone", () => {
   // The app restates askCard in Swift and replays these (familyfi-mobile tests/watch).
   it.each(vectors.cards)("$name", ({ data, timeZone, now, card, texts }) => {
     expect(askCard(data as Parameters<typeof askCard>[0], timeZone, new Date(now), ENGLISH)).toEqual(card);
-    expect(askCard(data as Parameters<typeof askCard>[0], timeZone, new Date(now), wordsFor("de", false))).toEqual(texts.de);
+    expect(Object.keys(texts)).toEqual(["de", "fr", "es", "it"]);
+    for (const [language, text] of Object.entries(texts)) {
+      expect(askCard(data as Parameters<typeof askCard>[0], timeZone, new Date(now), wordsFor(language, false)), language).toEqual(text);
+    }
   });
 
   it("counts a yes from the window's start, before it starts too", () => {

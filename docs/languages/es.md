@@ -64,7 +64,7 @@ unknown, so nothing in the sentence may agree with it.
 - **No él, ella, lo or la for a named person.** Repeat the name, or use "le", which serves one person of any gender: "Dale más tiempo".
   Where the name can be a group, "Las consolas" would need "dales", so write "Más tiempo para {{name}}".
   "Su" is fine for "their" when the name is in the same sentence.
-- Quote the name of a rule, a window or a profile in a sentence or a question: ¿Pausar “{{rule}}”? In a
+- Quote the name of a rule, a window or a profile in a sentence or a question: ¿Pausar la regla “{{rule}}”? In a
   status line, a menu, a button or a list it stands without quotes. People, groups and devices are never quoted.
 - `{{device}}` in "este {{device}}" (this device) is iPhone, iPad, teléfono or dispositivo. All are masculine, so
   write este, un, el, del, conectado. Never add a feminine noun to them, such as "la tableta" or "la computadora".
@@ -77,7 +77,7 @@ word stands alone. When our own noun is in the same line, it may agree: "Regla a
 
 | English | Spanish | In a longer line |
 | --- | --- | --- |
-| Blocked | Con bloqueo | "Bloqueo hasta las {{time}}" (blocked until …) |
+| Blocked | Con bloqueo | "Bloqueo hasta las {{time}}" (blocked until …). Under a small mark, one word: "Bloqueo" |
 | Unblocked, not blocked | Sin bloqueo | "Sin bloqueo hasta las {{time}}" |
 | Paused | En pausa | "En pausa hasta las {{time}}" |
 | Limited | Con límites | "Con límites: {{names}}" |
@@ -147,22 +147,25 @@ name comes, so **"y" or "o" never stands right before a placeholder that holds a
 | Allowance | el permiso | "Pausas, permisos y asignación de dispositivos" (pauses, allowances and device assignment) | Not la excepción. |
 | Allow | permitir | "Permitir 30 minutos" (allow 30 minutes) | Not autorizar, which sounds like an office. |
 | Lift (a rule, for a time), unblock a rule | levantar la regla. For the state: no se aplica | "Levantar la regla Hora de dormir" (Unblock Bedtime), "La regla “Hora de dormir” no se aplica a Sam hasta las 20:00." (Bedtime is unblocked for Sam until 8 PM.) | Always with "la regla": "Levantar Hora de dormir" alone sounds like getting up. Not "está levantada", which also says that somebody is out of bed. Say for whom or until when in a sentence. Not desbloquear, which would unblock the rule itself. Not quitar, which removes it. |
-| Put a rule back, block a rule again | volver a aplicar, se aplica otra vez | "“Hora de dormir” se aplica otra vez a Sam." (Bedtime blocked again for Sam.) | Not "volver a bloquear" with a rule, which blocks the rule. |
+| Put a rule back, block a rule again | volver a aplicar, se aplica otra vez | "La regla “Hora de dormir” se aplica otra vez a Sam." (Bedtime blocked again for Sam.) | Not "volver a bloquear" with a rule, which blocks the rule. |
 | A rule is off for now | no se aplica por ahora | "“Hora de dormir” no se aplica por ahora" | |
-| Time off a rule | tiempo sin | "Sam pide 30 minutos sin “Hora de dormir”" (asked for 30 minutes off Bedtime) | Not "30 minutos libres de". |
+| Time off a rule | tiempo sin | "Sam pide 30 minutos sin la regla “Hora de dormir”" (asked for 30 minutes off Bedtime) | Always with "la regla": "sin “Juegos”" sounds like no games. Not "30 minutos libres de". |
 | All internet | todo internet | "Todo internet · todos los dispositivos" (all internet, all devices) | Internet has no article and a small i. When it needs an adjective, it is masculine. With tu: "tu internet". |
 | No internet | sin internet | "Sin internet, según el horario" (no internet, on schedule) | Not sin conexión for a person. A device can be offline. |
 | Loses internet, gets it back | quedarse sin internet, volver a tener internet | "{{device}} se queda sin internet." (loses all internet) | |
 | On, off | A switch or value with no noun: Sí, No. With our noun it agrees: "Cuarentena activada". In a sentence: activar, desactivar | "Activa el acceso remoto." (Turn on remote access.) | Not encendido or apagado, which are for a device with power: "la TV está encendida". Not habilitar. On a page about one rule, "regla" is understood: "Activada · bloqueando ahora" (On · Blocking now). |
 | Ask, an ask | pedir, la petición | "Sam pide desbloquear YouTube durante 30 minutos" (asked to unblock YouTube for 30 minutes) | Not solicitar or la solicitud, which are for forms, and not el pedido, which is an order in a shop. Not preguntar, which is asking a question. |
 | Ask to unblock, ask for time (a child's buttons) | Pedir desbloqueo, Pedir tiempo, Pedir más tiempo | "Pídelo aquí y tus padres deciden." (Ask here and your parents decide.) | |
-| Yes (to an ask) | sí, decir que sí | "Con un sí, “{{rule}}” no se aplica a {{thing}} hasta las {{time}}." (Yes lifts … on … until ….) | Not aprobar. |
+| Yes (to an ask) | sí, decir que sí | "Con un sí, la regla “{{rule}}” no se aplica a {{thing}} hasta las {{time}}." (Yes lifts … on … until ….) | Not aprobar. |
 | Answer | responder, la respuesta | "Esperando respuesta" (waiting for an answer) | Not contestar, which is for a call. |
 | More time | más tiempo | "Más tiempo" | Not tiempo extra as a button, Google's name for a different thing. It is fine for "your extra time ends": "Tu tiempo extra termina en 5 minutos". |
 | Not now | Ahora no | "Ahora no" | Not rechazar or denegar, which sound hard on a child. |
 | Not this time | Esta vez no | "Mamá dice que esta vez no" (Mum says not this time) | |
 | For…, until… | Durante…, Hasta… | "Hasta que desbloquees" (until you unblock), "Hasta que yo lo desbloquee" (until I unblock) | Keep "yo": without it, the choice reads as until he or she unblocks it. |
 | Heads-up | el aviso | "Aviso antes de un bloqueo" (heads-up before a block) | Not la advertencia, which sounds like a threat. |
+| Extend, keep … longer | alargar | "¿Alargar la pausa de “Tarea”?" (Keep Homework paused longer?) | Not extender. |
+| Unfiltered | sin filtros | "En línea y sin filtros" | |
+| Block, Unblock or Resume a named group, in a menu | Bloquear para, Desbloquear para, Reanudar para | "Desbloquear para Sam" (Unblock Sam) | The group is never the object. |
 
 To Siri people say "en FamilyFi" (in FamilyFi). A group's phrases name internet or its rules, and a rule's say "la regla" first, so a
 group and a rule of the same name never share one.
@@ -182,11 +185,12 @@ group and a rule of the same name never share one.
 | Get around (a rule) | saltarse | "Un dispositivo con otro servidor DNS puede saltarse esta entrada." (… can get around that entry.) | Not evadir or eludir, which are for the law. |
 | Social media, gaming, messaging | Redes sociales, Juegos, Mensajería | "Solo juegos" (gaming only) | Not Social or Gaming. Not Mensajes, the name of Apple's and Google's own app, which can keep working while the category is blocked. |
 | Video | Video | "Video" | Spain: Vídeo. |
-| Adult (the category) | Contenido +18. In a sentence: contenido para adultos | "Contenido +18 · Con bloqueo" (adult, blocked) | Not Erotismo, which sounds like a genre on offer and is too mild for pornography. Not "Para adultos" or "Adultos", which is the people: "Adultos · Con bloqueo" would block the parents. |
+| Adult (the category) | Contenido +18. In a sentence: contenido para adultos | "Contenido +18 · Bloqueo" (adult, blocked) | Not Erotismo, which sounds like a genre on offer and is too mild for pornography. Not "Para adultos" or "Adultos", which is the people: "Adultos · Con bloqueo" would block the parents. |
 | Gambling | Apuestas | "Apuestas" | Not Juegos de azar, which is long and looks like Juegos. |
 | Dating, AI | Citas, IA | | |
 | Quarantine (the built-in rule) | la cuarentena, as a name Cuarentena | "¿Activar la cuarentena?" (Turn on Quarantine?) | |
 | Lock DNS (the built-in rule) | Protección de DNS | "Protección de DNS" (DNS protection) | Not "Bloquear DNS", which reads as blocking DNS itself. The rule keeps devices on the home's own DNS. |
+| Built-in | de FamilyFi | "“Cuarentena” es una regla de FamilyFi" (Quarantine is built in) | Not integrada. |
 | Block countries (the built-in rule) | Bloquear países | "Bloquear países" | |
 | Bedtime | Hora de dormir | "Hora de dormir" | Not Tiempo de descanso or Tiempo de inactividad, the names of features by Google and (unconfirmed) Apple. |
 | Children's bedtime, teens' bedtime | Hora de dormir de los niños, Hora de dormir de los adolescentes | | |
@@ -257,6 +261,12 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | DNS resolver, DNS server | el servidor DNS | "el servidor DNS del hogar" (the household's DNS resolver) | Not "el resolver" or "resolutor". |
 | Wired, wireless | Por cable, Por Wi-Fi | "Por cable · Sala" (wired, Sala) | Not cableado or inalámbrico, which would agree with a name. |
 | Trust (a server, a certificate) | confiar en | "Confiar en este servidor" (trust this instance) | |
+| Fingerprint, pinned certificate | la huella, el certificado fijado | "Fijar este certificado" (pin this certificate) | |
+| DNS-over-HTTPS endpoint, DoH override | la dirección DNS-over-HTTPS, el servidor propio | "Quitar servidor propio" (remove override) | Not la anulación. |
+| DNS lookups | las consultas DNS | "tu gateway no ve esas consultas" (your gateway doesn't see those lookups) | |
+| Tunnel, hostname, token | el túnel, el nombre de host, el token | "Nombre de host" (hostname) | |
+| Cloudflare Automatic, Advanced, My domain | Cloudflare automático, Cloudflare avanzado, Mi dominio | "Conexión por Cloudflare automático" | |
+| Computer FamilyFi runs on, FamilyFi host | la computadora donde funciona FamilyFi | | Not el anfitrión. |
 
 UniFi's menu paths stay in English ("UniFi Network → Settings → WiFi"), since their Spanish names have not
 been checked on a console set to Spanish. Apple's and Google's menus use the names on a phone in Spanish.
@@ -269,7 +279,7 @@ been checked on a console set to Spanish. Apple's and Google's menus use the nam
 | Pairing code | el código de vinculación | "Mostrar código de vinculación" (show pairing code) | |
 | Connect (an agent, Home Assistant) | conectar | "Conectar un agente" (connect an agent) | |
 | Revoke, unpair (a paired device) | desvincular | "¿Desvincular {{name}}?" (Revoke …?) | Not cerrar sesión, which is signing out. An API key in UniFi is "revocar". |
-| Remove, delete | quitar, eliminar | "Eliminar regla" (delete rule) | Quitar takes something off a list. Eliminar destroys it. Not borrar, which is Clear: "Borrar" empties a field or a choice. |
+| Remove, delete | quitar, eliminar | "Eliminar regla" (delete rule) | Quitar takes something off a list. Eliminar destroys it. Not borrar, which is Clear: "Borrar" empties a field or a choice. For ticked devices, "Quitar selección" (clear), as Borrar would seem to delete them. Never eliminar with a person's name: "¿Eliminar el grupo {{name}}?" (delete …?). |
 | Login (an account) | la cuenta | "Crear cuenta" (create login) | Not el login. A linked login is "la cuenta de {{name}}", not "vinculada", which is for devices. |
 | Sign in, sign out | iniciar sesión, cerrar sesión | "Iniciar sesión" (sign in) | Not entrar, acceder or ingresar. "Signed out" is "Sesión cerrada". |
 | Signed in as, acts as | Sesión iniciada como, actúa en nombre de | "Sesión iniciada como Sam" | |
@@ -281,6 +291,11 @@ been checked on a console set to Spanish. Apple's and Google's menus use the nam
 | Claude | Claude | | Not claude.ai. |
 | Source-available | Código fuente disponible | | Not código abierto, which it is not. |
 | Rules only, read only, full access | Solo reglas, Solo lectura, Acceso completo | | |
+| Asks only | Solo peticiones | | |
+| Apple Watch paired with its iPhone | enlazado | "el Watch enlazado" (the paired Watch) | Only for Apple's own pairing. FamilyFi's is vincular. |
+| Single-use (code) | de un solo uso | | |
+| Linked login | la cuenta asociada | "Si hay una cuenta asociada, se queda." (A linked login stays.) | |
+| Not theirs (a device) | No le pertenece | | |
 
 ## Everywhere
 
@@ -303,9 +318,11 @@ been checked on a console set to Spanish. Apple's and Google's menus use the nam
 | Try again | On a button Reintentar. In a sentence: Inténtalo de nuevo | "Inténtalo de nuevo en un minuto." (Try again in a minute.) | |
 | Something went wrong, couldn't … | Algo salió mal, No se pudo … | "No se pudo guardar." (Couldn't save.) | Not "Ups" or "Error al guardar". |
 | Alert, notification | la notificación | "Notificaciones" (alerts) | Apple's and Google's word. Not la alerta, which frightens, and not el aviso, which is the heads-up. |
+| Push relay | el servicio de envío de FamilyFi | | Not el relé. |
+| e.g. | Por ejemplo, … | "Por ejemplo, Consolas" (e.g. Consoles) | Not "p. ej.". |
 | App, website | la app, el sitio web | "Apps y sitios web" (apps and websites) | Not aplicación. |
 | Profile | el perfil | "Perfil nuevo" (new profile) | |
-| Update, version, release | actualizar, la actualización, la versión | "Actualización disponible" (update available) | |
+| Update, version, release | actualizar, la actualización, la versión | "Hay una actualización" (there is an update) | |
 | Screen Time | Tiempo en pantalla | "Tiempo en pantalla" | Apple's own words. Spain: Tiempo de uso. |
 | Always allowed (Screen Time) | Siempre permitidas | | Apple's own words in Latin America. It agrees with "apps". |
 | Shortcuts, Control Center | Atajos, centro de control | | Apple's own words. Android's shortcuts are "accesos directos". |
