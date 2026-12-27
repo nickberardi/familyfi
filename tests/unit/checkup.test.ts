@@ -441,7 +441,7 @@ describe("network checkup", () => {
     expect(recommendedRules(rules).map((rule) => rule.id)).toEqual(["quarantine", "dns", "countries"]);
     expect(recommendedRules(rules).map((rule) => protectionTitle(rule, ENGLISH))).toEqual(["Quarantine", "Lock DNS", "Block countries"]);
     const people = { scope: "group" as const, networkIds: [] };
-    expect(protectionLine({ ...people, builtIn: "dns", countries: [], groupIds: [] }, groups, undefined, ENGLISH)).toBe("Keeps every person off other DNS servers");
+    expect(protectionLine({ ...people, builtIn: "dns", countries: [], groupIds: [] }, groups, undefined, ENGLISH)).toBe("Keeps everyone off other DNS servers");
     expect(protectionLine({ ...people, builtIn: "dns", countries: [], groupIds: ["g1"] }, groups, undefined, ENGLISH)).toBe("Keeps Mia off other DNS servers");
     expect(protectionLine({ ...people, builtIn: "countries", countries: ["KP"], groupIds: ["g1", "g2"] }, groups, undefined, ENGLISH)).toBe("Blocks North Korea for every group");
     const networks = [{ id: "n1", name: "Kids Wi-Fi" }];

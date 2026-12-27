@@ -1,7 +1,7 @@
 {
   "blocked": "Questa TV è bloccata",
   "open": "Puoi guardare la TV",
-  "openDetail": "Buon divertimento!",
+  "openDetail": "Buon divertimento.",
   "until": "Fino alle {{time}}.",
   "noEnd": "Senza orario di fine.",
   "setByParents": "Questo orario lo hanno deciso i tuoi genitori. Non puoi chiedere di cambiarlo.",
@@ -31,7 +31,7 @@
   "leftHoursAndMinutes": "Ancora [{{hours}}] h [{{minutes}}] min",
   "pairTitle": "Configura FamilyFi Me su questa TV",
   "pairBody": "Apri FamilyFi sul telefono, vai a “Abbina FamilyFi Me” e scegli “Abbina una TV”. Poi scansiona questo codice o scrivi le lettere.",
-  "pairNote": "Il codice funziona una volta sola e scade dopo 10 minuti.",
+  "pairNote": "Funziona una volta sola e scade dopo 10 minuti.",
   "pairScan": "Scansiona con FamilyFi",
   "pairNewCode": "Arriva un codice…",
   "pairOffline": "Ora non è possibile avere un codice. Controlla che questa TV sia online.",

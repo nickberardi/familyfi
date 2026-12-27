@@ -325,7 +325,7 @@ for (const locale of TRANSLATED) test.describe(`a ${locale} page`, () => {
       expect(Math.min(start!.x - left, right - end!.x - end!.width)).toBeGreaterThanOrEqual(8);
       expect(start!.y).toBe(end!.y);
     }
-    const name = rail.getByTestId("account-card").getByText("Recovery admin");
+    const name = rail.getByTestId("account-card").getByText("Built-in admin");
     expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   });
 

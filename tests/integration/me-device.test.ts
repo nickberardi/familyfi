@@ -218,7 +218,7 @@ describe("FamilyFi Me on a child's phone", () => {
     const group = await childGroup();
     const recovery = await prisma().account.findUniqueOrThrow({ where: { username: "admin" } });
     await prisma().rule.create({
-      data: { name: "Emma paused", kind: RuleKind.internet, mode: RuleMode.always, systemGroupId: group.id, enabled: true, blockedByAccountId: recovery.id, blockedByName: "Recovery admin", groups: { create: { groupId: group.id } } },
+      data: { name: "Emma paused", kind: RuleKind.internet, mode: RuleMode.always, systemGroupId: group.id, enabled: true, blockedByAccountId: recovery.id, blockedByName: "Built-in admin", groups: { create: { groupId: group.id } } },
     });
     const claim = await pairMe(admin, group.id);
     const day = await childDay(claim.token, group.id);
@@ -237,7 +237,7 @@ describe("FamilyFi Me on a child's phone", () => {
         name: "Bedtime",
         kind: RuleKind.internet,
         mode: RuleMode.always,
-        groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: new Date(Date.now() + 60 * 60_000), pauseKind: "allow", pausedByAccountId: recovery.id, pausedByName: "Recovery admin" } },
+        groups: { create: { groupId: group.id, pauseActive: true, pauseUntil: new Date(Date.now() + 60 * 60_000), pauseKind: "allow", pausedByAccountId: recovery.id, pausedByName: "Built-in admin" } },
       },
     });
     const claim = await pairMe(admin, group.id);

@@ -46,7 +46,7 @@ Type the characters themselves, not a code. In this file they are already in the
 - No space before the colon of a time, an address or a port: 20:00, http://app:7002.
 - Quote with « and ». A quote inside a quote takes “ and ”. The apostrophe is ’ (U+2019), never '.
 - The ellipsis is the one character … and touches the word before it.
-- Voice.md has no exclamation marks, so ! appears only where the English has one: "Amuse-toi bien !" (Have fun!)
+- Voice.md has no exclamation marks, so ! appears only where the English has one. Today no entry does: "Amuse-toi bien." (Have fun.)
 - A decimal takes a comma: 2,4. A version keeps its points: 2.4.0.
 
 ### Names
@@ -264,8 +264,8 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Group (either kind) | le groupe | "Tous les groupes" (all groups) | |
 | Household | le foyer | "Ton foyer est prêt." (Your household is ready.) | Netflix says foyer in France and in Canada. Google Home says maison, which is a house here. Not le ménage, which is also housework. |
 | Your child, your kids | ton enfant, tes enfants | "Ton enfant demande plus de temps" (Your child asked for more time) | Not l’utilisateur. |
-| Family member, your family | le membre de la famille, ta famille | "Nouveau membre de la famille" (new family member) | |
-| Person | la personne | "Nouvelle personne" (New person) | Always feminine, whoever it is. |
+| Family member, your family | le membre de la famille, ta famille | "Nouveau membre" (Add a family member), "Ajouter le membre" (Add family member) | "De la famille" is left out of a title, a menu or a button, where the page already says it. Keep it in a sentence. |
+| Person | la personne | "la personne qui le connecte" (whoever connects it) | Always feminine, whoever it is. For someone in the family group, write le membre de la famille. |
 | Child, teen, adult (roles) | Enfant, Ado, Adulte | "Ado · 2 appareils" (Teen · 2 devices) | One form each. Not Adolescent, which has two. |
 | A parent (said to a child) | tes parents, un parent | "Demande ici, et tes parents décident." (Ask here and your parents decide.) | |
 | Device | l’appareil | "3 appareils" (3 devices) | Not le dispositif or le périphérique. |
@@ -297,7 +297,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Quick tunnel | Quick Tunnel | "via Quick Tunnel" (through Quick tunnel) | A Cloudflare product name. |
 | Watch (a network), manage (a network) | surveiller, gérer | "FamilyFi ne gère pas ce réseau" (this network isn't managed by FamilyFi) | Surveiller only for a network or devices, never for a child. |
 | UniFi policy | la politique UniFi. For a rule's own: l’entrée sur la passerelle | "Chaque créneau est une entrée sur ta passerelle." (Each window is a separate entry on your gateway.) | Not la stratégie, Microsoft's word. UniFi's French is to check. |
-| Hostname, reverse proxy, endpoint | le nom d’hôte, le proxy inverse, l’adresse | "Enregistrer l’adresse" (Save endpoint) | An endpoint is l’adresse, except in "Chemin introuvable", where it is a route. |
+| Hostname, reverse proxy, endpoint | le nom d’hôte, le proxy inverse, l’adresse | "Enregistrer l’adresse" (Save endpoint) | |
 | Self-signed, pinned (a certificate) | autosigné, épinglé | "Certificat épinglé" (Pinned certificate) | |
 | Fingerprint, pin (of a key or certificate) | l’empreinte | "Empreinte de la clé" (Key fingerprint) | |
 | Automatic, Advanced, My domain (ways home) | Cloudflare automatique, Cloudflare avancé, Mon domaine | "En ligne via Cloudflare automatique" (Connected through Cloudflare Automatic) | |
@@ -326,10 +326,10 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | Set up | configurer, la configuration | "Configurer FamilyFi Me" (Set up FamilyFi Me) | Not paramétrer. |
 | Connect (an agent, Home Assistant) | connecter | "Connecter un agent" (Connect an agent) | |
 | Revoke, unpair (a paired device) | dissocier | "Dissocier cet appareil ?" (Unpair this device?) | Not révoquer, except for an API key in UniFi. Not déconnecter, which is signing out. |
-| Revoked | Association supprimée | "Association supprimée le {{date}}" (Revoked …) | Not dissocié, which agrees. |
+| Revoked | Association supprimée | "Association supprimée le {{date}}" (Revoked …), "Afficher les associations supprimées" (Show revoked) | Not dissocié, which agrees, and "les dissociés" alone reads as people. |
 | Single-use, one-time | à usage unique | "un code à usage unique" (a single-use code) | |
 | Scope, access (an agent's) | l’accès | "dans les limites de son accès" (within its scope) | |
-| Instance (a FamilyFi server) | le serveur | "Faire confiance à ce serveur" (Trust this instance) | |
+| Instance (a FamilyFi server) | le serveur | "Faire confiance à ce serveur" (Trust this FamilyFi) | |
 | Custom connector | le connecteur personnalisé | | |
 | Push relay | le relais push | "le relais push de FamilyFi" (FamilyFi's push relay) | |
 | Remove, delete | retirer, supprimer | "Supprimer la règle" (Delete rule) | Retirer takes something off a list. Supprimer destroys it. |
@@ -337,7 +337,8 @@ on a console set to French. Apple's and Google's menus use the names on a French
 | Sign in, sign out | se connecter, se déconnecter | "Se connecter" (Sign in) | Always with "se" for a person. |
 | Signed in, signed out | la session est ouverte, fermée | "Session fermée" (Signed out) | Not connecté, which agrees and also means online. |
 | Username, password | le nom d’utilisateur, le mot de passe | | |
-| Admin, administrator, recovery admin | l’admin, l’admin de secours | "Retirer le rôle d’admin ?" (Turn off admin?) | Not administrateur, which has a gender. |
+| Admin, administrator | l’admin | "Retirer le rôle d’admin ?" (Turn off admin?) | Not administrateur, which has a gender. |
+| Built-in admin | l’admin intégré | "Admin intégré" | One name for this account everywhere, as in English. Not l’admin de secours or le compte de secours, its old names. |
 | AI assistant (Claude, ChatGPT) | l’assistant IA | "Assistants IA" (AI assistants) | Not l’IA alone, and not bot. |
 | AI agent (Claude Code, Codex) | l’agent IA | "Associer un agent" (Pair Agent) | |
 | Claude | Claude | | Not claude.ai. |

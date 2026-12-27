@@ -43,7 +43,7 @@ describe("confirming a household", () => {
         title: "Verified household",
         rows: [
           { id: "household", label: "Household", value: "A household", mono: false },
-          { id: "instance", label: "Instance", value: "ff_home", mono: true },
+          { id: "instance", label: "Server", value: "ff_home", mono: true },
           { id: "key-fingerprint", label: "Key fingerprint", value: FINGERPRINT, mono: true },
           { id: "certificate", label: "Certificate", value: PIN, mono: true },
         ],
@@ -55,7 +55,7 @@ describe("confirming a household", () => {
 
   it("shows no certificate for a system-trusted route, and says ordinary HTTPS validation applies", () => {
     const system = { ...route, transport: "cloudflare" as const, trustMode: "system" as const, spkiSha256: null };
-    expect(pendingHouseholdSections(pending(system), ENGLISH)[1]!.rows.map((row) => row.label)).toEqual(["Household", "Instance", "Key fingerprint"]);
+    expect(pendingHouseholdSections(pending(system), ENGLISH)[1]!.rows.map((row) => row.label)).toEqual(["Household", "Server", "Key fingerprint"]);
     expect(pendingHouseholdNote(pending(system), ENGLISH)).toMatch(/passed HTTPS validation/);
     expect(trustExplanation(pending(system), ENGLISH)).toMatch(/^This route uses ordinary HTTPS validation\./);
   });

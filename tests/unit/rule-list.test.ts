@@ -111,8 +111,8 @@ describe("the Rules list", () => {
     expect(ruleMarkSpec(rule({ builtIn: "countries" }))).toEqual({ icon: "globe-hemisphere-west" });
   });
 
-  it("says Quarantine is Enforced, as Devices does, and every other rule On", () => {
-    expect(ruleToggleLabels({ builtIn: "quarantine" }, ENGLISH)).toEqual({ onLabel: "Enforced", offLabel: "Off" });
+  it("says Quarantine is On in the word Devices uses, which other languages inflect", () => {
+    expect(ruleToggleLabels({ builtIn: "quarantine" }, ENGLISH)).toEqual({ onLabel: "On", offLabel: "Off" });
     expect(ruleToggleLabels({ builtIn: "dns" }, ENGLISH)).toEqual({});
     expect(ruleToggleLabels({}, ENGLISH)).toEqual({});
   });

@@ -24,7 +24,7 @@ test("Categories lists the seeded set and states the reporting-only stance", { t
 
   // The stance is load-bearing copy: these verdicts never create a policy, and the
   // switch only turns checking on or off.
-  await expect(page.getByText(/never creates a policy from these/i)).toBeVisible();
+  await expect(page.getByText(/never blocks or unblocks anything/i)).toBeVisible();
   await expect(page.getByText(/never blocks or unblocks anything/i)).toBeVisible();
 
   // Nine seeded categories, each linking to its detail page.

@@ -35,10 +35,10 @@
   <string name="familyfi_alerts_askUnblockFor">%1$s asked to unblock %2$s for %3$s</string>
   <string name="familyfi_alerts_askUnblockUnnamed">Your child asked to unblock %1$s</string>
   <string name="familyfi_alerts_askUnblockUnnamedFor">Your child asked to unblock %1$s for %2$s</string>
-  <string name="familyfi_alerts_askUnpause">%1$s asked to be unpaused</string>
-  <string name="familyfi_alerts_askUnpauseFor">%1$s asked to be unpaused for %2$s</string>
-  <string name="familyfi_alerts_askUnpauseUnnamed">Your child asked to be unpaused</string>
-  <string name="familyfi_alerts_askUnpauseUnnamedFor">Your child asked to be unpaused for %1$s</string>
+  <string name="familyfi_alerts_askUnpause">%1$s asked to be unblocked</string>
+  <string name="familyfi_alerts_askUnpauseFor">%1$s asked to be unblocked for %2$s</string>
+  <string name="familyfi_alerts_askUnpauseUnnamed">Your child asked to be unblocked</string>
+  <string name="familyfi_alerts_askUnpauseUnnamedFor">Your child asked to be unblocked for %1$s</string>
   <string name="familyfi_alerts_askMore">%1$s asked for more time</string>
   <string name="familyfi_alerts_askMoreOn">%1$s asked for more time on %2$s</string>
   <string name="familyfi_alerts_askMoreUnnamed">Your child asked for more time</string>
@@ -128,8 +128,8 @@
   <string name="familyfi_alerts_cardFailed">Couldn\'t answer from the alert</string>
   <string name="familyfi_alerts_cardAllow">Allow %1$s</string>
   <string name="familyfi_alerts_cardBlocked">%1$s is blocked</string>
-  <string name="familyfi_alerts_cardPausedNamed">%1$s is paused</string>
-  <string name="familyfi_alerts_cardPaused">Paused</string>
+  <string name="familyfi_alerts_cardPausedNamed">%1$s is blocked</string>
+  <string name="familyfi_alerts_cardPaused">Blocked</string>
   <string name="familyfi_alerts_cardStarts">%1$s starts at %2$s</string>
   <string name="familyfi_alerts_cardStarted">%1$s started at %2$s</string>
   <string name="familyfi_alerts_cardMoreTime">More time</string>
@@ -138,9 +138,9 @@
   <string name="familyfi_alerts_cardAskedMoreTime">more time</string>
   <string name="familyfi_alerts_cardAskedLength">for %1$s</string>
   <string name="familyfi_alerts_cardYesUnblocks">Yes unblocks %1$s for %2$s.</string>
-  <string name="familyfi_alerts_cardYesUnpauses">Yes unpauses %1$s for %2$s.</string>
-  <string name="familyfi_alerts_cardYesUnpausesUnnamed">Yes unpauses your child for %1$s.</string>
-  <string name="familyfi_alerts_cardYesLifts">Yes lifts %1$s on %2$s until %3$s.</string>
+  <string name="familyfi_alerts_cardYesUnpauses">Yes unblocks %1$s for %2$s.</string>
+  <string name="familyfi_alerts_cardYesUnpausesUnnamed">Yes unblocks your child for %1$s.</string>
+  <string name="familyfi_alerts_cardYesLifts">Yes lifts all of %1$s on %2$s until %3$s.</string>
   <string name="familyfi_alerts_cardYesGives">Yes gives %1$s until %2$s.</string>
   <string name="familyfi_alerts_cardYesGivesUnnamed">Yes gives your child until %1$s.</string>
 </resources>

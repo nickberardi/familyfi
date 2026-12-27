@@ -31,11 +31,11 @@
   "leftHoursAndMinutes": "Quedan [{{hours}}] h [{{minutes}}] min",
   "pairTitle": "Configurar FamilyFi Me en esta TV",
   "pairBody": "Abre FamilyFi en tu teléfono, ve a “Vincular FamilyFi Me”, elige “Vincular una TV” y escanea este código o escribe las letras.",
-  "pairNote": "El código funciona una sola vez y expira en 10 minutos.",
+  "pairNote": "Funciona una sola vez y expira en 10 minutos.",
   "pairScan": "Escanea con FamilyFi",
   "pairNewCode": "Obteniendo un código…",
   "pairOffline": "No se puede obtener un código ahora. Revisa que esta TV esté en línea.",
   "pairLocalNetwork": "FamilyFi Me necesita “Dispositivos cercanos” para conectar con FamilyFi en el Wi-Fi de tu casa. Permítelo para FamilyFi Me en la Configuración de esta TV.",
-  "pairFailed": "No funcionó. Aquí tienes un código nuevo para intentarlo de nuevo.",
+  "pairFailed": "No funcionó. Aquí tienes un código nuevo para probar otra vez.",
   "unreachableBody": "Tus reglas aparecen aquí cuando esta TV puede conectar con el FamilyFi de tu familia. Inténtalo de nuevo en casa."
 }

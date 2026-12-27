@@ -33,7 +33,7 @@
   "dayOff": "{{day}}, no",
   "deviceMenuDetails": "Vedi dettagli",
   "deviceMenuMove": "Sposta in un gruppo",
-  "menuNewPerson": "Nuova persona…",
+  "menuNewPerson": "Aggiungi una persona…",
   "menuNewGroup": "Nuovo gruppo…",
   "menuFindDevice": "Trova un dispositivo",
   "menuRefresh": "Aggiorna",
@@ -43,6 +43,6 @@
   "crashBody": "C’è stato un problema in questa schermata. Le regole e le pause di casa tua non sono cambiate.",
   "crashShare": "Condividi i dettagli",
   "crashNoticeTitle": "FamilyFi si è chiuso all’improvviso",
-  "crashNoticeBody": "Le regole e le pause di casa tua non sono cambiate. Se condividi i dettagli, ci aiuti a risolvere il problema.",
+  "crashNoticeBody": "Le regole e le pause di casa tua non sono cambiate. Se condividi i dettagli, aiuti a risolvere il problema.",
   "crashNoticeOk": "OK"
 }

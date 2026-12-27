@@ -18,7 +18,7 @@
   "cardOpenHint": "Ouvre la carte",
   "cardCloseHint": "Ferme la carte",
   "groupGone": "Ce groupe ne fait plus partie du foyer.",
-  "personGone": "Cette personne ne fait plus partie du foyer.",
+  "personGone": "Ce membre de la famille ne fait plus partie du foyer.",
   "ruleGone": "Cette règle ne fait plus partie du foyer.",
   "ruleOrGroupGone": "Cette règle ou ce groupe n’existe plus.",
   "askGone": "Cette demande a déjà reçu une réponse ou n’attend plus.",
@@ -33,7 +33,7 @@
   "dayOff": "{{day}} : non",
   "deviceMenuDetails": "Voir les détails",
   "deviceMenuMove": "Mettre dans un groupe",
-  "menuNewPerson": "Nouvelle personne…",
+  "menuNewPerson": "Nouveau membre…",
   "menuNewGroup": "Nouveau groupe…",
   "menuFindDevice": "Rechercher un appareil",
   "menuRefresh": "Actualiser",
@@ -43,6 +43,6 @@
   "crashBody": "Cet écran a rencontré un problème. Les règles et les pauses de ton foyer n’ont pas changé.",
   "crashShare": "Partager les détails",
   "crashNoticeTitle": "FamilyFi s’est fermé de façon inattendue",
-  "crashNoticeBody": "Les règles et les pauses de ton foyer n’ont pas changé. Partager les détails nous aide à corriger le problème.",
+  "crashNoticeBody": "Les règles et les pauses de ton foyer n’ont pas changé. Partager les détails aide à corriger le problème.",
   "crashNoticeOk": "OK"
 }

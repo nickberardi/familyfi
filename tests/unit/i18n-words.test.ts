@@ -170,11 +170,11 @@ describe("tables", () => {
   it("answers English for a language it does not have or cannot read", () => {
     for (const locale of ["en", "nl", "pt-BR", "", "*", "de_AT", "<script>", "constructor", "__proto__"])
       expect(tableFor(locale)).toEqual(english);
-    expect(tableFor("de")).toEqual(german);
+    expect(tableFor("de")).toEqual(layered({ en: english, de: german }, "de"));
     // Areas a draft has not begun stay English.
     expect(tableFor("de", undefined, { en: english, de: { waits: deWaits } })).toEqual({ ...english, waits: deWaits });
     // A region with no text of its own, whichever regions have some by now.
-    expect(tableFor("de-AT", undefined, { en: english, de: german })).toEqual(german);
+    expect(tableFor("de-AT", undefined, { en: english, de: german })).toEqual(tableFor("de"));
   });
 
   it("holds only the areas asked for", () => {
@@ -203,13 +203,28 @@ describe("tables", () => {
     expect(fs.readFileSync("src/i18n/layers.ts", "utf8").match(/from "[^"]+"/g)).toEqual(['from "./languages"', 'from "./words"']);
   });
 
-  it("has every English entry in German, with the same placeholders", () => {
+  it("has every English entry in German, with the same placeholders, but for those only a developer reads", () => {
+    const englishOnly = JSON.parse(fs.readFileSync("scripts/i18n/english-only.json", "utf8")) as string[];
     const flat = (table: Record<string, Record<string, string>>) =>
       Object.entries(table).flatMap(([area, entries]) =>
         Object.entries(entries).map(([key, text]) => [`${area}.${key}`, [...new Set(text.match(/\{\{\w+\}\}/g))].sort()]),
       );
     // In any order, and as often as the sentence needs: German has more ways to ask Siri.
-    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(flat(english)));
+    const translated = flat(english).filter(([key]) => !englishOnly.includes(String(key).replace(/_(one|other)$/, "")));
+    expect(Object.fromEntries(flat(german))).toEqual(Object.fromEntries(translated));
+  });
+});
+
+describe("an owner's name that ends in s, in English", () => {
+  const said = (locale: string, text: string, values: Record<string, string>): string => loose(createWords(locale, { waits: { of: text } }))("waits.of", values);
+
+  it("takes only an apostrophe, straight or curly, and leaves a name someone typed as it is", () => {
+    expect(said("en", "Follows {{name}}’s rules", { name: "Games" })).toBe("Follows Games’ rules");
+    expect(said("en-GB", "{{name}}'s rules", { name: "JAMES" })).toBe("JAMES' rules");
+    expect(said("en", "Follows {{name}}’s rules", { name: "Cassie" })).toBe("Follows Cassie’s rules");
+    expect(said("en", "{{device}} is in {{name}}’s group", { device: "James’s iPhone", name: "James" })).toBe("James’s iPhone is in James’ group");
+    expect(said("en", "{{name}}'s rules", { name: "A$$s" })).toBe("A$$s' rules");
+    expect(said("de", "{{name}}’s", { name: "Games" })).toBe("Games’s");
   });
 });
 

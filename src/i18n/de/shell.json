@@ -71,7 +71,7 @@
   "signInUnreadable": "FamilyFi konnte die Anmeldung nicht abschließen. Sieh im Server-Log nach.",
   "signInFailed": "Die Anmeldung hat nicht geklappt.",
   "signInNote": "Dein Passwort kann ein anderer Admin deines Haushalts in den Einstellungen zurücksetzen. Die Anmeldung per E-Mail gibt es in dieser Version nicht.",
-  "signInHelp": "Nutze den Benutzernamen [{{username}}] mit dem Notfall-Passwort aus dem Server-Log von FamilyFi oder dein eigenes Konto. Nur Erwachsene, die Admin sind, können sich anmelden.",
+  "signInHelp": "Nutze den Benutzernamen [{{username}}] mit dem Passwort des eingebauten Admin-Kontos aus dem Server-Log von FamilyFi oder dein eigenes Konto. Nur Erwachsene, die Admin sind, können sich anmelden.",
   "signInDemo": "Benutzername [{{username}}], Passwort {{password}}. Damit können alle die Demo ausprobieren. Beides ist schon ausgefüllt, und die Einstellungen lassen sich nicht ändern.",
   "signInSessions": "in diesem Browser bleibst du 30 Tage angemeldet",
   "demoNotice": "Demo, wird jede Nacht zurückgesetzt. Haushalt und Gateway sind simuliert, und Änderungen werden jede Nacht gelöscht.",
@@ -81,11 +81,11 @@
   "aboutSub": "Internetregeln für die Familie, mit einem UniFi-Gateway. Eine Installation, ein Haushalt.",
   "aboutSections": "Bereiche der Info",
   "aboutStart": "Erste Schritte",
-  "aboutBody": "UniFi gibt dir Firewall-Richtlinien und Gerätelisten. Aber Schlafenszeit, Hausaufgaben und „Wem gehört das neue iPad?“ musst du dir weiterhin selbst merken. FamilyFi macht daraus einen Haushalt: Personen und Gerätegruppen, Regeln mit Zeitplan und eine Quarantäne für unbekannte Geräte. Deine eigenen UniFi-Richtlinien bleiben unberührt.",
+  "aboutBody": "UniFi gibt dir Firewall-Richtlinien und Gerätelisten. Aber um Schlafenszeit, Hausaufgaben und „Wem gehört das neue iPad?“ musst du dich weiterhin selbst kümmern. FamilyFi behält das im Blick: Personen und Gerätegruppen, ihre Regeln und neue Geräte, die noch nicht zugewiesen sind. Deine eigenen UniFi-Richtlinien bleiben unberührt.",
   "aboutLicense": "Der Quellcode ist einsehbar. Kostenlos für das UniFi-Netzwerk eines Haushalts. Wer FamilyFi für andere betreibt oder weiterverkauft, braucht eine kommerzielle Lizenz. Jede Version steht vier Jahre nach ihrer Veröffentlichung unter der GPL v3.",
   "aboutTrademark": "FamilyFi ist unabhängig und nicht mit Ubiquiti, Inc. verbunden. UniFi ist eine Marke von Ubiquiti, Inc.",
   "aboutDemo": "Das ist eine Demo. Für deinen Haushalt installierst du FamilyFi mit Docker auf einem Computer in deinem Netzwerk, nicht auf dem Gateway.",
-  "aboutDemoOpen": "Startet das veröffentlichte Image mit PostgreSQL. Öffne [{{address}}] und melde dich als admin mit dem Notfall-Passwort aus [{{command}}] an. Füge dann in den Einstellungen einen API-Schlüssel der UniFi Network Integration ein.",
+  "aboutDemoOpen": "Startet das veröffentlichte Image mit PostgreSQL. Öffne [{{address}}] und melde dich als admin mit dem Passwort des eingebauten Admin-Kontos aus [{{command}}] an. Füge dann in den Einstellungen einen API-Schlüssel der UniFi Network Integration ein.",
   "aboutMadeBy": "Entwickelt von {{name}}",
   "aboutSource": "Quellcode ansehen",
   "apiTitle": "FamilyFi-API",
@@ -95,6 +95,5 @@
   "apiSpec": "OpenAPI-Spezifikation",
   "apiSpecTitle": "Adresse der OpenAPI-Spezifikation kopieren",
   "apiCopied": "Kopiert",
-  "apiCopyUnavailable": "Kopieren geht hier nicht. Die OpenAPI-Spezifikation findest du unter {{address}}",
-  "apiDemo": "Ein Server im Demo-Modus (die öffentliche Demo, in der sich alle einen Haushalt teilen) lehnt Änderungen an der Konfiguration mit 403 [{{code}}] ab: Haushalts- und UniFi-Einstellungen, Konten und Passwörter, die Resolver des Haushalts und der Gruppen, Verbindungswege und ihre Zertifikat-Pins sowie den Fernzugriff. Gruppen, Regeln, Pausen, Geräte und Kopplung funktionieren wie gewohnt."
+  "apiCopyUnavailable": "Kopieren geht hier nicht. Die OpenAPI-Spezifikation findest du unter {{address}}"
 }

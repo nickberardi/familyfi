@@ -372,7 +372,7 @@ test("Settings opens on Household and keeps the chosen tab in its address", { ta
 
   await tabs.getByRole("button", { name: "Gateway" }).click();
   await expect(page).toHaveURL(/\/settings\?tab=gateway$/);
-  await expect(page.getByTestId("settings-gateway")).toContainText("Timezone");
+  await expect(page.getByTestId("settings-gateway")).toContainText("Time zone");
   await expect(page.getByTestId("settings-key")).toBeVisible();
   await expect(page.getByTestId("settings-household")).toHaveCount(0);
 
@@ -423,7 +423,7 @@ async function addGroup(page: Page, kind: "family" | "things", fill: (dialog: Lo
   await page.goto(`/${kind}`);
   await expect(page.getByText("Loading household…")).toHaveCount(0);
   // The header button says what it makes, and its sheet has the same title.
-  const sheetTitle = kind === "family" ? "New person" : "New group";
+  const sheetTitle = kind === "family" ? "Add a family member" : "New group";
   await page.getByRole("button", { name: sheetTitle, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: sheetTitle });
   await expect(dialog).toBeVisible();
@@ -431,7 +431,7 @@ async function addGroup(page: Page, kind: "family" | "things", fill: (dialog: Lo
   const created = page.waitForResponse(
     (response) => response.url().endsWith("/api/v1/groups") && response.request().method() === "POST",
   );
-  await dialog.getByRole("button", { name: kind === "family" ? "Add person" : "Create group" }).click();
+  await dialog.getByRole("button", { name: kind === "family" ? "Add family member" : "Create group" }).click();
   const response = await created;
   expect(response.ok()).toBeTruthy();
   await expect(dialog).toHaveCount(0);
@@ -596,7 +596,7 @@ test("a group's Edit sheet checks its fields, closes on Escape, and asks before 
   edit = await openEdit(page, name);
   await edit.getByRole("button", { name: "Delete…" }).click();
   const confirm = page.getByRole("dialog", { name: `Delete ${name}?` });
-  await expect(confirm).toContainText("Its devices become Unassigned");
+  await expect(confirm).toContainText("The devices become Unassigned");
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog", { name: `Edit ${name}` })).toBeVisible();
   await page.getByRole("button", { name: "Delete…" }).click();
@@ -725,7 +725,7 @@ test("device assignment updates immediately", { tag: "@desktop" }, async ({ page
   await expect(page.getByText("Loading household…")).toHaveCount(0);
   const select = page.locator("select").first();
   await expect(select, "The mock household must seed devices in CI").toHaveCount(1);
-  const deleteButton = page.getByRole("button", { name: /^Delete .+ \([0-9A-F:]+\)$/ }).first();
+  const deleteButton = page.getByRole("button", { name: /^Remove .+ \([0-9A-F:]+\)$/ }).first();
   await expect(deleteButton).toBeVisible();
   const bounds = await deleteButton.boundingBox();
   const viewport = page.viewportSize();
@@ -1205,7 +1205,7 @@ test("Websites rule blocks named domains, with the encrypted DNS caveat", { tag:
 
   await page.goto(`/rules/new?group=${child!.id}`);
   await page.getByRole("button", { name: "Websites" }).click();
-  await expect(page.getByText(/a device using its own DNS can get around this unless Lock DNS covers its group/)).toBeVisible();
+  await expect(page.getByText(/A device using its own DNS can get around this unless Lock DNS covers its group/)).toBeVisible();
   await page.getByRole("button", { name: "Always", exact: true }).click();
   await page.getByLabel("Rule name").fill(ruleName);
   await page.getByLabel("Add a website").fill("https://www.Example.com/watch");

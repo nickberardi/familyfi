@@ -613,7 +613,7 @@ describe("asking for more time", () => {
     await verb(pauseRoute, "pause", admin, emma.id, "internet");
     const waiting = await askOf(await ask(child, emma.id, { about: "pause" }));
     await liftGroupRule(await adminSession(), "resume", { groupId: emma.id, ruleId: "internet" }, { askId: waiting.id });
-    expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Recovery admin" } });
+    expect((await readGroup(admin, emma.id)).ask).toMatchObject({ state: "yes", by: { name: "Built-in admin" } });
     expect((await readGroup(child, emma.id)).ask).toMatchObject({ state: "yes", by: null });
   });
 

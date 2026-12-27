@@ -119,9 +119,9 @@ describe("pair device", () => {
   });
 
   it("asks before revoking or removing, in the web's words", () => {
-    expect(revokeConfirm(phone(), ENGLISH)).toMatchObject({ title: "Revoke A phone?", message: "It is signed out now and must be paired again. Its shortcuts and system controls, and any Watch, phone or agent it paired, stop working too." });
+    expect(revokeConfirm(phone(), ENGLISH)).toMatchObject({ title: "Revoke A phone?", message: "It signs out now and must be paired again. Its shortcuts and controls, and any Watch, phone or agent it paired, stop working too." });
     expect(revokeConfirm(phone({ clientType: "app-watch", displayName: "A Watch" }), ENGLISH)).toMatchObject({ title: "Revoke A Watch?", message: "It is signed out now and must be paired again." });
-    expect(removeConfirm(phone(), ENGLISH)).toMatchObject({ title: "Remove A phone from the list?", message: "This can't be undone; setup would be needed again." });
+    expect(removeConfirm(phone(), ENGLISH)).toMatchObject({ title: "Remove A phone from the list?", message: "This can't be undone. You would need to set it up again." });
     expect(removeAllConfirm(3, ENGLISH)).toMatchObject({ title: "Remove all 3 revoked devices from the list?", message: "This can't be undone." });
     expect(showAllLabel(12, ENGLISH)).toBe("Show all 12 devices");
     expect(revokedToggleLabel(false, 2, ENGLISH)).toBe("Show revoked (2)");
@@ -139,7 +139,7 @@ describe("pair device", () => {
     // The sign-in that ends first is the one that matters.
     expect(lines.dates).toMatch(/^Paired .+ · expires Oct 1[45], 2026$/);
     expect(lines.expired).toBe(false);
-    expect(phoneLines(phone({ lastSeenAt: null }), now, undefined, ENGLISH).access).toBe("Last seen never");
+    expect(phoneLines(phone({ lastSeenAt: null }), now, undefined, ENGLISH).access).toBe("Never seen");
     const revoked = phoneLines(phone({ revokedAt: "2026-09-10T00:00:00Z" }), now, undefined, ENGLISH);
     expect(revoked.access).toMatch(/^Revoked /);
     expect(revoked.expired).toBe(false);
@@ -214,12 +214,12 @@ describe("pair device", () => {
     expect(pairingSheetCopy(undefined, ENGLISH).name.title).toBe("Pair a device");
     expect(pairingSheetCopy({ replacing: { displayName: "Old phone" } }, ENGLISH).name.title).toBe("Re-pair Old phone");
     expect(pairingSheetCopy({ replacing: { displayName: "Old phone" } }, ENGLISH).name.sub).toBe(
-      "Makes a new single-use code for this device. Its old pairing keeps working until the code is used, then is signed out and removed, and its Watch moves to the new pairing.",
+      "Makes a new single-use code for this device. Its old pairing works until the code is used. Then it’s removed, and its Watch moves to the new one.",
     );
     expect(pairingSheetCopy(undefined, ENGLISH).code.title).toBe("Scan with the FamilyFi app");
     expect(pairingSheetCopy(undefined, ENGLISH).name.sub).toBe("Makes a single-use code that pairs one device and signs it in as the adult you choose. It expires in five minutes.");
     expect(pairingSheetCopy({ claimed: true, claimedName: "New phone" }, ENGLISH).code).toEqual({ title: "Device paired", sub: "New phone is paired and signed in." });
-    expect(pairingSheetCopy({ claimed: true, replacing: { displayName: "Old" } }, ENGLISH).code.sub).toBe("The device is paired and signed in; its old entry is gone.");
+    expect(pairingSheetCopy({ claimed: true, replacing: { displayName: "Old" } }, ENGLISH).code.sub).toBe("The device is paired and signed in. Its old entry is gone.");
   });
 
   it("says a device pairing over the home route must be on home Wi-Fi", () => {
@@ -426,7 +426,7 @@ describe("FamilyFi Me on a child's phone", () => {
   });
 
   it("says what revoking takes from the child", () => {
-    expect(revokeConfirm(child(), ENGLISH).message).toBe("FamilyFi Me on it signs out now and can't show Emma's rules or ask for more time until it is paired again. Its Watch, if it has one, signs out too.");
+    expect(revokeConfirm(child(), ENGLISH).message).toBe("FamilyFi Me on it signs out now. It can't show Emma's rules or ask for more time until it is paired again. If it has a Watch, that signs out too.");
     expect(revokeConfirm({ ...child(), clientType: "me-watch", displayName: "Watch" }, ENGLISH).message).toBe("FamilyFi Me on it signs out now and can't show Emma's rules or ask for more time until FamilyFi Me is next opened on Emma's phone. The phone stays paired.");
   });
 

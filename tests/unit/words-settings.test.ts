@@ -161,7 +161,7 @@ describe("Settings", () => {
     expect([0, 1, 2].map((count) => ENGLISH.t("settings.gatewayReachable", { version: "9.0", site: ODD[0], count }))).toEqual([
       `Reachable · Network 9.0 · site ${ODD[0]} · 0 networks`,
       // As it has always read for one.
-      `Reachable · Network 9.0 · site ${ODD[0]} · 1 networks`,
+      `Reachable · Network 9.0 · site ${ODD[0]} · 1 network`,
       `Reachable · Network 9.0 · site ${ODD[0]} · 2 networks`,
     ]);
   });
@@ -329,7 +329,7 @@ describe("Checkup", () => {
     expect([0, 1, 2].map(seen)).toEqual([
       `0 devices on ${ODD[0]} get no rules or quarantine.`,
       // As it has always read for one.
-      `1 device on ${ODD[0]} get no rules or quarantine.`,
+      `1 device on ${ODD[0]} gets no rules or quarantine.`,
       `2 devices on ${ODD[0]} get no rules or quarantine.`,
     ]);
     expect([0, 1, 2].map((devices) => leftoverPolicyLine(policy({ devices }), ENGLISH))).toEqual([

@@ -1364,7 +1364,7 @@
         ],
         "now": "2026-09-14T19:00:00-04:00"
       },
-      "expected": "All internet paused until resumed by Nick"
+      "expected": "All internet paused by Nick until resumed"
     },
     {
       "fn": "cardStateLabel",
@@ -1880,7 +1880,7 @@
           "deviceCount": 4
         }
       },
-      "expected": "All 4 of its devices lose all internet. Category, app and website rules stay as they are. Cellular data is not affected."
+      "expected": "All 4 devices lose all internet. Category, app and website rules stay as they are. Cellular data is not affected."
     },
     {
       "fn": "pauseSheetTitle",
@@ -3155,7 +3155,7 @@
         },
         "mode": "pause"
       },
-      "expected": "Its 1 device loses all internet. Category, app and website rules stay as they are. Cellular data is not affected."
+      "expected": "1 device loses all internet. Category, app and website rules stay as they are. Cellular data is not affected."
     },
     {
       "fn": "pauseSheetBody",
@@ -3167,7 +3167,7 @@
         },
         "mode": "pause"
       },
-      "expected": "All 7 of its devices lose all internet. Category, app and website rules stay as they are. The local network still works."
+      "expected": "All 7 devices lose all internet. Category, app and website rules stay as they are. The local network still works."
     },
     {
       "fn": "pauseSheetBody",
@@ -5345,7 +5345,7 @@
         "timeZone": "America/New_York",
         "now": "2026-09-15T16:00:00Z"
       },
-      "expected": "Paused until resumed by Nick"
+      "expected": "Paused by Nick until resumed"
     },
     {
       "fn": "ruleStateLine",
@@ -5660,7 +5660,7 @@
       },
       "expected": [
         "Paused for Emma until 1:30 PM by Nick",
-        "Unblocked for Ava until resumed by Nick"
+        "Unblocked for Ava by Nick until resumed"
       ]
     },
     {
@@ -16607,7 +16607,7 @@
         ],
         "mode": "pause"
       },
-      "expected": "Lifts Video for TV only. For… and Until… lift every rule TV has for that time, except ones that always block a category, app or website. The rules stay as they are for everyone else."
+      "expected": "Lifts Video for TV only. For… and Until… lift every rule TV has for that time, except ones that always block a category, app or website. Nobody else’s rules change."
     },
     {
       "fn": "unblockSheetBody",
@@ -16649,7 +16649,7 @@
         ],
         "mode": "pause"
       },
-      "expected": "Ends the block and lifts Dinner and Video for TV only. For… and Until… lift every rule TV has for that time, except ones that always block a category, app or website. The rules stay as they are for everyone else."
+      "expected": "Ends the block and lifts Dinner and Video for TV only. For… and Until… lift every rule TV has for that time, except ones that always block a category, app or website. Nobody else’s rules change."
     },
     {
       "fn": "unblockSheetBody",
@@ -16681,7 +16681,7 @@
         "blocking": [],
         "mode": "extend"
       },
-      "expected": "Its rules stay lifted for longer. Resume brings them back sooner."
+      "expected": "The rules stay lifted for longer. Resume brings them back sooner."
     },
     {
       "fn": "unblockSheetOptions",
@@ -29827,9 +29827,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “No streaming” and “No social” rules are always on, so they stay on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “No streaming” and “No social” rules are always on, so they stay on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “No streaming” and “No social” rules are always on. Which one should I unblock for a while?",
+          "question": "TV isn't blocked. The “No streaming” and “No social” rules are always on. Which one should I unblock for a while?",
           "choices": [
             {
               "ruleId": "r-video",
@@ -29906,9 +29906,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “No streaming” rule is always on, so it stays on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “No streaming” rule is always on, so it stays on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “No streaming” rule is always on. Should I unblock it for a while?",
+          "question": "TV isn't blocked. The “No streaming” rule is always on. Should I unblock it for a while?",
           "choices": [
             {
               "ruleId": "r-video",
@@ -30008,9 +30008,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “No streaming” and “No games” rules are always on, so they stay on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “No streaming” and “No games” rules are always on, so they stay on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “No streaming” and “No games” rules are always on. Which one should I unblock for a while?",
+          "question": "TV isn't blocked. The “No streaming” and “No games” rules are always on. Which one should I unblock for a while?",
           "choices": [
             {
               "ruleId": "r-video",
@@ -30124,9 +30124,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “Screens” rule is always on, so it stays on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “Screens” rule is always on, so it stays on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “Screens” rule is always on. Should I unblock it for a while?",
+          "question": "TV isn't blocked. The “Screens” rule is always on. Should I unblock it for a while?",
           "choices": [
             {
               "ruleId": "r-both",
@@ -30224,9 +30224,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “No streaming” and “No TikTok” rules are always on, so they stay on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “No streaming” and “No TikTok” rules are always on, so they stay on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “No streaming” and “No TikTok” rules are always on. Which one should I unblock for a while?",
+          "question": "TV isn't blocked. The “No streaming” and “No TikTok” rules are always on. Which one should I unblock for a while?",
           "choices": [
             {
               "ruleId": "r-video",
@@ -30328,9 +30328,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “No TikTok” and “Homework blockers” rules are always on, so they stay on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “No TikTok” and “Homework blockers” rules are always on, so they stay on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “No TikTok” and “Homework blockers” rules are always on. Which one should I unblock for a while?",
+          "question": "TV isn't blocked. The “No TikTok” and “Homework blockers” rules are always on. Which one should I unblock for a while?",
           "choices": [
             {
               "ruleId": "r-app",
@@ -30408,9 +30408,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “Evenings off” rule is always on, so it stays on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “Evenings off” rule is always on, so it stays on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “Evenings off” rule is always on. Should I unblock it for a while?",
+          "question": "TV isn't blocked. The “Evenings off” rule is always on. Should I unblock it for a while?",
           "choices": [
             {
               "ruleId": "r-mixed",
@@ -30481,9 +30481,9 @@
       },
       "expected": {
         "send": false,
-        "say": "TV isn't blocked, so there's nothing to unblock. Its “No TikTok” rule is always on, so it stays on. You can change that in FamilyFi.",
+        "say": "TV isn't blocked, so there's nothing to unblock. The “No TikTok” rule is always on, so it stays on. You can change that in FamilyFi.",
         "offer": {
-          "question": "TV isn't blocked. Its “No TikTok” rule is always on. Should I unblock it for a while?",
+          "question": "TV isn't blocked. The “No TikTok” rule is always on. Should I unblock it for a while?",
           "choices": [
             {
               "ruleId": "r-app",
@@ -30556,7 +30556,7 @@
       },
       "expected": {
         "send": true,
-        "say": "TV is unblocked. Its “Homework blockers” rule is always on, so it stays on."
+        "say": "TV is unblocked. The “Homework blockers” rule is always on, so it stays on."
       }
     },
     {
@@ -30656,7 +30656,7 @@
       },
       "expected": {
         "send": true,
-        "say": "TV is unblocked. Its “No streaming” rule is always on, so it stays on."
+        "say": "TV is unblocked. The “No streaming” rule is always on, so it stays on."
       }
     },
     {
@@ -30818,7 +30818,7 @@
       },
       "expected": {
         "send": true,
-        "say": "TV is unblocked. Its “No streaming” rule is always on, so it stays on."
+        "say": "TV is unblocked. The “No streaming” rule is always on, so it stays on."
       }
     },
     {
@@ -30938,7 +30938,7 @@
       },
       "expected": {
         "send": true,
-        "say": "TV is unblocked until 8:00 PM. Its “No streaming” rule is always on, so it stays on."
+        "say": "TV is unblocked until 8:00 PM. The “No streaming” rule is always on, so it stays on."
       }
     },
     {
@@ -31162,7 +31162,7 @@
       },
       "expected": {
         "send": true,
-        "say": "TV is unblocked. Its “Social” rule is always on, so it stays on."
+        "say": "TV is unblocked. The “Social” rule is always on, so it stays on."
       }
     },
     {
@@ -37669,7 +37669,7 @@
           }
         ]
       },
-      "expected": "1 Gerät · offline 21:30–06:45, Bedtime"
+      "expected": "1 Gerät · kein Internet 21:30–06:45, Bedtime"
     },
     {
       "fn": "cardNoteLine",
@@ -38020,7 +38020,7 @@
       "expected": [
         {
           "label": "Für 30 Minuten",
-          "note": "wieder online ab 19:30",
+          "note": "Internet wieder ab 19:30",
           "request": {
             "kind": "pauseFor",
             "minutes": 30
@@ -38028,7 +38028,7 @@
         },
         {
           "label": "Für eine Stunde",
-          "note": "wieder online ab 20:00",
+          "note": "Internet wieder ab 20:00",
           "request": {
             "kind": "pauseFor",
             "minutes": 60
@@ -38036,7 +38036,7 @@
         },
         {
           "label": "Bis zum Ende von „Bedtime“",
-          "note": "wieder online ab 06:45",
+          "note": "Internet wieder ab 06:45",
           "request": {
             "kind": "pauseUntil",
             "until": "2026-09-15T10:45:00.000Z"
@@ -39734,7 +39734,7 @@
         ],
         "mode": "pause"
       },
-      "expected": "Beendet die Blockierung und hebt Dinner und Video nur für TV auf. „Für …“ und „Bis …“ heben für diese Zeit alle Regeln für TV auf. Ausgenommen sind Regeln, die eine Kategorie, App oder Website immer blockieren. Für alle anderen bleiben die Regeln, wie sie sind."
+      "expected": "Beendet die Blockierung und hebt Dinner und Video nur für TV auf. „Für …“ und „Bis …“ heben für diese Zeit alle Regeln für TV auf. Ausgenommen sind Regeln, die eine Kategorie, App oder Website immer blockieren. Für alle anderen ändert sich nichts."
     },
     {
       "fn": "unblockSheetOptions",
@@ -40089,7 +40089,7 @@
       },
       "expected": {
         "label": "Für 3 Stunden",
-        "note": "wieder online ab 15:00",
+        "note": "Internet wieder ab 15:00",
         "request": {
           "kind": "pauseFor",
           "minutes": 180
@@ -45614,7 +45614,7 @@
         ],
         "mode": "pause"
       },
-      "expected": "Termina el bloqueo y levanta reglas solo para TV: Dinner, Video. “Durante…” y “Hasta…” levantan todas las reglas de TV ese tiempo, salvo las que bloquean siempre una categoría, una app o un sitio web. Para los demás grupos, las reglas se quedan como están."
+      "expected": "Termina el bloqueo y levanta reglas solo para TV: Dinner, Video. “Durante…” y “Hasta…” levantan todas las reglas de TV ese tiempo, salvo las que bloquean siempre una categoría, una app o un sitio web. Las reglas de los demás grupos no cambian."
     },
     {
       "fn": "askSheetCustom",
@@ -48236,7 +48236,7 @@
         ],
         "mode": "pause"
       },
-      "expected": "Toglie il blocco e sospende regole solo per TV: Dinner e Video. “Per…” e “Fino a…” sospendono per quel tempo tutte le regole che valgono per TV, tranne quelle che bloccano sempre una categoria, un’app o un sito web. Per tutti gli altri le regole restano come sono."
+      "expected": "Toglie il blocco e sospende regole solo per TV: Dinner e Video. “Per…” e “Fino a…” sospendono per quel tempo tutte le regole che valgono per TV, tranne quelle che bloccano sempre una categoria, un’app o un sito web. Per gli altri non cambia niente."
     },
     {
       "fn": "askSheetCustom",

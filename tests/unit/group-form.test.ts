@@ -26,7 +26,7 @@ const group = (overrides: Partial<Group> = {}) =>
 
 describe("adding a group", () => {
   it("asks a family member for a role and a Things group for a monogram", () => {
-    expect(newGroupCopy("family", ENGLISH)).toMatchObject({ title: "New person", create: "Add person" });
+    expect(newGroupCopy("family", ENGLISH)).toMatchObject({ title: "Add a family member", create: "Add family member" });
     expect(newGroupCopy("things", ENGLISH)).toMatchObject({ title: "New group", create: "Create group" });
     expect(newGroupBody({ kind: "family", name: " Sam ", familyRole: "teen", monogram: "XX" })).toEqual({
       kind: "family",
@@ -112,11 +112,11 @@ describe("editing a group", () => {
   it("says what deleting does before it happens", () => {
     expect(deleteGroupConfirm(group(), undefined, ENGLISH)).toMatchObject({
       title: "Delete Sam?",
-      body: "Rules only Sam uses are deleted, and its devices become Unassigned until you assign them. A linked login stays.",
+      body: "Rules only Sam uses are deleted, and the devices become Unassigned until you assign them. A linked login stays.",
       confirm: "Delete group",
       cancel: "Cancel",
     });
-    expect(deleteGroupConfirm(group(), 0, ENGLISH).body).toBe("Its devices become Unassigned until you assign them. A linked login stays.");
+    expect(deleteGroupConfirm(group(), 0, ENGLISH).body).toBe("The devices become Unassigned until you assign them. A linked login stays.");
     expect(deleteGroupConfirm(group(), 1, ENGLISH).body).toMatch(/^The 1 rule only Sam uses is deleted, and its devices/);
     expect(deleteGroupConfirm(group(), 3, ENGLISH).body).toMatch(/^The 3 rules only Sam uses are deleted/);
   });

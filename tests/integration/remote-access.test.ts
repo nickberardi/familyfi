@@ -236,7 +236,7 @@ describe("remote access", () => {
     writeFileSync(path.join(dir, "login-fails"), "");
     await put({ mode: "off", forget: true });
     const left = await waitFor((t) => t.status === "off" && t.error !== null, "the leftover note", 150);
-    expect(left.error).toBe("Cloudflare sign-in did not finish. The tunnel and DNS record for familyfi.example.com stay in your Cloudflare account; delete them there.");
+    expect(left.error).toBe("Cloudflare sign-in did not finish. The tunnel and DNS record for familyfi.example.com stay in your Cloudflare account. Delete them there.");
   });
 
   it("refuses to take over a hostname that already has a DNS record", async () => {
@@ -741,7 +741,7 @@ describe("remote access", () => {
     dnsFailure = status;
 
     const changed = await connect("home.example.com");
-    expect(changed.error).toBe("The old DNS record for familyfi.example.com could not be removed; delete it in Cloudflare.");
+    expect(changed.error).toBe("The old DNS record for familyfi.example.com could not be removed. Delete it in Cloudflare.");
     expect(records).toHaveLength(1);
     // The old tunnel goes even so: deleting it needs only cloudflared.
     expect(accountTunnels()).toEqual([SECOND_TUNNEL]);
@@ -753,7 +753,7 @@ describe("remote access", () => {
     writeFileSync(path.join(dir, "delete-fails"), "");
     const changed = await connect("home.example.com");
     expect(changed.error).toBe(
-      `The old DNS record for familyfi.example.com could not be removed; delete it in Cloudflare. The old tunnel ${FIRST_TUNNEL} could not be removed; delete it in Cloudflare.`,
+      `The old DNS record for familyfi.example.com could not be removed. Delete it in Cloudflare. The old tunnel ${FIRST_TUNNEL} could not be removed. Delete it in Cloudflare.`,
     );
     expect(dnsCalls).toEqual([]);
   });

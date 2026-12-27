@@ -319,9 +319,7 @@ export function resumeAnswer(
     writes,
     say: rule
       ? t("groups.resumeRuleAppliesTo", { rule: rule.name, name: group.name })
-      : /s$/i.test(group.name)
-        ? t("groups.resumeRulesApplyEndingInS", { name: group.name })
-        : t("groups.resumeRulesApply", { name: group.name }),
+      : t("groups.resumeRulesApply", { name: group.name }),
   };
 }
 

@@ -21,7 +21,7 @@
   "nextSetUp": "Configura",
   "nextChooseGroups": "Scegli i gruppi",
   "nextOpen": "Apri",
-  "nextNow": "Ora: {{block}}",
+  "nextNow": "Adesso: {{block}}",
   "nextSampleBlock": "Ora di dormire",
   "channelCountdowns": "Conti alla rovescia",
   "channelCountdownsNote": "Un blocco avviato su questo dispositivo, con il tempo che manca alla fine.",

@@ -375,7 +375,7 @@ export function createCompanionSession(deps: {
       answered = {};
       set({ pending: null, profile: claimed.profile, session: claimed.session, status: "signedIn", activeRouteId: null, lookedUp: null });
     },
-    /** "Not my household — start over": drops the unspent code. */
+    /** "Not my household. Start over": drops the unspent code. */
     reject: () => set({ pending: null }),
     /**
      * "Unpair this phone": forgets the household at once, so the phone pairs again with a new code,
