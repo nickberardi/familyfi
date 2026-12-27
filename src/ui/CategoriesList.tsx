@@ -1,5 +1,6 @@
 "use client";
 
+import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -41,6 +42,8 @@ export function CategoriesList({
   const words = useWords();
   const copy = categoriesCopy(words);
   const wide = useWide();
+  // A longer language's verdict leaves a phone's row no room for the name, so there it goes under it, in every row.
+  const under = !wide && !isEnglish(words);
   return (
     <View style={[styles.card, { backgroundColor: ui.color("card"), borderColor: ui.color("hairline-card") }]} testID="categories-list">
       <View style={[styles.head, { borderBottomColor: ui.color("hairline-card") }]}>
@@ -50,6 +53,7 @@ export function CategoriesList({
       {categories.map((category) => {
         // The household's list: no group is passed.
         const check = effectiveCheck(category.checks);
+        const verdict = <VerdictChip style={verdictStyle(check, words)} />;
         return (
           <View key={category.id} style={[styles.row, wide && styles.rowWide, { borderTopColor: ui.color("hairline") }]} testID={`category-row-${category.id}`}>
             <MonoTile monogram={category.monogram} source={category.source} icon={upstreamCategoryIcon(category.slug, category.source)} />
@@ -64,8 +68,9 @@ export function CategoriesList({
                   </Text>
                 ) : null}
               </ui.Link>
+              {under ? <View style={styles.under}>{verdict}</View> : null}
             </View>
-            <VerdictChip style={verdictStyle(check, words)} />
+            {under ? null : verdict}
             <View style={styles.toggle}>
               <ui.Toggle
                 label={copy.checkingLabel(category.label)}
@@ -92,5 +97,6 @@ const styles = StyleSheet.create({
   rowWide: { gap: 12, paddingHorizontal: 18 },
   label: { flex: 1, minWidth: 60 },
   labelWide: { minWidth: 140 },
+  under: { flexDirection: "row", marginTop: 4 },
   toggle: { marginLeft: "auto", flexShrink: 0 },
 });

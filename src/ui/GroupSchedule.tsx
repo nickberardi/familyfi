@@ -13,6 +13,7 @@ import type { Group } from "@/lib/types";
 import { CardButton, CardTextButton } from "./CardActions";
 import { DayTimeline } from "./DayTimeline";
 import { PRESS_OPACITY, useUI } from "./UIContext";
+import { Unbroken } from "./Unbroken";
 
 /** The schedule's words, on every client. */
 export function groupScheduleCopy({ t }: Words) {
@@ -66,7 +67,7 @@ export function GroupSchedule({
             <Swatch tone={row.tone} />
             <Text style={[text, styles.grow, { color: ui.color("ink") }]}>
               <Text style={{ fontWeight: "600" }}>{row.title}</Text>
-              <Text style={{ color: ui.color("ink-2") }}> · {row.detail}</Text>
+              <Text style={{ color: ui.color("ink-2") }}> · <Unbroken>{row.detail}</Unbroken></Text>
               {state(row.state, row.live)}
             </Text>
           </View>
@@ -86,7 +87,7 @@ export function GroupSchedule({
                   <Text style={[text, { fontWeight: "600", color: ui.color("accent") }]}>{row.title}</Text>
                 </ui.Link>
                 <Text style={[text, { color: ui.color("ink-2") }]}>
-                  {row.times}
+                  <Unbroken>{row.times}</Unbroken>
                   {state(row.state, row.live)}
                 </Text>
                 {row.more && onRun ? (

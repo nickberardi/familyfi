@@ -12,11 +12,12 @@ import { CANCEL_BUTTON } from "@/components/ui/buttons";
  */
 const ROW = "flex w-full items-baseline gap-2.5 border-t border-[var(--ff-line)] px-[18px] py-3 text-left disabled:opacity-[var(--ff-disabled-opacity)]";
 
+/** Outside English a short label stays on one line and its note wraps instead; a long label takes up to 65%. */
 function RowText({ label, note }: { label: string; note: string }) {
   return (
     <>
-      <span className="flex-1 text-[15px] font-semibold text-[var(--ff-accent)]">{label}</span>
-      <span className="text-[14px] text-[var(--ff-muted)]">{note}</span>
+      <span className="flex-1 text-[15px] font-semibold text-[var(--ff-accent)] [&:not(:lang(en))]:max-w-[65%] [&:not(:lang(en))]:flex-[1_0_auto]">{label}</span>
+      <span className="text-[14px] text-[var(--ff-muted)] [&:not(:lang(en))]:ml-auto">{note}</span>
     </>
   );
 }

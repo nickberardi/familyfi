@@ -13,6 +13,7 @@ import { RuleMark } from "./RuleMark";
 import { CardFoot } from "./CardFoot";
 import { Tag } from "./Tag";
 import { useUI } from "./UIContext";
+import { Unbroken } from "./Unbroken";
 
 export type RuleCardAction = "pause" | "resume" | "extend";
 
@@ -149,8 +150,8 @@ function RuleFacts({
         <View style={styles.value}>
           {ruleWhenLines(rule, words).map((line) => (
             <Text key={line.key} style={[body, { color: ui.color("ink") }]}>
-              {line.times}
-              {line.days ? <Text style={{ color: ui.color("ink-2") }}> · {line.days}</Text> : null}
+              <Unbroken>{line.times}</Unbroken>
+              {line.days ? <Text style={{ color: ui.color("ink-2") }}>{" "}<Unbroken whole>{`· ${line.days}`}</Unbroken></Text> : null}
             </Text>
           ))}
         </View>
