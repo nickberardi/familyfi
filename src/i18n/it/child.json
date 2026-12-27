@@ -108,7 +108,7 @@
   "headsUpCountdown": "Conto alla rovescia del blocco",
   "headsUpCountdownAbout": "Mostra quanto manca all’inizio di un blocco.",
   "headsUpUnknown": "Da aggiornare",
-  "headsUpUnknownLine": "Apri FamilyFi Me per aggiornare",
+  "headsUpUnknownLine": "Apri FamilyFi Me",
   "headsUpNothingPlanned": "Niente in programma",
   "headsUpStartsIn": "{{block}} tra {{length}}",
   "headsUpStartsAt": "{{block}} dalle {{time}}",

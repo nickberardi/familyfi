@@ -43,7 +43,7 @@
   "usernameReserved": "El nombre de usuario admin está reservado para recuperar el acceso.",
   "usernameTaken": "Ese nombre de usuario ya está en uso.",
   "accountNeedsFamilyGroup": "Las cuentas de personas adultas deben ser de un grupo de la familia.",
-  "accountAdultsOnly": "Solo las personas adultas de la familia pueden tener una cuenta. Las personas con rol “Infantil” o “Adolescente” y los aparatos no pueden iniciar sesión.",
+  "accountAdultsOnly": "Solo las personas adultas de la familia pueden tener una cuenta. Las personas con rol “Infantil” o “Joven” y los aparatos no pueden iniciar sesión.",
   "accountNotFound": "No se encontró la cuenta.",
   "accountFields": "Hacen falta username, displayName, password y groupId.",
   "accountUpdateInvalid": "El cambio de la cuenta no es válido.",
