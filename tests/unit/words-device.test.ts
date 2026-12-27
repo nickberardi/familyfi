@@ -45,7 +45,7 @@ const ON_AN_IPHONE: Partial<Record<WordKey, string>> = {
   "me.aboutAppsBlocked": "When your parents block your apps or Bedtime starts, apps on this iPhone are blocked too, at home and away. Phone, Messages, FaceTime and Maps always work.",
   "me.aboutHomeBlocked": "When your parents block your internet or one of your rules starts, FamilyFi blocks this iPhone on your home Wi-Fi.",
   "me.aboutHousesBlocked": "When your parents block your internet or one of your rules starts, FamilyFi blocks this iPhone on each house's Wi-Fi.",
-  "me.aboutPausedIconNote": "The FamilyFi Me icon shows you reading while you're blocked. This iPhone tells you each time it changes.",
+  "me.aboutPausedIconNote": "The FamilyFi Me icon shows you reading while your parents have you blocked. This iPhone tells you each time it changes.",
   "me.remove": "Remove this iPhone",
   "me.removeTitle": "Remove this iPhone from FamilyFi?",
   "me.removeHouseTitle": "Remove this iPhone from Lake House?",
