@@ -15,9 +15,9 @@ import { updateHouseholdSettings } from "@/server/household";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import type { MockUnifiClient } from "@/server/unifi/mock";
 import { configureConnectedHousehold, resetDatabase } from "../helpers/db";
+import { inLanguage } from "../helpers/language";
 import { pairingAdminAuth, pairPhone } from "../helpers/pairing";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
-import { ENGLISH } from "@/i18n/english";
 
 const KINDS = ["device.new", "sync.down", "sync.up", "me.protection", "me.quiet", "me.routine", "gateway.changed", "checkup.problem", "update.ready", "update.installed"];
 
@@ -399,20 +399,20 @@ describe("alert producers", () => {
       await registeredPhone();
       await runReconcileOnce();
       expect(await prisma().checkupFinding.count({ where: { check: "private_addresses" } })).toBe(1);
-      await runCheckupNow(ENGLISH);
+      await inLanguage("en", runCheckupNow);
       expect(await events("checkup.problem")).toHaveLength(0);
 
       // A problem that changes (another device with a private address) is not news.
       world.state.clients.push({ id: "44444444-4444-4444-8444-000000000999", name: "New Pixel", type: "WIRELESS", macAddress: "0a:00:00:00:0f:01", ipAddress: "192.0.2.199" });
       await runReconcileOnce();
-      await runCheckupNow(ENGLISH);
+      await inLanguage("en", runCheckupNow);
       expect(await events("checkup.problem")).toHaveLength(0);
 
       // One the last checkup did not find is.
       await prisma().checkupFinding.deleteMany({ where: { check: { in: ["private_addresses", "wifi_multicast"] } } });
-      await runCheckupNow(ENGLISH);
+      await inLanguage("en", runCheckupNow);
       expect((await events("checkup.problem")).map((event) => event.detail)).toEqual([{ n: 2 }]);
-      await runCheckupNow(ENGLISH);
+      await inLanguage("en", runCheckupNow);
       expect(await events("checkup.problem")).toHaveLength(1);
     });
 
@@ -423,9 +423,9 @@ describe("alert producers", () => {
       expect(await setFindingDismissed("wifi_multicast", true)).toBe(true);
       const iot = world.state.wifiBroadcasts.find((wifi) => wifi.name === "Home IoT")!;
       iot.multicastToUnicastConversionEnabled = false;
-      await runCheckupNow(ENGLISH);
+      await inLanguage("en", runCheckupNow);
       iot.multicastToUnicastConversionEnabled = true;
-      await runCheckupNow(ENGLISH);
+      await inLanguage("en", runCheckupNow);
       expect(await events("checkup.problem")).toHaveLength(0);
       // Gone, it was kept out of sight; back, it is still dismissed and off the badge.
       expect(await checkupProblemCount()).toBe(open - 1);
@@ -439,7 +439,7 @@ describe("alert producers", () => {
       onGateway.enabled = !onGateway.enabled;
       await runReconcileOnce();
       await runReconcileOnce();
-      await runCheckupNow(ENGLISH);
+      await inLanguage("en", runCheckupNow);
       expect((await events("gateway.changed")).map((event) => [event.deviceId, event.detail])).toEqual([[phone, { r: "Quarantine" }]]);
     });
 

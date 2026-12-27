@@ -45,11 +45,6 @@ export function newGroupCopy(kind: GroupKind, { t }: Words) {
       } as const);
 }
 
-/** The notice after adding a group. */
-export function groupAddedNotice(name: string, { t }: Words): string {
-  return t("groups.newAdded", { name });
-}
-
 export type NewGroupDraft = { kind: GroupKind; name: string; familyRole: FamilyRole; monogram: string };
 
 /** The body `POST /groups` takes for a draft, or null while it has no name. */

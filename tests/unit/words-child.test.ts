@@ -3,14 +3,10 @@ import { tableFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import { createWords } from "@/i18n/words";
 import {
-  alwaysWork,
   askLengthChoices,
-  askLengthChosenLabel,
   askLengths,
   askLengthShort,
-  askLengthTitle,
   askNote,
-  askOtherLength,
   internetVoice,
   meDaySubject,
   phoneVoice,
@@ -24,23 +20,19 @@ import {
 } from "@/lib/child-day";
 import type { PendingEnrollment } from "@/lib/companion-pairing";
 import {
-  cameraOff,
   connectionCopy,
-  pairingCodeLabel,
   pendingHouseholdNote,
   pendingHouseholdSections,
-  scanNote,
-  scanUnavailable,
-  scanVerifying,
   setupActions,
   setupSteps,
   trustExplanation,
 } from "@/lib/companion-setup";
 import { headsUpBlocks, headsUpNotices, headsUpTimeline, headsUpWords } from "@/lib/heads-up";
 import { houseAddedNotice, houseAddedTitle, houseLocationCopy, houseName, housesCopy } from "@/lib/house-copy";
+import { minutesText } from "@/lib/lengths";
 import type { RoutinePattern } from "@/lib/routine-pattern";
 import { routineCardView, routineStillOnLine } from "@/lib/routine-status";
-import { addProfileWebsite, countsText, deleteProfileConfirm, noAppsYet, profileSettingsProblem, profileSummary, profileWhen, screenTimeCopy, settingsDevice } from "@/lib/screen-time-profiles";
+import { addProfileWebsite, countsText, deleteProfileConfirm, profileSettingsProblem, profileSummary, profileWhen, screenTimeCopy, settingsDevice } from "@/lib/screen-time-profiles";
 import { watchCopy, watchGroupsLine } from "@/lib/watch";
 import { meWatchAppCopy, watchAppCopy, watchNoun, watchPhoneNoun } from "@/lib/watch-app-copy";
 import { MARKED, outsideMarks, strings, unmarked } from "../helpers/marked-words";
@@ -183,7 +175,7 @@ describe("a length to ask for", () => {
       { value: "30", label: "30 minutes", short: "30m" },
       { value: "60", label: "1 hour", short: "1h" },
     ]);
-    expect(askLengthChosenLabel(90, ENGLISH)).toBe("Change length, 1 hour 30 minutes chosen");
+    expect(ENGLISH.t("child.askLengthChosen", { length: minutesText(90, ENGLISH) })).toBe("Change length, 1 hour 30 minutes chosen");
   });
 });
 
@@ -272,12 +264,12 @@ describe("the child area's text", () => {
       }),
       askLengths(words).map(({ label, short }) => [label, short]),
       askLengthChoices(words).map((choice) => choice.label),
-      [askLengthChosenLabel(90, words), askLengthTitle(words), askOtherLength(words), alwaysWork(words)],
+      [words.t("child.askLengthChosen", { length: minutesText(90, words) }), words.t("child.askLengthTitle"), words.t("child.askOtherLength"), words.t("child.topAlwaysWork")],
       headsUpWords(words),
       blocks.map((each) => (["apps", "internet"] as const).map((voice) => headsUpNotices(each, EVENING, NY, voice, undefined, words).map(({ title, lateTitle, body }) => [title, lateTitle, body]))),
       blocks.map((each) => [false, true].map((recurs) => headsUpTimeline(each, EVENING, NY, recurs, words).map(({ title, line, name, short }) => [title, line, name, short]))),
       called(screenTime),
-      [noAppsYet(words), profileSummary({ mode: "block", counts: some }, words), profileSummary({ mode: "allowOnly", counts: some }, words)],
+      [words.t("child.pickNone"), profileSummary({ mode: "block", counts: some }, words), profileSummary({ mode: "allowOnly", counts: some }, words)],
       [profileWhen({ ruleIds: [] }, [], words), profileWhen({ ruleIds: ["a"] }, [{ id: "a", name: "Dinner" }], words)],
       strings(deleteProfileConfirm({ name: "Homework", ruleIds: [] }, "Sam", [], words)),
       [[], ["Sam’s iPhone"], ["a", "b"]].map((phones) => settingsDevice("Sam", phones, words)),
@@ -288,7 +280,7 @@ describe("the child area's text", () => {
       housesCopy(words),
       houseLocationCopy(words),
       [houseName(null, words), houseAddedTitle("added", words), houseAddedTitle("already_paired", words), houseAddedNotice("added", null, words), houseAddedNotice("already_paired", null, words)],
-      [setupSteps(words), setupActions(words), connectionCopy(words), scanNote(words), pairingCodeLabel(words), scanVerifying(words), cameraOff(words), scanUnavailable(words)],
+      [setupSteps(words), setupActions(words), connectionCopy(words), words.t("child.setupScanNote"), words.t("child.setupCodeLabel"), words.t("child.setupVerifying"), words.t("child.setupCameraOff"), words.t("child.setupScanUnavailable")],
       (["pinned", "system"] as const).map((mode) => [
         pendingHouseholdSections(PENDING(mode), words).map((section) => [section.title, section.rows.map((row) => row.label)]),
         pendingHouseholdNote(PENDING(mode), words),

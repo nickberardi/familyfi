@@ -1,5 +1,5 @@
 import type { Words } from "@/i18n/words";
-import { askForMoreTime, noEndTime, PAUSE_NAME, type GroupDay } from "@/lib/child-day";
+import { PAUSE_NAME, type GroupDay } from "@/lib/child-day";
 import { formatShortClock } from "@/lib/clock";
 import { minutesText } from "@/lib/lengths";
 import { nextWindowStart, windowEndsAt } from "@/lib/rule-windows";
@@ -34,7 +34,7 @@ export function headsUpWords(words: Words) {
   const { t } = words;
   return {
     /** The countdown's button, before a block a person can ask about; the day's own ask button says the same. */
-    ask: askForMoreTime(words),
+    ask: t("child.askMoreTime"),
     /** The countdown once its block has started, until the phone takes it down. */
     started: t("child.headsUpStarted"),
     /** The widget's label over what is under way, and over what comes next. */
@@ -254,7 +254,7 @@ export function headsUpTimeline(blocks: HeadsUpBlock[], now: Date, timeZone: str
       entries.push({ from: at, blocked: false, title, line, until: block.from, name, ask: !block.pause && !block.afterExtraTime, short, pause: block.pause, unknown: false });
     }
     const from = block.from.getTime() > at.getTime() ? block.from : at;
-    const line = block.to ? t("child.headsUpLineEnds", { time: formatShortClock(block.to, timeZone, words) }) : noEndTime(words);
+    const line = block.to ? t("child.headsUpLineEnds", { time: formatShortClock(block.to, timeZone, words) }) : t("child.dayNoEndTime");
     const under = (since: Date, name: string, pause: boolean, short: string): HeadsUpEntry => ({ from: since, blocked: true, title: name, line, until: block.to, name, ask: false, short, pause, unknown: false });
     // A pause that ran into Bedtime is told as the pause until it is over, then as Bedtime.
     const switchAt = block.switchAt && block.switchAt.getTime() > from.getTime() ? block.switchAt : null;

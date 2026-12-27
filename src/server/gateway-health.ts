@@ -1,7 +1,7 @@
 import { messageText, say, type Message } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import type { GatewayDeviceHealth, GatewayHealth } from "@/lib/types";
 import { prisma } from "./db";
+import { currentWords } from "./language";
 import { clientForHousehold } from "./unifi/connection";
 import { consoleAddress, findGatewayDevice, hasGatewayFeature, networkGatewayAddresses } from "./unifi/gateway-device";
 import { loadNetworkDetails } from "./unifi/networks";
@@ -32,7 +32,7 @@ function deviceHealth(device: SiteDeviceOverview, statistics: DeviceLatestStatis
  * The UniFi devices' latest CPU, memory and load, gateway first, beside the requests this
  * server has sent the console. Asked only when someone opens it: nothing polls this.
  */
-export async function gatewayHealth(words: Words, now = new Date()): Promise<GatewayHealth> {
+export async function gatewayHealth(now = new Date()): Promise<GatewayHealth> {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   let devices: GatewayDeviceHealth[] | null = null;
   let devicesError: Message | string | null = null;
@@ -58,5 +58,5 @@ export async function gatewayHealth(words: Words, now = new Date()): Promise<Gat
     }
   }
   // Read after asking the console, so the window includes the requests this check just made.
-  return { checkedAt: now.toISOString(), devices, devicesError: devicesError && messageText(devicesError, words), requests: unifiRequestLoad() };
+  return { checkedAt: now.toISOString(), devices, devicesError: devicesError && messageText(devicesError, currentWords()), requests: unifiRequestLoad() };
 }

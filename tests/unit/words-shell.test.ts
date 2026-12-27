@@ -3,7 +3,7 @@ import { FILES, tableFor, wordsFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import knownNames from "@/i18n/known-names.json";
 import { createWords, type Words } from "@/i18n/words";
-import { alertActions, alertFallbackText, alertKindLabels, alertsCardCopy, alertSoundCopy, alertText, meAlertFallbackText } from "@/lib/alert-copy";
+import { alertActions, alertKindLabels, alertsCardCopy, alertSoundCopy, alertText } from "@/lib/alert-copy";
 import { ALERT_KINDS } from "@/lib/alert-kinds";
 import { ApiMismatchError, apiCompatCopy } from "@/lib/api-compat";
 import type { ApiRequest } from "@/lib/api-client";
@@ -211,7 +211,7 @@ describe("a phone's alerts", () => {
 
   it("have a label for each kind", () => {
     expect(Object.keys(alertKindLabels(ENGLISH)).sort()).toEqual([...ALERT_KINDS].sort());
-    fromTheFiles((words) => [alertFallbackText(words), meAlertFallbackText(words), alertActions(words), alertKindLabels(words), alertsCardCopy(words), called(alertSoundCopy(words)), askCardCopy(words)]);
+    fromTheFiles((words) => [words.t("alerts.fallback"), words.t("alerts.fallbackMe"), alertActions(words), alertKindLabels(words), alertsCardCopy(words), called(alertSoundCopy(words)), askCardCopy(words)]);
   });
 });
 

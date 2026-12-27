@@ -33,7 +33,7 @@ import {
   windowTimeLabels,
   windowTitle,
 } from "@/lib/rule-editor";
-import { noRulesFor, ruleAppliesTo, rulesCopy, ruleStatus, ruleToggleNotice, ruleWhenLines, unruledLine } from "@/lib/rule-list";
+import { noRulesFor, ruleAppliesTo, rulesCopy, ruleStatus, ruleToggleNotice, ruleWhenLines } from "@/lib/rule-list";
 import { overlapNotices, ruleWriteVerb } from "@/lib/rule-writes";
 import { internetRulePresets, parentFacingRuleLabel, ruleBlocksLabel, ruleName, type Rule } from "@/lib/rules";
 import type { Group } from "@/lib/types";
@@ -221,8 +221,8 @@ describe("counts and lists", () => {
 
   it("lets a language's verb agree with how many names it follows", () => {
     const french = wordsWith({ unruled_one: "{{names}} reste", unruled_other: "{{names}} restent", categoriesAndWebsite_one: "{{categories}} manque", categoriesAndWebsite_other: "{{categories}} manquent" }, "fr");
-    expect(unruledLine(["Ann"], french)).toBe("Ann reste");
-    expect(unruledLine(["Ann", "Ben"], french)).toBe("Ann, Ben restent");
+    expect(french.t("rules.unruled", { names: "Ann", count: 1 })).toBe("Ann reste");
+    expect(french.t("rules.unruled", { names: "Ann, Ben", count: 2 })).toBe("Ann, Ben restent");
     expect(categoryWithWebsitesNote(["a.com"], 2, ["Video"], french)).toBe("Video manque");
     expect(categoryWithWebsitesNote(["a.com"], 2, ["Video", "Social"], french)).toBe("Video and Social manquent");
   });
@@ -261,7 +261,7 @@ async function everything(words: Words): Promise<string[]> {
   }
   const both = [lifts[0]!, lifts[4]!].map((pause, index) => ({ groupId: `g${index}`, pause }));
   for (const item of [rule(), scheduled, rule({ enabled: false }), rule({ mode: "scheduled" }), rule({ groupIds: ["g0", "g1"], groupPauses: both })]) say(ruleStatus(item, NY, new Date("2026-07-29T10:00:00Z"), words).line);
-  say(rulesCopy(words), noRulesFor(group(), words), noRulesFor(group({ kind: "things" }), words), unruledLine(["Sam"], words), unruledLine(["Sam", "Sam"], words));
+  say(rulesCopy(words), noRulesFor(group(), words), noRulesFor(group({ kind: "things" }), words), words.t("rules.unruled", { names: "Sam", count: 1 }), words.t("rules.unruled", { names: "Sam, Sam", count: 2 }));
 
   // The editor.
   const copy = ruleEditorCopy(words);

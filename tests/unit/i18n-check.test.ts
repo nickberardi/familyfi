@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { accept, literalText, main, problems as problemsIn } from "../../scripts/i18n/check.mjs";
 import { writeKnownNames } from "../../scripts/i18n/known-names.mjs";
-import { writeValues } from "../../scripts/i18n/values.mjs";
 import knownNames from "../../src/i18n/known-names.json";
 import { LANGUAGES } from "../../src/i18n/languages";
 import { FILES } from "../../src/i18n/tables";
@@ -20,23 +19,25 @@ const repoRoot = path.resolve(__dirname, "../..");
 const folders: string[] = [];
 afterEach(() => folders.splice(0).forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
 
-/** The only moved file in a copy: with all of them, each test would get slower with every file that moves. */
-const MOVED_FILE = "src/lib/lengths.ts";
+/** The only code in a copy beside src/i18n: with all of it, each test would get slower with every file added. */
+const CODE_FILE = "src/lib/lengths.ts";
+const NOT_SHOWN = "scripts/i18n/not-shown.json";
+const RECORD = "src/i18n/fingerprints.json";
 
 /** The languages of a copy: with every one, each test would have to break and mend them all. */
 const COPIED = LANGUAGES.filter(({ tag }) => ["en", "de"].includes(tag));
 const problems = (root: string, languages = root === repoRoot ? LANGUAGES : COPIED) => problemsIn(root, languages);
 
-/** A temporary folder with this repository's text and scripts, and one moved file, to break. */
+/** A temporary folder with this repository's text and scripts, and one code file, to break. */
 function copy(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-i18n-"));
   folders.push(dir);
-  for (const name of ["src/i18n", "scripts/i18n", MOVED_FILE]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
+  for (const name of ["src/i18n", "scripts/i18n", CODE_FILE]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
   const languages = path.join(dir, "src/i18n/languages.ts");
   const all = fs.readFileSync(languages, "utf8");
   // What the command line reads there.
   fs.writeFileSync(languages, all.replace(/^ *\{ tag: "(?!en"|de")[^\n]*\n/gm, ""));
-  fs.writeFileSync(path.join(dir, "scripts/i18n/moved.json"), JSON.stringify([MOVED_FILE]));
+  fs.writeFileSync(path.join(dir, NOT_SHOWN), JSON.stringify(["src/i18n/languages.ts", "src/i18n/words.ts"]));
   return dir;
 }
 
@@ -47,7 +48,6 @@ function edit(root: string, name: string, changes: Entries) {
   const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ ...current, ...changes }));
-  if (name.startsWith("en/")) writeValues(root);
 }
 
 function expectOne(root: string, ...parts: string[]) {
@@ -61,26 +61,6 @@ describe("translation checks", () => {
     expect(problems(repoRoot)).toEqual([]);
     // It reads every file that may hold text, on a machine that may be busy.
   }, 60_000);
-
-  it("finds value types that no longer match the English, until they are written again", () => {
-    const root = copy();
-    const before = fs.readFileSync(path.join(root, "src/i18n/values.ts"));
-    edit(root, "en/time.json", { sample: "{{name}} at {{time}}", samples_one: "{{count}} of {{name}}", samples_other: "{{count}} of {{name}}" });
-    edit(root, "de/time.json", { sample: "{{name}} um {{time}}", samples_one: "{{count}} von {{name}}", samples_other: "{{count}} von {{name}}" });
-    accept(root, "de");
-    fs.writeFileSync(path.join(root, "src/i18n/values.ts"), before);
-    expectOne(root, "src/i18n/values.ts", "out of date", "pnpm run i18n");
-    writeValues(root);
-    expect(problems(root)).toEqual([]);
-    // As Git on Windows may check it out.
-    const values = path.join(root, "src/i18n/values.ts");
-    fs.writeFileSync(values, fs.readFileSync(values, "utf8").replaceAll("\n", "\r\n"));
-    expect(problems(root)).toEqual([]);
-    writeValues(root);
-    const written = fs.readFileSync(path.join(root, "src/i18n/values.ts"), "utf8");
-    expect(written).toContain('"time.sample": { name: Shown; time: Shown };');
-    expect(written).toContain('"time.samples": { count: number; name: Shown };');
-  });
 
   it("finds a rule's own name that known-names.json lacks, until it is written again, and keeps the wording before it", () => {
     const root = copy();
@@ -127,6 +107,17 @@ describe("translation checks", () => {
     expect(problems(root)).toEqual([]);
   });
 
+  it("keeps the other languages out of date when one accepts the new English", () => {
+    const root = copy();
+    const both = LANGUAGES.filter(({ tag }) => ["en", "de", "fr"].includes(tag));
+    edit(root, "en/waits.json", { off: "Switched off" });
+    expect(accept(root, "de", ["waits.off"], both)).toEqual(["waits.off"]);
+    expect(problems(root, both)).toEqual([expect.stringMatching(/^fr waits\.off: out of date/)]);
+    expect(accept(root, "fr", ["waits.off"], both)).toEqual(["waits.off"]);
+    expect(problems(root, both)).toEqual([]);
+    expect(JSON.parse(fs.readFileSync(path.join(root, RECORD), "utf8")).behind).toEqual({});
+  });
+
   it("accepts only the keys it is given", () => {
     const root = copy();
     edit(root, "en/waits.json", { off: "Switched off", never: "Not ever", later: "Later" });
@@ -135,7 +126,7 @@ describe("translation checks", () => {
       expect.stringMatching(/de waits\.later: missing/),
       expect.stringMatching(/de waits\.never: out of date/),
     ]);
-    const record = path.join(root, "src/i18n/fingerprints/de.json");
+    const record = path.join(root, RECORD);
     const before = fs.readFileSync(record, "utf8");
     // One not in English and one not in German: neither they nor the good key are recorded.
     for (const key of ["waits.spaeter", "waits.later"]) expect(() => accept(root, "de", ["waits.never", key])).toThrow(key);
@@ -160,7 +151,7 @@ describe("translation checks", () => {
     edit(root, "en/waits.json", { again: "Again" });
     edit(root, "de/waits.json", { again: "Noch einmal" });
     accept(root, "de");
-    const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(root, "src/i18n/fingerprints/de.json"), "utf8")));
+    const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(root, RECORD), "utf8")).english);
     expect(keys).toContain("waits.again");
     expect(keys).toEqual([...keys].sort());
   });
@@ -261,12 +252,12 @@ describe("translation checks", () => {
     expect(() => accept(root, "de", ["lengths.hours_one"])).toThrow(/lengths\.hours_one.*name lengths\.hours$/);
   });
 
-  it.each(["de-AT/waits.json", "fr/waits.json", "fingerprints/de.json"])("accepts nothing while %s is malformed", (name) => {
+  it.each(["de-AT/waits.json", "fr/waits.json", "fingerprints.json"])("accepts nothing while %s is malformed", (name) => {
     const root = copy();
     edit(root, "en/waits.json", { off: "Switched off" });
     fs.mkdirSync(path.dirname(path.join(root, "src/i18n", name)), { recursive: true });
     fs.writeFileSync(path.join(root, "src/i18n", name), "{");
-    const record = path.join(root, "src/i18n/fingerprints/de.json");
+    const record = path.join(root, RECORD);
     const before = fs.readFileSync(record, "utf8");
     expect(() => accept(root, "de")).toThrow(name);
     expect(fs.readFileSync(record, "utf8")).toBe(before);
@@ -313,17 +304,7 @@ describe("translation checks", () => {
     expectOne(root, "de-AT", "waits.spaeter", "not in English");
   });
 
-  it("finds literal text in a moved file", () => {
-    const root = copy();
-    const file = path.join(root, "src/lib/lengths.ts");
-    const source = fs.readFileSync(file, "utf8");
-    fs.writeFileSync(file, `${source}export function later() {\n  return "Try again later";\n}\n`);
-    expectOne(root, `src/lib/lengths.ts:${source.split("\n").length + 1}`, "literal text", "Try again later", "; move it to src/i18n ");
-    fs.rmSync(file);
-    expectOne(root, "src/lib/lengths.ts", "moved.json");
-  });
-
-  it("finds a file with text that isn't listed as moved, but not the API's own or one with none", () => {
+  it("finds literal text in any code file, but not in one listed as not shown, or one written from the text", () => {
     const root = copy();
     const add = (name: string, source: string) => {
       fs.mkdirSync(path.join(root, path.dirname(name)), { recursive: true });
@@ -331,14 +312,16 @@ describe("translation checks", () => {
     };
     add("src/ui/Plain.tsx", 'export const plain = "timeout";\n');
     add("src/ui/Marked.tsx", 'export const title = "FamilyFi"; // not shown: the product\'s name\n');
-    add("src/app/api/v1/new/route.ts", 'export const answer = "Try again later";\n');
+    add("targets/a/FFKnownNames.swift", '// Written by familyfi\'s scripts/i18n/render.mjs from src/i18n/known-names.json.\nlet a = "Try again later"\n');
+    add("native/a/android/build/Made.kt", 'val a = "Try again later"\n');
+    add("src/server/log.ts", 'export const line = "Try again later";\n');
+    expectOne(root, "src/server/log.ts:1", "literal text", "Try again later", "; move it to src/i18n ");
+    const listed = JSON.parse(fs.readFileSync(path.join(root, NOT_SHOWN), "utf8"));
+    fs.writeFileSync(path.join(root, NOT_SHOWN), JSON.stringify([...listed, "src/server/log.ts"]));
     expect(problems(root)).toEqual([]);
-    for (const name of ["src/ui/New.tsx", "src/components/deep/New.tsx", "src/app/new/page.tsx", "src/lib/new.ts"]) {
-      add(name, '\nexport const title = "Try again later";\n');
-      expectOne(root, `${name}:2`, "Try again later", "moved.json");
-      fs.rmSync(path.join(root, name));
-    }
-  }, 30_000);
+    fs.rmSync(path.join(root, "src/server/log.ts"));
+    expectOne(root, "src/server/log.ts", "not found", NOT_SHOWN);
+  });
 
   it("reads and records from the command line, with nothing else in its output", () => {
     const root = copy();
@@ -362,15 +345,15 @@ describe("translation checks", () => {
     expect(stale.status).toBe(1);
     expect(stale.stderr.trim().split("\n")).toEqual(problems(root));
     // The text alone finds the same, and leaves the code be.
-    fs.appendFileSync(path.join(root, MOVED_FILE), 'export const later = "Try again later";\n');
+    fs.appendFileSync(path.join(root, CODE_FILE), 'export const later = "Try again later";\n');
     const textAlone = run("--text");
     expect(textAlone.status).toBe(1);
     // This run knows every language, the copy's own two.
     expect(textAlone.stderr.split("\n").filter((line) => line.startsWith("de ")).join("\n")).toBe(stale.stderr.trim());
-    expect(textAlone.stderr).not.toContain(MOVED_FILE);
-    fs.cpSync(path.join(repoRoot, MOVED_FILE), path.join(root, MOVED_FILE));
+    expect(textAlone.stderr).not.toContain(CODE_FILE);
+    fs.cpSync(path.join(repoRoot, CODE_FILE), path.join(root, CODE_FILE));
     expect(run("--text", "--accept", "de").status).toBe(2);
-    const record = path.join(root, "src/i18n/fingerprints/de.json");
+    const record = path.join(root, RECORD);
     const before = fs.readFileSync(record, "utf8");
     expect(run("--accept", "nl")).toMatchObject({ status: 2, stderr: expect.stringContaining("nl is not a translated language") });
     for (const tag of ["en", "de-AT"]) expect(() => accept(root, tag)).toThrow(tag);
@@ -389,18 +372,15 @@ describe("translation checks", () => {
 });
 
 describe("an app's own files", () => {
-  /** A folder with no src/i18n, as an app has, holding `files` and a list of them outside it. */
+  /** A folder with no src/i18n, as an app has, holding `files`. */
   function app(files: Record<string, string>) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-app-"));
-    folders.push(dir);
-    const root = path.join(dir, "app");
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-app-"));
+    folders.push(root);
     for (const [name, source] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
       fs.writeFileSync(path.join(root, name), source);
     }
-    const list = path.join(dir, "moved.json");
-    fs.writeFileSync(list, JSON.stringify(Object.keys(files)));
-    return { root, list };
+    return root;
   }
   function run(...args: string[]) {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -412,32 +392,25 @@ describe("an app's own files", () => {
   }
 
   it("lists each text in its TypeScript, Swift and Kotlin by file and line", () => {
-    const { root, list } = app({
+    const root = app({
       "src/Screen.tsx": "const a = <Text>Save &amp; close</Text>;\n",
       "targets/A.swift": '// Text("In a comment")\nText("Blocked")\n',
       "modules/B.kt": 'val a = "No end time"\n',
     });
-    const { status, lines } = run("--root", root, "--moved", list);
+    const { status, lines } = run("--root", root);
     expect(status).toBe(1);
     expect(lines).toEqual([
+      expect.stringMatching(/^modules\/B\.kt:1: literal text "No end time"/),
       expect.stringMatching(/^src\/Screen\.tsx:1: literal text "Save & close"; move it to familyfi's src\/i18n /),
       expect.stringMatching(/^targets\/A\.swift:2: literal text "Blocked"/),
-      expect.stringMatching(/^modules\/B\.kt:1: literal text "No end time"/),
     ]);
   });
 
-  it("passes when there is none, and names a listed file that is gone", () => {
-    const { root, list } = app({ "src/a.ts": 'export const a = "timeout";\n' });
-    expect(run("--root", root, "--moved", list)).toEqual({ status: 0, lines: [] });
-    fs.rmSync(path.join(root, "src/a.ts"));
-    expect(run("--root", root, "--moved", list)).toEqual({ status: 1, lines: [expect.stringContaining(`src/a.ts: not found`)] });
-  });
-
-  it("needs both the folder and the list", () => {
-    const { root, list } = app({});
-    for (const args of [["--root", root], ["--moved", list], ["--root", root, "--moved", list, "--accept", "de"]]) {
-      expect(run(...args).status).toBe(2);
-    }
+  it("passes when there is none, and leaves out a file linked in from familyfi", () => {
+    const root = app({ "src/a.ts": 'export const a = "timeout";\n', "vendor/B.swift": 'let b = "Try again later"\n' });
+    fs.symlinkSync("../vendor/B.swift", path.join(root, "src/B.swift"));
+    expect(run("--root", root)).toEqual({ status: 0, lines: [] });
+    expect(run("--root", root, "--accept", "de").status).toBe(2);
   });
 });
 
@@ -650,6 +623,8 @@ let e = "(\\\\d) (AM|PM)\\\\b"
     expect(swift(source)).toEqual([]);
     expect(kotlin('Log.w("Watch", "No phone found")\nerror("No runner")\n@Suppress("DEPRECATION")\nval a = Modifier.testTag("Watch row")')).toEqual([]);
     expect(swift('ContentUnavailableView("Signed out", systemImage: "lock")')).toEqual(["1 Signed out"]);
+    // Swift takes what is said to Siri only as a literal.
+    expect(swift('phrases: [\n  "Block \\(\\.$group) in \\(.applicationName)",\n]\nSummary("Block \\(\\.$group)")')).toEqual([]);
     // What stops on a mistake is a developer's too, unless it is a whole sentence, as with Error.
     expect(kotlin('val a = b ?: error("No such group.")')).toEqual(["1 No such group."]);
   });

@@ -4,6 +4,7 @@ import { enqueueChange } from "@/server/changes";
 import { prisma } from "@/server/db";
 import { readBody, withAdmin, withMutation, withSession } from "@/server/guard";
 import { loadHousehold } from "@/server/household";
+import { currentWords } from "@/server/language";
 import { request, type SessionAuth } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
 import { bearer, issuedInvite, claimInvite, pairingAdmin, pairingAdminAuth, type Claim } from "../helpers/pairing";
@@ -49,6 +50,7 @@ describe("route guards", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it.each(Object.keys(GUARDS) as (keyof typeof GUARDS)[])("%s answers 401 without a session and never runs the handler", async (guard) => {
@@ -111,6 +113,17 @@ describe("route guards", () => {
     });
     expect(await response.json()).toEqual({ username: account.username, accountId: account.id });
     expect((await prisma().changeResult.findFirstOrThrow({ where: { scope: "guard-test" } })).actorAccountId).toBe(account.id);
+  });
+
+  it.each(Object.keys(GUARDS) as (keyof typeof GUARDS)[])("%s runs the handler in the language its request asks for", async (guard) => {
+    // German is still a draft, offered outside production.
+    vi.stubEnv("FAMILYFI_MODE", "test");
+    const auth = await pairingAdminAuth();
+    const locale = async (language: string) => {
+      const response = await GUARDS[guard](request(PATH, { method: "POST", auth, headers: { "accept-language": language } }), async () => Response.json({ locale: currentWords().locale }));
+      return ((await response.json()) as { locale: string }).locale;
+    };
+    expect(await Promise.all([locale("de"), locale("en-GB")])).toEqual(["de", "en-GB"]);
   });
 
   it.each(Object.keys(GUARDS) as (keyof typeof GUARDS)[])("%s answers 500 when the handler throws", async (guard) => {

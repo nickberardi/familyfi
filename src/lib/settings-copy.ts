@@ -194,15 +194,6 @@ export function keyStatusLine(unifi: Pick<UnifiSettings, "connectionStatus" | "c
   return t("settings.keySaveOne");
 }
 
-/** The recovery account's line in Household. */
-export function recoveryNote(account: Pick<Account, "username">, { t }: Words): string {
-  return t("settings.recovery", { username: account.username, setting: "FAMILYFI_DEFAULT_PASSWORD" });
-}
-
-export function createLoginTitle(group: Pick<Group, "name">, { t }: Words): string {
-  return t("settings.loginCreateTitle", { name: group.name });
-}
-
 /** The create-login form's first line: every login is an administrator's, so it says so before the password. */
 export function createLoginLede(group: Pick<Group, "name">, { t }: Words): string {
   return `${t("settings.loginCreateLede", { name: group.name })} ${t("settings.loginNote")}`;

@@ -12,7 +12,6 @@ import {
   addProfileWebsite,
   countsText,
   draftCounts,
-  noAppsYet,
   picked,
   profileWebsites,
   removeProfileWebsite,
@@ -308,7 +307,7 @@ export function PickedApps({ counts, none, elsewhere }: { counts: ScreenTimeCoun
   const text = { fontFamily: ui.font, fontSize: 14, lineHeight: 20 };
   if (!picked(counts)) {
     return (
-      <Alert tone="warning" title={noAppsYet(words)} role="status" testID="profile-no-apps">
+      <Alert tone="warning" title={words.t("child.pickNone")} role="status" testID="profile-no-apps">
         {none}
       </Alert>
     );

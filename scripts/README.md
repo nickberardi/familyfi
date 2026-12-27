@@ -1,8 +1,9 @@
 # scripts
 
 The top level of this folder holds the scripts you run: `test.py`, `release.sh`,
-`doh-probe.mjs` and the `update-…` scripts. `brand/` and `i18n/` write committed
-files for this repository and both apps (`i18n/` also checks translations), `testing/` is the implementation behind `test.py`, `ci/` holds the helpers
+`doh-probe.mjs` and the `update-…` scripts. `brand/` writes committed
+files for this repository and both apps, `i18n/` checks translations and writes the text native code
+reads as a build needs it, `testing/` is the implementation behind `test.py`, `ci/` holds the helpers
 that the harness and the workflows both call, and `runtime/` the environment and database
 bootstrap that the dev server, the tests and the container start through. You normally don't
 call `ci/` or `runtime/` directly. `test.py` and `release.sh` print their full usage with
@@ -19,15 +20,15 @@ scripts/
 ├── release.sh         checks and tests, then build, push and publish a release from this machine
 ├── i18n/render.mjs    write src/i18n's text as the Apple and Android string files native code reads,
 │                      Siri's phrases among them, and FFKnownNames in Swift and Kotlin
-│                      (`pnpm run i18n` for this repository's; `--check` fails when one is stale)
-├── i18n/values.mjs    write src/i18n/values.ts, the type of the values each entry takes (`pnpm run i18n`)
+│                      (`pnpm run i18n` for this repository's); never committed
+├── i18n/values.mjs    write src/i18n/values.ts, the type of the values each entry takes; the type check runs it
 ├── i18n/known-names.mjs  write src/i18n/known-names.json, FamilyFi's own rule names in every language (`pnpm run i18n`)
 ├── i18n/countries.mjs  write a language's src/i18n/<language>/countries.json, the name of every country
 │                      (`node scripts/i18n/countries.mjs de`), from Node's own list
 ├── i18n/vectors.mjs   write a language's examples in tests/fixtures/*-vectors.json, which the apps are tested against
 │                      (`node scripts/i18n/vectors.mjs fr`), for the cases German has
 ├── i18n/check.mjs     fail on a missing, stale or broken translation in src/i18n (`pnpm run i18n:check`),
-│                      or on text left in an app's moved files (`--root`, `--moved`);
+│                      or on text in the code, or an app's (`--root`);
 │                      `--text` checks src/i18n alone and needs nothing installed;
 │                      `pnpm run i18n:accept <language> <key>...` records that those translations are
 │                      current (name the keys; with none it accepts them all)

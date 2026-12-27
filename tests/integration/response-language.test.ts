@@ -52,6 +52,14 @@ describe("answers in the request's language", () => {
     expect(await line("de")).toContain("20:00");
   });
 
+  it("answers two overlapping requests each in its own language", async () => {
+    await ensureUpstreamCategories();
+    const costs = async (language: string) => ((await (await listCategories(ask("/api/v1/upstream/categories", language))).json()) as { categories: { costNote: string }[] }).categories.map((category) => category.costNote);
+    const [german, english] = [await costs("de"), await costs("en")];
+    expect(german).not.toEqual(english);
+    expect(await Promise.all([costs("de"), costs("en"), costs("de")])).toEqual([german, english, german]);
+  });
+
   it("never answers 304 to a tag another language's body had", async () => {
     await createFamilyGroup("Betsy");
     const german = await listGroups(ask("/api/v1/groups?include=status", "de"));

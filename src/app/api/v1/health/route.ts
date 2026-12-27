@@ -6,7 +6,6 @@ import { withSession } from "@/server/guard";
 import { readiness, type Readiness } from "@/server/readiness";
 import { getUpdateCheckSnapshot } from "@/server/update-check";
 import { jsonText } from "@/server/http";
-import { wordsForRequest } from "@/server/language";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +36,7 @@ export async function GET(request: Request) {
   return withSession(request, async () => {
     const ready = await readiness();
     if (ready.status !== 200) return healthResponse(ready, client);
-    const gateway = await gatewayHealth(wordsForRequest(request));
+    const gateway = await gatewayHealth();
     return jsonText(request, healthBody({ ...ready.body, gateway }, client), { headers: NO_STORE });
   });
 }

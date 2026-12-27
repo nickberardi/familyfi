@@ -3,9 +3,10 @@
  * Write `src/i18n/values.ts`: the type of the values each English entry takes. TypeScript reads a
  * JSON import's text as `string`, so it cannot find the `{{names}}` itself.
  *
- *   node scripts/i18n/values.mjs     write the file (`pnpm run i18n` runs this too)
+ *   node scripts/i18n/values.mjs     write the file
  *
- * `check.mjs` fails when the file differs from what this writes.
+ * It isn't committed: `pnpm typecheck`, `pnpm build` and `pnpm dev` run this first, as an app does
+ * for its copy of this repository.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -25,7 +26,7 @@ function valuesType(forms) {
 function valueTypes(root) {
   const english = entriesOf(Object.fromEntries(readText(path.join(root, "src/i18n"), "en")));
   return [
-    "/** What each English entry takes, by key. Written by `pnpm run i18n`; don't edit it by hand. */",
+    "/** What each English entry takes, by key. Written by scripts/i18n/values.mjs; don't edit it by hand. */",
     "type Shown = string | number;",
     "type Nothing = Record<never, never>;",
     "",
@@ -34,14 +35,6 @@ function valueTypes(root) {
     "};",
     "",
   ].join("\n");
-}
-
-/** What is wrong with the file under `root`, a line each. */
-export function valueProblems(root) {
-  const file = path.join(root, VALUES);
-  // Git on Windows may have given the file its own line endings.
-  const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n") : null;
-  return current === valueTypes(root) ? [] : [`${VALUES}: out of date with the English text; run pnpm run i18n, or node scripts/i18n/values.mjs with nothing installed`];
 }
 
 export function writeValues(root = ROOT) {

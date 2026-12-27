@@ -2,11 +2,8 @@
  * Filter rules (#571): a rule of kind `filter` keeps its selections as PluginValue rows, and the
  * filter plugin keeps what it makes.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
-import { ENGLISH } from "@/i18n/english";
-import { wordsFor } from "@/i18n/tables";
-import type { Words } from "@/i18n/words";
 import { prisma } from "@/server/db";
 import { deleteGroup, updateGroup } from "@/server/groups";
 import { ruleFilterValues } from "@/server/plugin-values";
@@ -16,6 +13,7 @@ import { deleteRule, switchRule, updateRule } from "@/server/rule-lifts";
 import { createRule, getRule, RuleCreateBody, RuleUpdateBody } from "@/server/rules";
 import { planRule, RulePlanBody } from "@/server/rule-plan";
 import { INTERNAL_NETWORK, INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
+import { inLanguage } from "../helpers/language";
 import { refusal } from "../helpers/refusal";
 import { adminSession } from "../helpers/session";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
@@ -50,6 +48,7 @@ describe("filter rules", () => {
 
   afterEach(() => {
     setReconcileClientForTests(undefined);
+    vi.unstubAllEnvs();
   });
 
   it("a filter rule is created with its values, and reads them back and nothing else says what it blocks", async () => {
@@ -127,16 +126,17 @@ describe("filter rules", () => {
   });
 
   it("finds UniFi's Adult category by the name the reader sees, or by UniFi's", async () => {
+    // German is still a draft, offered outside production.
+    vi.stubEnv("FAMILYFI_MODE", "test");
     client.state.dpiCategories.push({ id: 22, name: "Adult" }, { id: 40, name: "Rotary clubs" });
     const draft = { name: "Sites", groupIds: [(await child()).id], mode: "always" as const, filterValues: {} };
-    const search = async (typed: string, words: Words) =>
-      (await planRule({ ...draft, search: typed }, words)).offer.items.filter((item) => ["DPI_CATEGORY_22", "DPI_CATEGORY_40"].includes(item.id)).map((item) => item.name);
-    const german = wordsFor("de", false);
-    expect(await search("EROT", german)).toEqual(["Erotik"]);
-    expect(await search("adult", german)).toEqual(["Erotik"]);
-    expect(await search("rot", german)).toEqual(["Erotik", "Rotary clubs"]);
-    expect(await search("adult", ENGLISH)).toEqual(["Adult"]);
-    expect(await search("erot", ENGLISH)).toEqual([]);
+    const search = async (typed: string, language: string) =>
+      (await inLanguage(language, () => planRule({ ...draft, search: typed }))).offer.items.filter((item) => ["DPI_CATEGORY_22", "DPI_CATEGORY_40"].includes(item.id)).map((item) => item.name);
+    expect(await search("EROT", "de")).toEqual(["Erotik"]);
+    expect(await search("adult", "de")).toEqual(["Erotik"]);
+    expect(await search("rot", "de")).toEqual(["Erotik", "Rotary clubs"]);
+    expect(await search("adult", "en")).toEqual(["Adult"]);
+    expect(await search("erot", "en")).toEqual([]);
   });
 
   it("a filter rule with nothing turned on is refused", async () => {
@@ -215,7 +215,7 @@ describe("filter rules", () => {
     expect(await prisma().pluginValue.count()).toBe(1);
   });
 
-  const plan = (body: object) => planRule(RulePlanBody.parse(body), ENGLISH);
+  const plan = (body: object) => inLanguage("en", () => planRule(RulePlanBody.parse(body)));
 
   it("the plan names the offer, a problem that needs basic filtering, and no entries", async () => {
     const group = await child();

@@ -4,7 +4,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind, RuleLiftKind } from "@prisma/client";
-import { ENGLISH } from "@/i18n/english";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests } from "@/server/reconciliation";
 import { resumeGroup, unblockGroup } from "@/server/group-lifts";
@@ -13,6 +12,7 @@ import { createRule, RuleCreateBody } from "@/server/rules";
 import { storedCoverage } from "@/server/policy-coverage";
 import { syncStatus } from "@/server/sync-status";
 import { INTERNAL_ZONE, configureConnectedHousehold, resetDatabase, seedDevice } from "../helpers/db";
+import { inLanguage } from "../helpers/language";
 import { adminSession } from "../helpers/session";
 import { fixtureUnifiClient } from "../helpers/unifi-world";
 
@@ -65,7 +65,7 @@ describe("filter rules sync", () => {
       safe_search: ["GOOGLE", "BING", "YOUTUBE"],
     });
     expect(await prisma().rulePolicy.count({ where: { ruleId: rule.id } })).toBe(0);
-    const status = await syncStatus({}, ENGLISH);
+    const status = await inLanguage("en", () => syncStatus({}));
     expect(status.failingCount).toBe(0);
     expect(status.lastRun?.status).toBe("applied");
   });
@@ -102,7 +102,7 @@ describe("filter rules sync", () => {
     await runReconcileOnce();
     expect(ours()).toHaveLength(1);
     expect(ours()[0]).toMatchObject({ enabled: false, client_macs: [FIRST] });
-    expect((await syncStatus({}, ENGLISH)).lastRun).toMatchObject({ status: "applied", error: null });
+    expect((await inLanguage("en", () => syncStatus({}))).lastRun).toMatchObject({ status: "applied", error: null });
   });
 
   it.each(["unifi", "cybersecure"])("%s: a rule lifted for one device takes it alone out, for every device switches it off, and its end puts it back", async (plugin) => {
@@ -174,7 +174,7 @@ describe("filter rules sync", () => {
     const run = await prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } });
     expect(run?.status).toBe("partial");
     expect(run?.error).toBeTruthy();
-    expect((await syncStatus({}, ENGLISH)).failingCount).toBeGreaterThan(0);
+    expect((await inLanguage("en", () => syncStatus({}))).failingCount).toBeGreaterThan(0);
   });
 
   it("a group covered only by a synced filter rule has no missing-policy issue", async () => {

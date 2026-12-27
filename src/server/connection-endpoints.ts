@@ -1,6 +1,5 @@
 import { type ConnectionTransport, type ConnectionTrustMode, EdgeAuth, RouteKind } from "@prisma/client";
 import { say } from "@/i18n/message";
-import type { Words } from "@/i18n/words";
 import { isGroupDevice } from "@/lib/client-type";
 import { homeOrigin } from "@/lib/connection-routes";
 import { houseArea } from "@/lib/house-area";
@@ -11,6 +10,7 @@ import { EdgeAuthError, edgeTokenUpdate } from "./edge-auth";
 import { assistantAddress } from "./assistant-access";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
+import { currentWords } from "./language";
 import { lookupPublisher } from "./lookup";
 import { isHomeRoute, syncHomeRoute } from "./tunnel/home-route";
 import { forgetRouteReached } from "./tunnel/remote-access";
@@ -78,7 +78,7 @@ function endpointExists(error: unknown): never {
 }
 
 /** The connection page: the caller's routes, the gateway's status and the caller's last change. */
-export async function connectionOverview(session: SignedInSession, words: Words) {
+export async function connectionOverview(session: SignedInSession) {
   const [household, lastRun, lastChange] = await Promise.all([
     loadHousehold(),
     prisma().syncRun.findFirst({ orderBy: { startedAt: "desc" } }),
@@ -92,7 +92,7 @@ export async function connectionOverview(session: SignedInSession, words: Words)
     // A child's phone needs the manifest, not the gateway's error text.
     unifi: {
       status: household.connectionStatus,
-      error: isGroupDevice(session.device) ? null : savedText(household.connectionError, words),
+      error: isGroupDevice(session.device) ? null : savedText(household.connectionError, currentWords()),
       lastSyncAt: lastRun?.finishedAt?.toISOString() ?? lastRun?.startedAt?.toISOString() ?? null,
       // The last pass that read the gateway's clients: when FamilyFi last reached it.
       lastReachedAt: household.presenceCheckedAt?.toISOString() ?? null,
@@ -100,7 +100,7 @@ export async function connectionOverview(session: SignedInSession, words: Words)
     // Which house this is, for a phone or Watch paired with more than one: its area, Wi-Fi names
     // and home network address. Only an administrator's devices and FamilyFi Me call this, never an agent.
     house: { timezone: household.timezone, area: houseArea(household), wifiNames: household.wifiNames, subnets: household.networkSubnets, homeUrl: household.homeUrl },
-    lastChange: lastChange ? { id: lastChange.id, scope: lastChange.scope, status: lastChange.status, error: savedText(lastChange.error, words), updatedAt: lastChange.updatedAt.toISOString() } : null,
+    lastChange: lastChange ? { id: lastChange.id, scope: lastChange.scope, status: lastChange.status, error: savedText(lastChange.error, currentWords()), updatedAt: lastChange.updatedAt.toISOString() } : null,
   };
 }
 
@@ -191,11 +191,11 @@ export async function deleteEndpoint(id: string) {
 }
 
 /** Asks a route the household runs for this household's identity, from home, and keeps what it found. */
-export async function checkEndpoint(id: string, words: Words) {
+export async function checkEndpoint(id: string) {
   const route = await prisma().connectionEndpoint.findUnique({ where: { id } });
   if (!route) throw endpointNotFound();
   await refuseManaged(route, say("errors.routeManagedCheck"));
   const checked = await checkRoute(id);
   if (!checked) throw endpointNotFound();
-  return reachabilityOf(checked, words);
+  return reachabilityOf(checked);
 }

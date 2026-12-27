@@ -59,7 +59,7 @@ function languageHeaders(request: Request, words: Words, vary: string[] = []): R
   return { "content-language": words.locale, vary: [...vary, "Accept-Language"].join(", ") }; // not shown: an HTTP header
 }
 
-/** A success whose body holds text written with `wordsForRequest(request)`. `jsonWithETag` is this for a read clients poll. */
+/** A success whose body holds text written with `currentWords()`. `jsonWithETag` is this for a read clients poll. */
 export function jsonText(request: Request, body: unknown, init: { status?: number; headers?: Record<string, string> } = {}): Response {
   return Response.json(body, { status: init.status, headers: { ...init.headers, ...languageHeaders(request, wordsForRequest(request)) } });
 }
