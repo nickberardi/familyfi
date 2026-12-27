@@ -1,6 +1,7 @@
 import { AssignmentState, Prisma, RuleLiftKind } from "@prisma/client";
 import type { DeviceOverride } from "@/lib/types";
 import { unblockAskAfterMove } from "./asks";
+import { say } from "@/i18n/message";
 import { enqueueChange } from "./changes";
 import { prisma, withTransaction } from "./db";
 import { clearDeviceOverrides, hasOwnBlock, liveOverride } from "./device-overrides";
@@ -119,7 +120,7 @@ export function publicDevice(
 }
 
 export function deviceNotFound() {
-  return new ApiError(404, "not_found", "Device not found.");
+  return new ApiError(404, "not_found", say("errors.deviceNotFound"));
 }
 
 /** The MAC address a request's path names, percent-encoded as it arrives. */
@@ -127,7 +128,7 @@ export function deviceMac(raw: string): string {
   try {
     return normalizeMac(decodeURIComponent(raw));
   } catch {
-    throw new ApiError(400, "invalid_mac", "MAC address must contain 12 hex digits.");
+    throw new ApiError(400, "invalid_mac", say("errors.macInvalid"));
   }
 }
 
@@ -213,14 +214,14 @@ export async function assignDevice(mac: string, groupId: string | null, options:
     await refuseMoveFromOwner(mac, existing.groupId, groupId, options.override ?? false);
     if (groupId) {
       const group = await prisma().group.findUnique({ where: { id: groupId } });
-      if (!group) throw new ApiError(404, "not_found", "Group not found.");
+      if (!group) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
     }
     const groupIds = [existing.groupId, groupId].filter((id) => id !== null);
     const device = await withTransaction(async () => {
       // Groups, then device, the order a device's own verbs lock them in. An ask being filed holds its
       // group FOR UPDATE, so it waits for this, or this for it.
-      await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ANY(${groupIds}::text[]) ORDER BY "id" FOR KEY SHARE`;
-      const [locked] = await prisma().$queryRaw<{ groupId: string | null }[]>`SELECT "groupId" FROM "Device" WHERE "id" = ${existing.id} FOR UPDATE`;
+      await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ANY(${groupIds}::text[]) ORDER BY "id" FOR KEY SHARE`; // not shown: a database query
+      const [locked] = await prisma().$queryRaw<{ groupId: string | null }[]>`SELECT "groupId" FROM "Device" WHERE "id" = ${existing.id} FOR UPDATE`; // not shown: a database query
       if (!locked) throw deviceNotFound();
       // Moved while this waited: the group it is in now is not held, so start again.
       if (locked.groupId !== existing.groupId) return null;

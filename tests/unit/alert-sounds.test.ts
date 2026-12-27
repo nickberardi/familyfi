@@ -46,8 +46,8 @@ describe("alert sounds", () => {
     expect([copy.section, copy.askSwitch, copy.meTitle, copy.answerSwitch, copy.on, copy.off]).toEqual(["Sound", "Play a sound for asks", "Alerts", "Play a sound for answers", "On", "Off"]);
     expect(copy.askNote).toBe("A short sound plays when your child asks for more time. On silent, the alert still shows, without the sound.");
     expect(copy.answerNote).toBe("A happy sound for a yes, and a soft one for a no. On silent, the alert still shows, without the sound.");
-    expect(copy.meIntro("this iPhone")).toBe("Get an alert on this iPhone when a parent answers your ask.");
-    expect(copy.meSwitch("this iPhone")).toBe("Alerts on this iPhone");
+    expect(copy.meIntro("iPhone")).toBe("Get an alert on this iPhone when a parent answers your ask.");
+    expect(copy.meSwitch("iPhone")).toBe("Alerts on this iPhone");
   });
 
   it("is picked the same way by the iOS extension", () => {

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Check that the translations in `src/i18n` are complete and current, that `values.ts` there matches
- * the English, that a file whose text has moved there holds none of its own, and that every file with
- * text has moved.
+ * the English and `known-names.json` every language's names, that a file whose text has moved there
+ * holds none of its own, and that every file with text has moved.
  *
  *   node scripts/i18n/check.mjs     print each problem and fail if there is one
  *   node scripts/i18n/check.mjs --accept <language> [<key>...]
@@ -23,6 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { knownNameProblems } from "./known-names.mjs";
 import { literalText } from "./literals.mjs";
 import { entriesOf, LANGUAGES, readJson, readText, regionsOf, valueNames } from "./text.mjs";
 import { valueProblems } from "./values.mjs";
@@ -174,6 +175,7 @@ export function problems(root, languages = LANGUAGES) {
     ...blankProblems(text, "en", "write its text"),
     ...optionProblems(english),
     ...valueProblems(root),
+    ...knownNameProblems(root),
     ...languages.flatMap((language) => {
       const { tag } = language;
       // Blanks included, so that one for a key English lacks is named.

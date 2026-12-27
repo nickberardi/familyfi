@@ -1,3 +1,5 @@
+import { messageText, say, type Message } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import type { GatewayDeviceHealth, GatewayHealth } from "@/lib/types";
 import { prisma } from "./db";
 import { clientForHousehold } from "./unifi/connection";
@@ -6,6 +8,7 @@ import { loadNetworkDetails } from "./unifi/networks";
 import { unifiRequestLoad } from "./unifi/request-meter";
 import type { DeviceLatestStatistics, SiteDeviceOverview } from "./unifi/types";
 import { currentHouseholdId } from "./household-context";
+import { errorText } from "./message-error";
 
 function deviceHealth(device: SiteDeviceOverview, statistics: DeviceLatestStatistics | null, gateway: boolean): GatewayDeviceHealth {
   return {
@@ -29,12 +32,12 @@ function deviceHealth(device: SiteDeviceOverview, statistics: DeviceLatestStatis
  * The UniFi devices' latest CPU, memory and load, gateway first, beside the requests this
  * server has sent the console. Asked only when someone opens it: nothing polls this.
  */
-export async function gatewayHealth(now = new Date()): Promise<GatewayHealth> {
+export async function gatewayHealth(words: Words, now = new Date()): Promise<GatewayHealth> {
   const household = await prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } });
   let devices: GatewayDeviceHealth[] | null = null;
-  let devicesError: string | null = null;
+  let devicesError: Message | string | null = null;
   if (!household.unifiKeyLastFour || !household.unifiSiteId) {
-    devicesError = "Connect a UniFi console first.";
+    devicesError = say("errors.gatewayNotConnected");
   } else {
     const siteId = household.unifiSiteId;
     try {
@@ -51,9 +54,9 @@ export async function gatewayHealth(now = new Date()): Promise<GatewayHealth> {
         .map((device, index) => deviceHealth(device, statistics[index] ?? null, device === gateway))
         .sort((a, b) => Number(b.gateway) - Number(a.gateway) || a.name.localeCompare(b.name));
     } catch (error) {
-      devicesError = error instanceof Error ? error.message : "The UniFi console could not be reached.";
+      devicesError = error instanceof Error ? errorText(error) : say("errors.gatewayNoAnswer");
     }
   }
   // Read after asking the console, so the window includes the requests this check just made.
-  return { checkedAt: now.toISOString(), devices, devicesError, requests: unifiRequestLoad() };
+  return { checkedAt: now.toISOString(), devices, devicesError: devicesError && messageText(devicesError, words), requests: unifiRequestLoad() };
 }

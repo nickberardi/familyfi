@@ -11,6 +11,8 @@ import { appsPolicyName, websitesPolicyName } from "@/lib/policy-names";
 import type { CategoryWebsites } from "@/lib/rules";
 import type { UnifiClient } from "../../unifi/client";
 import { gatewayDrift } from "../../unifi/drift";
+import { saveMessage, type Message } from "@/i18n/message";
+import { errorText } from "../../message-error";
 import { UnifiHttpError } from "../../unifi/errors";
 import { policyFingerprint } from "../../unifi/fingerprint";
 import { reclaims } from "../../unifi/lost-creates";
@@ -183,7 +185,6 @@ export async function firewallPolicies(
   return { policies, retainRuleIds, ruleOf };
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const isNotFound = (error: unknown) => error instanceof UnifiHttpError && error.status === 404;
 
 function namesMac(policy: FirewallPolicy | undefined, mac: string | null): boolean {
@@ -206,14 +207,14 @@ export async function keepFirewallPolicies(input: {
   refusedRuleIds: Set<string>;
   write: boolean;
   /** How a failure reads in what is returned. The record keeps the error's own message. */
-  explain?: (error: unknown) => string;
+  explain?: (error: unknown) => Message | string;
 }): Promise<{
-  failures: { key: string; ruleId: string; error: string }[];
+  failures: { key: string; ruleId: string; error: Message | string }[];
   changes: { key: string; ruleId: string; name: string; change: "new" | "changed" | "removed" }[];
 }> {
   const { client, siteId, store, site, write } = input;
   const explain = input.explain ?? errorText;
-  const failures: { key: string; ruleId: string; error: string }[] = [];
+  const failures: { key: string; ruleId: string; error: Message | string }[] = [];
   const changes: { key: string; ruleId: string; name: string; change: "new" | "changed" | "removed" }[] = [];
   const { policies, retainRuleIds } = await firewallPolicies(input.rules, site);
   const stored = await store.list<UnifiPolicyObject>(POLICY_PREFIX);
@@ -301,7 +302,7 @@ export async function keepFirewallPolicies(input: {
       await save(planned.key, { ...base, externalId: created.id, observed: fingerprint });
     } catch (error) {
       failures.push({ key: planned.key, ruleId: planned.ruleId, error: explain(error) });
-      if (write) await save(planned.key, { ...base, error: errorText(error) });
+      if (write) await save(planned.key, { ...base, error: saveMessage(errorText(error)) });
     }
   };
 
@@ -334,7 +335,7 @@ export async function keepFirewallPolicies(input: {
       await store.remove(row.key);
     } catch (error) {
       failures.push({ key, ruleId: object.ruleId, error: explain(error) });
-      await save(key, { ...object, externalId: id, error: errorText(error) });
+      await save(key, { ...object, externalId: id, error: saveMessage(errorText(error)) });
     }
   }
   return { failures, changes };

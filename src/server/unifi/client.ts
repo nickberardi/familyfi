@@ -1,3 +1,4 @@
+import { say } from "@/i18n/message";
 import { resolveIntegrationBase } from "./base-url";
 import { UnifiConfigError, UnifiHttpError, UnifiNetworkError, UnifiTimeoutError } from "./errors";
 import { collectPages } from "./paginate";
@@ -274,7 +275,7 @@ export class HttpUnifiClient implements UnifiClient {
     let reference = this.siteReferences.get(siteId);
     if (!reference) {
       const site = (await this.listSites()).find((candidate) => candidate.id === siteId);
-      if (!site) throw new UnifiConfigError("The UniFi site was not found.");
+      if (!site) throw new UnifiConfigError(say("errors.unifiSiteNotFound"));
       reference = site.internalReference;
       this.siteReferences.set(siteId, reference);
     }
@@ -402,5 +403,5 @@ export function cyberSecureSignatures(listed: { data?: unknown } | null): boolea
     const signature = (device as { ids_ips_signature?: { signature_type?: unknown } } | null)?.ids_ips_signature;
     return typeof signature?.signature_type === "string" ? [signature.signature_type] : [];
   });
-  return types.length === 0 ? null : types.includes("ETPRO");
+  return types.length === 0 ? null : types.includes("ETPRO"); // not shown: a code or name to match
 }

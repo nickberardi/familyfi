@@ -1,4 +1,7 @@
-export class ResolverConfigError extends Error {}
+import { say } from "@/i18n/message";
+import { MessageError } from "../message-error";
+
+export class ResolverConfigError extends MessageError {}
 
 /**
  * A DoH endpoint is configuration, not a credential, so it is stored and returned in
@@ -14,18 +17,18 @@ export class ResolverConfigError extends Error {}
 /** Must be an absolute HTTPS URL. Plain HTTP would put DNS queries back in the clear. */
 export function normalizeResolverUrl(raw: string): string {
   const value = raw.trim();
-  if (!value) throw new ResolverConfigError("Paste the DNS-over-HTTPS endpoint.");
+  if (!value) throw new ResolverConfigError(say("errors.resolverEndpointMissing"));
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
-    throw new ResolverConfigError("That is not a URL.");
+    throw new ResolverConfigError(say("errors.resolverNotUrl"));
   }
   if (parsed.protocol !== "https:") {
-    throw new ResolverConfigError("The endpoint must start with https://.");
+    throw new ResolverConfigError(say("errors.resolverNotHttps"));
   }
   if (!parsed.hostname.includes(".")) {
-    throw new ResolverConfigError("That URL has no host.");
+    throw new ResolverConfigError(say("errors.resolverNoHost"));
   }
   return parsed.toString();
 }

@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AssignmentState, FamilyRole, GroupKind } from "@prisma/client";
+import { ENGLISH } from "@/i18n/english";
 import { prisma } from "@/server/db";
 import { deleteGroup, updateGroup } from "@/server/groups";
 import { ruleFilterValues } from "@/server/plugin-values";
@@ -199,7 +200,7 @@ describe("filter rules", () => {
     expect(await prisma().pluginValue.count()).toBe(1);
   });
 
-  const plan = (body: object) => planRule(RulePlanBody.parse(body));
+  const plan = (body: object) => planRule(RulePlanBody.parse(body), ENGLISH);
 
   it("the plan names the offer, a problem that needs basic filtering, and no entries", async () => {
     const group = await child();

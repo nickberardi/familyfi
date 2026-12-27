@@ -1,4 +1,6 @@
+import { ENGLISH } from "@/i18n/english";
 import { SYNC_FAILURE } from "@/lib/sync-copy";
+import { savedText } from "@/server/message-error";
 /**
  * Named reconciler scenarios for the paths the other suites do not reach: a gateway that
  * refuses a write, a policy that vanishes mid-pass, a rule whose policy must be kept or
@@ -146,7 +148,7 @@ describe("reconciler paths", () => {
 
       const run = await lastRun();
       expect(run.status).toBe(ChangeStatus.failed);
-      expect(run.error).toMatch(/External\/WAN/);
+      expect(savedText(run.error, ENGLISH)).toMatch(/External\/WAN/);
       const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
       expect(household.connectionStatus).toBe("error");
       expect(household.connectionError).toBe(run.error);
@@ -290,7 +292,7 @@ describe("reconciler paths", () => {
 
       const run = await lastRun();
       expect(run.status).toBe(ChangeStatus.partial);
-      expect(run.error).toMatch(/no firewall zone/);
+      expect(savedText(run.error, ENGLISH)).toMatch(/no firewall zone/);
       expect(client.state.policies.some((policy) => policy.name.includes("Betsy"))).toBe(false);
     });
   });
@@ -309,7 +311,7 @@ describe("reconciler paths", () => {
       const partial = await lastRun();
       expect(partial.status).toBe(ChangeStatus.partial);
       // Sync says it in plain words; the policy keeps the raw error for diagnosis.
-      expect(partial.error).toBe(SYNC_FAILURE.gatewayError);
+      expect(savedText(partial.error, ENGLISH)).toBe(SYNC_FAILURE.gatewayError);
       const failed = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: policy.id } });
       expect(failed.lastError).toMatch(/500/);
       expect(failed.unifiPolicyId).toBe(policy.unifiPolicyId);

@@ -8,6 +8,7 @@ import child from "./en/child.json";
 import connect from "./en/connect.json";
 import countries from "./en/countries.json";
 import devices from "./en/devices.json";
+import errors from "./en/errors.json";
 import groups from "./en/groups.json";
 import lengths from "./en/lengths.json";
 import me from "./en/me.json";
@@ -23,6 +24,6 @@ import waits from "./en/waits.json";
 import watch from "./en/watch.json";
 import { createWords, type Area, type Table, type Words } from "./words";
 
-export const ENGLISH_TABLE = { alerts, child, connect, countries, devices, groups, lengths, me, phone, rules, settings, setup, shell, siri, time, tv, waits, watch } satisfies Record<Area, Table[string]>;
+export const ENGLISH_TABLE = { alerts, child, connect, countries, devices, errors, groups, lengths, me, phone, rules, settings, setup, shell, siri, time, tv, waits, watch } satisfies Record<Area, Table[string]>;
 
 export const ENGLISH: Words = createWords("en", ENGLISH_TABLE);

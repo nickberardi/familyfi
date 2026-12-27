@@ -1,10 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { parseHm } from "@/lib/schedule";
 import { prisma } from "../db";
 import { ApiError } from "../http";
 import { DEFAULT_WEEKLY_DAYS, DEFAULT_WEEKLY_TIME, nextWeeklyRunAt } from "../weekly-schedule";
-import { refreshResolverContexts, type ResolverContext } from "./discovery";
+import { refreshResolverContexts, writeContext, type WrittenContext } from "./discovery";
 import { ResolverConfigError, normalizeResolverUrl } from "./resolver-settings";
 import { rescheduleUpstreamProbe } from "./schedule";
 import { withUpstreamLock } from "./transaction";
@@ -37,7 +39,7 @@ function serialize(household: {
   dohProbeLastRunAt: Date | null;
   dohProbeTimeoutMs: number;
   timezone: string;
-}, context: ResolverContext) {
+}, context: WrittenContext) {
   const probeTime = household.dohProbeTime ?? DEFAULT_WEEKLY_TIME;
   const probeDays = household.dohProbeDays ?? DEFAULT_WEEKLY_DAYS;
   return {
@@ -63,8 +65,8 @@ function serialize(household: {
  * than a credential, and an operator who mistyped a profile id needs to be able to see
  * that rather than stare at a mask while every category reports unknown.
  */
-export async function getHouseholdResolver() {
-  const context = (await refreshResolverContexts()).household;
+export async function getHouseholdResolver(words: Words) {
+  const context = writeContext((await refreshResolverContexts()).household, words);
   const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() }, select: SELECT });
   return serialize(
     household ?? {
@@ -80,13 +82,16 @@ export async function getHouseholdResolver() {
   );
 }
 
-export async function setHouseholdResolver(input: { url?: string; probeEnabled?: boolean; probeTime?: string; probeDays?: number[]; timeoutMs?: number }) {
+export async function setHouseholdResolver(
+  input: { url?: string; probeEnabled?: boolean; probeTime?: string; probeDays?: number[]; timeoutMs?: number },
+  words: Words,
+) {
   let url: string | undefined;
   if (input.url !== undefined) {
     try {
       url = normalizeResolverUrl(input.url);
     } catch (error) {
-      if (error instanceof ResolverConfigError) throw new ApiError(400, "invalid_resolver", error.message);
+      if (error instanceof ResolverConfigError) throw new ApiError(400, "invalid_resolver", error.text);
       throw error;
     }
   }
@@ -94,7 +99,7 @@ export async function setHouseholdResolver(input: { url?: string; probeEnabled?:
     try {
       parseHm(input.probeTime);
     } catch {
-      throw new ApiError(400, "invalid_probe_time", "Times must be HH:MM in 24-hour form.");
+      throw new ApiError(400, "invalid_probe_time", say("errors.scheduleTime"));
     }
   }
 
@@ -119,7 +124,7 @@ export async function setHouseholdResolver(input: { url?: string; probeEnabled?:
     });
   });
   rescheduleUpstreamProbe();
-  const context = (await refreshResolverContexts()).household;
+  const context = writeContext((await refreshResolverContexts()).household, words);
   return serialize(household, context);
 }
 

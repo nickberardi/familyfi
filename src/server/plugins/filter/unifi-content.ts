@@ -9,6 +9,8 @@
 
 import { createHash } from "node:crypto";
 import { BLOCKED_WEBSITES, dpiCategoryItem, dpiAppItem, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
+import { say, saveMessage, type Message } from "@/i18n/message";
+import { errorText, MessageError } from "../../message-error";
 import type { UnifiClient } from "../../unifi/client";
 import { UnifiHttpError } from "../../unifi/errors";
 import type { ContentFilterPolicy, ContentFilterWrite, DpiCatalogItem } from "../../unifi/types";
@@ -40,7 +42,7 @@ export function gatewayItem(spec: GatewaySpec, id: string, name?: string): Filte
   const dpi = dpiItemId(id);
   if (!dpi) return null;
   const category = dpi.kind === "category";
-  return { id, name: name ?? `${category ? "Category" : "App"} ${dpi.id}`, section: category ? "more" : "apps", type: "pick", defaultValue: false, value: false, pluginValue: null };
+  return { id, name: name ?? say(category ? "errors.filterUnknownCategory" : "errors.filterUnknownApp", { id: dpi.id }), section: category ? "more" : "apps", type: "pick", defaultValue: false, value: false, pluginValue: null };
 }
 
 /** The offer a rule is checked against: the fixed items, and an item for each gateway id the rule names. */
@@ -59,14 +61,15 @@ export type UnifiFilterObject = {
   ruleId: string;
   externalId: string | null;
   fingerprint: string;
+  /** Why it failed, as `saveMessage` keeps it. */
   error: string | null;
   /** The gateway's policy ids before a create whose answer never came. Only a policy that is not
    *  among them can be the one that create made. Absent when no create is unanswered. */
   before?: string[];
 };
 
-export const FAMILY = "FAMILY";
-export const ADVERTISEMENT = "ADVERTISEMENT";
+export const FAMILY = "FAMILY"; // not shown: an id of the gateway
+export const ADVERTISEMENT = "ADVERTISEMENT"; // not shown: an id of the gateway
 const SAFE_SEARCH = "SAFE_SEARCH";
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -96,21 +99,21 @@ export function gatewayFilterCheck(spec: GatewaySpec, rule: Rule): RulePolicyPro
   const firewall = hasFirewallPicks(rule);
   // First, so a network rule is never given an item that can't work there either.
   if (hasContent(spec, rule) && rule.impact.mode === "networks") {
-    return [{ field: "impact", message: `${name} can’t use basic filtering, Block ads or Safe Search on a whole network.` }];
+    return [{ field: "impact", message: say("errors.filterNotOnNetwork", { service: name }) }];
   }
   // The gateway takes Safe Search or websites only beside a category: basic filtering, ads or another.
   const categorized = categories(spec, rule).length > 0;
   if (isOn(rule, SAFE_SEARCH) && !categorized) {
-    return [{ field: SAFE_SEARCH, message: `${name} needs basic filtering on to use Safe Search.`, needs: [FAMILY, ADVERTISEMENT] }];
+    return [{ field: SAFE_SEARCH, message: say("errors.filterSafeSearchNeeds", { service: name }), needs: [FAMILY, ADVERTISEMENT] }];
   }
   if (contentWebsites(rule).length > 0 && !categorized) {
-    return [{ field: BLOCKED_WEBSITES, message: `${name} needs basic filtering on to block websites.`, needs: [FAMILY, ADVERTISEMENT] }];
+    return [{ field: BLOCKED_WEBSITES, message: say("errors.filterWebsitesNeeds", { service: name }), needs: [FAMILY, ADVERTISEMENT] }];
   }
   if (!hasContent(spec, rule) && !firewall) {
-    return [{ field: FAMILY, message: `${name} needs at least one pick in a filter.`, needs: [FAMILY] }];
+    return [{ field: FAMILY, message: say("errors.filterNeedsPick", { service: name }), needs: [FAMILY] }];
   }
   if (firewall && collapseSchedule(rule.schedule).length > 1) {
-    return [{ field: "schedule", message: `${name} takes one schedule for each firewall policy.` }];
+    return [{ field: "schedule", message: say("errors.filterOneSchedule", { service: name }) }];
   }
   return [];
 }
@@ -119,8 +122,8 @@ export function gatewayFilterCheck(spec: GatewaySpec, rule: Rule): RulePolicyPro
 export function gatewayFilterBody(spec: GatewaySpec, rule: Rule, index: number, devices: string[]): ContentFilterWrite {
   const entries = collapseSchedule(rule.schedule);
   const entry = entries[index];
-  const name = `FamilyFi ${rule.name}${entries.length > 1 ? ` – ${index + 1}` : ""}`.slice(0, 64);
-  let schedule: ContentFilterWrite["schedule"] = { mode: "ALWAYS" };
+  const name = `FamilyFi ${rule.name}${entries.length > 1 ? ` – ${index + 1}` : ""}`.slice(0, 64); // not shown: a policy's name on the gateway, which FamilyFi finds it by
+  let schedule: ContentFilterWrite["schedule"] = { mode: "ALWAYS" }; // not shown: a code or name to match
   if (entry.mode === "weekly") {
     schedule = {
       mode: "EVERY_WEEK",
@@ -138,7 +141,7 @@ export function gatewayFilterBody(spec: GatewaySpec, rule: Rule, index: number, 
     categories: categories(spec, rule).sort(),
     allow_list: [],
     block_list: contentWebsites(rule),
-    safe_search: isOn(rule, SAFE_SEARCH) ? ["GOOGLE", "BING", "YOUTUBE"] : [],
+    safe_search: isOn(rule, SAFE_SEARCH) ? ["GOOGLE", "BING", "YOUTUBE"] : [], // not shown: an id of the gateway
     schedule,
   };
 }
@@ -153,7 +156,7 @@ export type UnifiFilterClient = Pick<UnifiClient, "listContentFilters" | "create
 /** The gateway's categories and apps, by name. */
 export type UnifiCatalog = () => Promise<{ categories: DpiCatalogItem[]; applications: DpiCatalogItem[] }>;
 
-export type GatewayPluginDeps = { client: UnifiFilterClient; siteId: string; store: PluginStore; site?: UnifiSite; catalog?: UnifiCatalog; explain?: (error: unknown) => string };
+export type GatewayPluginDeps = { client: UnifiFilterClient; siteId: string; store: PluginStore; site?: UnifiSite; catalog?: UnifiCatalog; explain?: (error: unknown) => Message | string };
 
 /** The same policy gives the same fingerprint, whether it was sent or read from the gateway. */
 function fingerprint(body: ContentFilterWrite): string {
@@ -190,8 +193,6 @@ type Step =
     }
   | { kind: "removed"; key: string; object: UnifiFilterObject; policy: ContentFilterPolicy | undefined };
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** A gateway plugin: the engine, run with one plugin's spec. */
 export class GatewayFilterPlugin implements FilterPlugin {
   readonly name: string;
@@ -201,7 +202,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
   private readonly store: PluginStore;
   private readonly site: UnifiSite | undefined;
   private readonly catalog: UnifiCatalog | undefined;
-  private readonly explain: (error: unknown) => string;
+  private readonly explain: (error: unknown) => Message | string;
 
   constructor(spec: GatewaySpec, deps: GatewayPluginDeps) {
     this.spec = spec;
@@ -244,9 +245,9 @@ export class GatewayFilterPlugin implements FilterPlugin {
     const changes: RulePolicyChange[] = [];
     for (const step of await this.steps(rules)) {
       if (step.kind === "new" || step.kind === "changed") {
-        changes.push({ ruleId: step.rule.ruleId, name: step.body.name, change: step.kind, kind: "Website filter", impact: step.rule.impact });
+        changes.push({ ruleId: step.rule.ruleId, name: step.body.name, change: step.kind, kind: say("errors.filterObjectWebsites"), impact: step.rule.impact });
       } else if (step.kind === "removed" && step.policy) {
-        changes.push({ ruleId: step.object.ruleId, name: step.policy.name, change: "removed", kind: "Website filter", impact: { mode: "groups", groupIds: [] } });
+        changes.push({ ruleId: step.object.ruleId, name: step.policy.name, change: "removed", kind: say("errors.filterObjectWebsites"), impact: { mode: "groups", groupIds: [] } });
       }
     }
     if (this.site) {
@@ -257,7 +258,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
           ruleId: change.ruleId,
           name: change.name,
           change: change.change,
-          kind: "Firewall policy",
+          kind: say("errors.filterObjectFirewall"),
           impact: change.change === "removed" || !rule ? { mode: "groups", groupIds: [] } : rule.impact,
         });
       }
@@ -288,8 +289,8 @@ export class GatewayFilterPlugin implements FilterPlugin {
   }
 
   async sync(rules: Rule[]): Promise<RuleOutcome[]> {
-    const errors = new Map<string, string>();
-    const fail = (rule: Rule, error: string) => {
+    const errors = new Map<string, Message | string>();
+    const fail = (rule: Rule, error: Message | string) => {
       if (!errors.has(rule.key)) errors.set(rule.key, error);
     };
     let removalError: unknown = null;
@@ -301,7 +302,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
     for (const step of await this.steps(rules)) {
       if (step.kind === "refused") {
         fail(step.rule, step.problem.message);
-        for (const object of step.objects) await this.store.set(object.key, { ...object.value, error: step.problem.message });
+        for (const object of step.objects) await this.store.set(object.key, { ...object.value, error: saveMessage(step.problem.message) });
       } else if (step.kind === "new") {
         const object: UnifiFilterObject = { ruleId: step.rule.ruleId, externalId: null, fingerprint: step.fingerprint, error: null };
         // Written first, so a create whose answer is lost can still be found, and only among
@@ -315,7 +316,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
           hold(step.rule);
           // A refusal made nothing, so nothing may be adopted for it later.
           const refused = error instanceof UnifiHttpError && error.status >= 400 && error.status < 500;
-          await this.store.set(step.key, { ...object, error: errorText(error), ...(refused ? {} : { before: step.before }) });
+          await this.store.set(step.key, { ...object, error: saveMessage(errorText(error)), ...(refused ? {} : { before: step.before }) });
         }
       } else if (step.kind === "changed") {
         let object = step.object!;
@@ -329,7 +330,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
         } catch (error) {
           fail(step.rule, errorText(error));
           hold(step.rule);
-          await this.store.set(step.key, { ...object, error: errorText(error) });
+          await this.store.set(step.key, { ...object, error: saveMessage(errorText(error)) });
         }
       } else if (step.kind === "same") {
         const object = step.object!;
@@ -351,7 +352,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
           }
           await this.store.remove(step.key);
         } catch (error) {
-          await this.store.set(step.key, { ...object, error: errorText(error) });
+          await this.store.set(step.key, { ...object, error: saveMessage(errorText(error)) });
           removalError ??= error;
         }
       }
@@ -365,10 +366,10 @@ export class GatewayFilterPlugin implements FilterPlugin {
         const rule = keys.get(`rule:${failure.ruleId}:${windowKey}`) ?? keys.get(windowKey) ?? rules.find((each) => each.ruleId === failure.ruleId);
         if (rule) fail(rule, failure.error);
         // A deleted rule has no outcome to carry its failure, so the pass itself fails.
-        else removalError ??= new Error(failure.error);
+        else removalError ??= new MessageError(failure.error);
       }
     } else {
-      for (const rule of rules) if (hasFirewallPicks(rule) && !this.problem(rule)) fail(rule, `${this.spec.offer.name} has no firewall to write to here.`);
+      for (const rule of rules) if (hasFirewallPicks(rule) && !this.problem(rule)) fail(rule, say("errors.filterNoFirewall", { service: this.spec.offer.name }));
     }
     if (removalError) throw removalError;
     return rules.map((rule) => ({ key: rule.key, ruleId: rule.ruleId, error: errors.get(rule.key) ?? null }));

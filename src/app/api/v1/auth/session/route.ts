@@ -8,6 +8,6 @@ export async function GET(request: Request) {
     if (error || !session) return error!;
     return Response.json({ session: toPublicSession(session), ...(await sessionHousehold()) });
   } catch (error) {
-    return jsonCaughtError(error);
+    return jsonCaughtError(request, error);
   }
 }

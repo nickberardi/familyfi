@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UpstreamSource, UpstreamVerdict } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createCategoryRoute } from "@/app/api/v1/upstream/categories/route";
@@ -18,6 +18,14 @@ import { domainVerdict, effectiveCheck, type UpstreamCheckRow } from "@/lib/upst
 import { answered } from "../helpers/answered";
 import { authFromLogin, request } from "../helpers/http";
 import { resetDatabase } from "../helpers/db";
+import { ENGLISH } from "@/i18n/english";
+import { normalizeDomains } from "@/server/upstream-categories";
+
+// The real one, unless a test makes it fail.
+vi.mock("@/server/upstream-categories", async (original) => {
+  const actual = await original<typeof import("@/server/upstream-categories")>();
+  return { ...actual, normalizeDomains: vi.fn(actual.normalizeDomains) };
+});
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
 
@@ -49,7 +57,7 @@ type PublicCategory = {
 const json = { "content-type": "application/json" };
 
 async function categories() {
-  const response = await answered("GET /api/v1/upstream/categories", async () => ({ categories: await listUpstreamCategories() }));
+  const response = await answered("GET /api/v1/upstream/categories", async () => ({ categories: await listUpstreamCategories(ENGLISH) }));
   expect(response.status).toBe(200);
   return ((await response.json()) as { categories: PublicCategory[] }).categories;
 }
@@ -64,13 +72,13 @@ async function bySlug(slug: string) {
 /** Creates a category. A body the request schema refuses goes through the route, whose refusal that is. */
 async function createCategory(body: Record<string, unknown>) {
   const parsed = UpstreamCategoryCreateBody.safeParse(body);
-  if (parsed.success) return answered("POST /api/v1/upstream/categories", async () => ({ category: await createUpstreamCategory(parsed.data) }), 201);
+  if (parsed.success) return answered("POST /api/v1/upstream/categories", async () => ({ category: await createUpstreamCategory(parsed.data, ENGLISH) }), 201);
   return createCategoryRoute(request("/api/v1/upstream/categories", { method: "POST", auth: await signedIn(), headers: json, body: JSON.stringify(body) }));
 }
 
 async function patch(id: string, body: Record<string, unknown>) {
   const parsed = UpstreamCategoryUpdateBody.safeParse(body);
-  if (parsed.success) return answered("PATCH /api/v1/upstream/categories/{id}", () => updateUpstreamCategory(id, parsed.data));
+  if (parsed.success) return answered("PATCH /api/v1/upstream/categories/{id}", () => updateUpstreamCategory(id, parsed.data, ENGLISH));
   return patchCategoryRoute(request(`/api/v1/upstream/categories/${id}`, { method: "PATCH", auth: await signedIn(), headers: json, body: JSON.stringify(body) }), {
     params: Promise.resolve({ id }),
   });
@@ -249,6 +257,18 @@ describe("upstream categories API", () => {
       expect(body.error.code, bad).toBe("invalid_domain");
       expect(body.error.message.length, bad).toBeGreaterThan(0);
     }
+  });
+
+  it("answers 400 with an error's own words when what failed isn't FamilyFi's refusal", async () => {
+    const auth = await signedIn();
+    vi.mocked(normalizeDomains).mockImplementationOnce(() => {
+      throw new TypeError("domains.map is not a function");
+    });
+    const response = await createCategoryRoute(
+      request("/api/v1/upstream/categories", { method: "POST", auth, headers: { ...json, "accept-language": "de" }, body: JSON.stringify({ label: "Streaming" }) }),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toEqual({ code: "invalid_request", message: "domains.map is not a function" });
   });
 
   it("clears the last verdict when checking is turned off", async () => {

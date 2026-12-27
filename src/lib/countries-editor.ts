@@ -3,7 +3,7 @@
  * checks before saving, what it sends, and its copy. The rule's name, kind and schedule are
  * FamilyFi's; only its switch, countries and what it applies to change, picked as for any rule.
  */
-import { compareNames, dateLocale } from "@/i18n/format";
+import { compareNames, dateLocale, searchText } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import { COUNTRY_CODES, RECOMMENDED_BLOCKED_COUNTRIES, countriesSummary, countryName, type Country } from "./countries";
 import type { HouseholdStore } from "./household-store";
@@ -38,17 +38,23 @@ export function resetRecommendedCountries(draft: CountriesDraft): CountriesDraft
   return { ...draft, countries: [...RECOMMENDED_BLOCKED_COUNTRIES].sort() };
 }
 
-/** Countries not yet picked whose name or code starts a word of the query, at most `limit`. */
+/**
+ * Countries not yet picked whose name or code starts a word of the query, at most `limit`, by name.
+ * One that fits only without its accents ("aland" for Åland) takes a place no other match needs.
+ */
 export function searchCountries(query: string, picked: readonly string[], limit = 8, words: Words): Country[] {
-  const lower = (text: string) => text.toLocaleLowerCase(dateLocale(words));
-  const needle = lower(query.trim());
-  if (!needle) return [];
+  const typed = query.trim();
+  if (!typed) return [];
   const byName = compareNames(words);
-  return COUNTRY_CODES.filter((code) => !picked.includes(code))
+  const starts = (name: string, needle: string) => name.startsWith(needle) || name.split(/[\s&-]+/).some((word) => word.startsWith(needle));
+  const lower = (text: string) => text.toLocaleLowerCase(dateLocale(words));
+  const countries = COUNTRY_CODES.filter((code) => !picked.includes(code))
     .map((code) => ({ code, name: countryName(code, words) }))
-    .filter(({ code, name }) => code.toLowerCase() === query.trim().toLowerCase() || lower(name).startsWith(needle) || lower(name).split(/[\s&-]+/).some((word) => word.startsWith(needle)))
-    .sort((a, b) => byName(a.name, b.name))
-    .slice(0, limit);
+    .sort((a, b) => byName(a.name, b.name));
+  const exact = countries.filter(({ code, name }) => code.toLowerCase() === typed.toLowerCase() || starts(lower(name), lower(typed)));
+  const needle = searchText(typed, words);
+  const withoutAccents = needle ? countries.filter((country) => !exact.includes(country) && starts(searchText(country.name, words), needle)) : [];
+  return [...exact, ...withoutAccents].slice(0, limit).sort((a, b) => byName(a.name, b.name));
 }
 
 /** The picked countries by name, the order the summary uses. */

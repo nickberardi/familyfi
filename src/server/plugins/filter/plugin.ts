@@ -8,6 +8,8 @@
  * to the plugin.
  */
 
+import { say, type Message } from "@/i18n/message";
+
 /** Where an item appears in the rule editor. */
 export type FilterSection = "parental" | "privacy" | "security" | "apps" | "more";
 
@@ -29,8 +31,9 @@ export type FilterValue = boolean | string[];
 /** One thing the plugin lets a customer set. */
 export type FilterItem = {
   id: string;
-  name: string;
-  description?: string;
+  // FamilyFi's own words are a message, written for whoever reads them; the service's own words are text.
+  name: Message | string;
+  description?: Message | string;
   section: FilterSection;
   // switch: its own row, on or off. pick: chosen from a list, shown as a chip in the parental,
   // privacy and security sections and found by search in apps and more. enter: a list the
@@ -86,17 +89,17 @@ export type Rule = {
 
 /** Why a filter can't be applied. `field` is an item id, or "schedule" or "impact".
  *  `needs`: item ids, any one of which would fix the problem. */
-export type RulePolicyProblem = { field: string; message: string; needs?: string[] };
+export type RulePolicyProblem = { field: string; message: Message | string; needs?: string[] };
 
 /** What happened to one filter in a sync. */
-export type RuleOutcome = { key: string; ruleId: string; error: string | null };
+export type RuleOutcome = { key: string; ruleId: string; error: Message | string | null };
 
 /** One object the plugin would create, change or remove. FamilyFi writes the sentence. */
 export type RulePolicyChange = {
   ruleId: string | null;
   name: string; // the object's name in the service
   change: "new" | "changed" | "removed";
-  kind: string; // what the service calls it, e.g. "Website filter" or "Profile"
+  kind: Message | string; // what the service calls it, e.g. "Website filter" or "Profile"
   impact: RuleImpact; // a removed object nobody owns has groups mode with no ids
 };
 
@@ -145,27 +148,27 @@ export function checkAgainstOffer(offer: FilterPluginOffer, rule: Rule): RulePol
   const problems: RulePolicyProblem[] = [];
   const items = new Map(offer.items.map((item) => [item.id, item]));
   for (const id of Object.keys(rule.values)) {
-    if (!items.has(id)) problems.push({ field: id, message: `${name} has nothing called ${id}.` });
+    if (!items.has(id)) problems.push({ field: id, message: say("errors.filterNothingCalled", { service: name, item: id }) });
   }
   for (const [id, chosen] of Object.entries(rule.values)) {
     const item = items.get(id);
     if (!item) continue;
     const isList = Array.isArray(chosen.value);
     if (isList !== (item.type === "enter")) {
-      problems.push({ field: id, message: `${name} can't take that value for ${item.name}.` });
+      problems.push({ field: id, message: say("errors.filterValueRefused", { service: name, item: item.name }) });
     }
   }
   const modes = rule.schedule.map((entry) => entry.mode);
   if (modes.includes("always") && modes.some((mode) => mode !== "always")) {
-    problems.push({ field: "schedule", message: "A rule is always on or scheduled, not both." });
+    problems.push({ field: "schedule", message: say("errors.filterAlwaysAndScheduled") });
   }
   const unkept = modes.find((mode) => mode !== "always" && !offer.schedules.includes(mode));
-  if (unkept) problems.push({ field: "schedule", message: `${name} can't keep that kind of schedule.` });
+  if (unkept) problems.push({ field: "schedule", message: say("errors.filterScheduleKind", { service: name }) });
   if (rule.impact.mode === "groups" && !offer.targets.groups) {
-    problems.push({ field: "impact", message: `${name} can't filter groups.` });
+    problems.push({ field: "impact", message: say("errors.filterNoGroups", { service: name }) });
   }
   if (rule.impact.mode === "networks" && !offer.targets.networks) {
-    problems.push({ field: "impact", message: `${name} can't filter networks.` });
+    problems.push({ field: "impact", message: say("errors.filterNoNetworks", { service: name }) });
   }
   return problems;
 }

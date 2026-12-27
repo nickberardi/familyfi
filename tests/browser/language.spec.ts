@@ -35,7 +35,7 @@ function errorsOf(page: Page): string[] {
 }
 
 /** An entry's key drawn in place of its text, which is what a missing entry shows. */
-const KEY = new RegExp(`\\b(${[...WEB_AREAS, "phone", "watch", "siri", "me", "tv"].join("|")})\\.[a-z]\\w+`);
+const KEY = new RegExp(`\\b(${[...WEB_AREAS, "errors", "phone", "watch", "siri", "me", "tv"].join("|")})\\.[a-z]\\w+`);
 
 for (const locale of ["en-US", "de-DE"])
   test.describe(`a ${locale} browser`, { tag: "@desktop" }, () => {

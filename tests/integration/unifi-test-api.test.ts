@@ -124,7 +124,7 @@ describe("POST /api/v1/settings/unifi/test", () => {
     const { error } = (await response.json()) as { error: { code: string; message: string; link?: unknown; sites?: unknown } };
     expect(error.code).toBe("unifi_invalid");
     expect(error.message).toMatch(/^FamilyFi can’t reach a gateway at 127\.0\.0\.1:65530\./);
-    expect(error.link).toEqual(UNIFI_TEST_HELP);
+    expect(error.link).toEqual({ ...UNIFI_TEST_HELP, label: "Help with connecting your gateway" });
     expect(error.sites).toBeUndefined();
   });
 

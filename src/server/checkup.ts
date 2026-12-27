@@ -1,4 +1,5 @@
 import { RuleKind, RuleScope, type Household, type Prisma } from "@prisma/client";
+import { asMessage, messageText, say, saveMessage } from "@/i18n/message";
 import { ENGLISH } from "@/i18n/english";
 import {
   CHECK_KIND,
@@ -18,6 +19,7 @@ import {
   type CheckupResult,
   type CheckupInputs,
   type CheckupState,
+  type SavedCheckupPolicy,
   type CheckupWifi,
 } from "@/lib/checkup";
 import { QUARANTINE_RULE_ID } from "@/lib/rules";
@@ -25,6 +27,7 @@ import { consoleHouseArea } from "@/lib/house-area";
 import { prisma } from "./db";
 import { recordCheckupFindings, type AppearedFinding } from "./alerts/producers";
 import { ApiError } from "./http";
+import { errorText, savedText } from "./message-error";
 import type { GatewayDriftChange } from "./unifi/drift";
 import { normalizeMac } from "./mac";
 import type { UnifiClient } from "./unifi/client";
@@ -35,12 +38,12 @@ import { networkInScope, type NetworkScope } from "./unifi/scope";
 import { familyfiMac } from "./familyfi-computer";
 import { mapClientsToZones } from "./unifi/mapping";
 import type { ClientOverview, FirewallZone, NetworkDetails } from "./unifi/types";
-import type { CheckupPolicy } from "@/lib/checkup";
 import type { UpdateCheck } from "@/lib/types";
 import { getUpdateCheckSnapshot } from "./update-check";
 import { currentHouseholdId } from "./household-context";
 import { connect } from "node:net";
 import { demoModeEnabled } from "./env";
+import type { Words } from "@/i18n/words";
 
 /**
  * The network checkup (`src/lib/checkup.ts` holds the checks): it reads what sync already read, plus
@@ -82,13 +85,13 @@ async function checkup(household: Household, client: UnifiClient, preload?: Chec
   const siteId = household.unifiSiteId;
   if (!siteId) return;
   const now = new Date();
-  let inputs: CheckupInputs;
+  let inputs: CheckupInputs<SavedCheckupPolicy>;
   try {
     inputs = await readInputs(household, client, siteId, preload);
   } catch (error) {
     // The findings and the time of the last run stay as they were: a failed read says nothing new
     // about the network, and the next sync pass tries again.
-    const message = error instanceof Error ? error.message : String(error);
+    const message = saveMessage(errorText(error));
     await prisma().household.update({ where: { id: currentHouseholdId() }, data: { checkupError: message } });
     return;
   }
@@ -165,7 +168,7 @@ function cidrNetwork(subnet: string): string | null {
   return `${[24, 16, 8, 0].map((shift) => Math.floor(base / 2 ** shift) % 256).join(".")}/${prefix}`;
 }
 
-async function readInputs(household: Household, client: UnifiClient, siteId: string, preload?: CheckupPreload): Promise<CheckupInputs> {
+async function readInputs(household: Household, client: UnifiClient, siteId: string, preload?: CheckupPreload): Promise<CheckupInputs<SavedCheckupPolicy>> {
   const networks = preload?.networks ?? (await loadNetworkDetails(client, siteId));
   const [zones, clients, networkClientIds] = preload
     ? [preload.zones, preload.clients, preload.networkClientIds]
@@ -237,7 +240,7 @@ async function readHomePort(timeoutMs = 3000): Promise<CheckupInputs["homePort"]
     };
     socket.once("connect", () => done(true));
     socket.once("timeout", () => done(null));
-    socket.once("error", (error: NodeJS.ErrnoException) => done(error.code === "ECONNREFUSED" ? false : null));
+    socket.once("error", (error: NodeJS.ErrnoException) => done(error.code === "ECONNREFUSED" ? false : null)); // not shown: a code or name to match
   });
   return open === null ? null : { address: `${url.hostname}:${port}`, open };
 }
@@ -321,7 +324,7 @@ async function readDrift(now = new Date()): Promise<CheckupDrift[]> {
     putBack: row.lastError === null,
   });
   return [
-    ...appPolicies.map((row) => ({ rule: { id: QUARANTINE_RULE_ID, name: "Quarantine" }, ...drift(row) })),
+    ...appPolicies.map((row) => ({ rule: { id: QUARANTINE_RULE_ID, name: "Quarantine" }, ...drift(row) })), // not shown: clients name a built-in rule by its id
     ...rulePolicies.map((row) => ({
       rule: { id: row.rule.id, name: row.rule.name },
       ...(row.rule.systemGroup ? { group: row.rule.systemGroup } : {}),
@@ -396,7 +399,7 @@ async function storedFindings(tx: Prisma.TransactionClient, where: Prisma.Checku
  * did not find it), or now about something else than when last seen, else null; never while it is
  * dismissed. A dismissal is kept: it holds whenever the finding is about what was dismissed.
  */
-async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResult, stored: Map<string, StoredFinding>, now: Date): Promise<AppearedFinding | null> {
+async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResult<SavedCheckupPolicy>, stored: Map<string, StoredFinding>, now: Date): Promise<AppearedFinding | null> {
   const details = finding.details as Prisma.InputJsonValue;
   const row = stored.get(finding.key);
   const isNew = !row || row.goneAt !== null;
@@ -411,7 +414,7 @@ async function upsertFinding(tx: Prisma.TransactionClient, finding: CheckupResul
 }
 
 /** The findings `upsertFinding` says appeared. */
-async function upsertFindings(tx: Prisma.TransactionClient, findings: CheckupResult[], stored: Map<string, StoredFinding>, now: Date): Promise<AppearedFinding[]> {
+async function upsertFindings(tx: Prisma.TransactionClient, findings: CheckupResult<SavedCheckupPolicy>[], stored: Map<string, StoredFinding>, now: Date): Promise<AppearedFinding[]> {
   const appeared: AppearedFinding[] = [];
   for (const finding of findings) {
     const row = await upsertFinding(tx, finding, stored, now);
@@ -424,7 +427,7 @@ async function upsertFindings(tx: Prisma.TransactionClient, findings: CheckupRes
  * The gateway's policies no FamilyFi record claims, read now rather than from the sync pass, whose
  * list is from before it created and removed its own. Null when UniFi would not list them.
  */
-async function readUnrecordedPolicies(household: Household, client: UnifiClient, siteId: string, zones: FirewallZone[]): Promise<CheckupPolicy[] | null> {
+async function readUnrecordedPolicies(household: Household, client: UnifiClient, siteId: string, zones: FirewallZone[]): Promise<SavedCheckupPolicy[] | null> {
   try {
     const scope = { connectionIdentity: ownershipScope(household).connectionIdentity, siteId };
     const [policies, filters] = await Promise.all([client.listPolicies(siteId), listContentFilters(client, siteId)]);
@@ -451,7 +454,7 @@ async function readWifis(client: UnifiClient, siteId: string, defaultNetworkId: 
         id: wifi.id,
         name: wifi.name,
         enabled: wifi.enabled,
-        networkId: network?.type === "SPECIFIC" && "networkId" in network ? (network.networkId ?? null) : defaultNetworkId,
+        networkId: network?.type === "SPECIFIC" && "networkId" in network ? (network.networkId ?? null) : defaultNetworkId, // not shown: a code or name to match
         frequenciesGHz: wifi.broadcastingFrequenciesGHz ?? null,
         security: wifi.securityConfiguration?.type ?? "",
         multicastToUnicastConversionEnabled: wifi.multicastToUnicastConversionEnabled === true,
@@ -481,8 +484,25 @@ type FindingRow = {
 const dismissed = (row: Pick<FindingRow, "check" | "dismissedAt" | "dismissedSubject" | "subject">) =>
   row.dismissedAt !== null && row.dismissedSubject !== null && dismissalHolds(row.check, row.dismissedSubject, row.subject);
 
+/**
+ * A finding's details in the reader's language. Only an object is FamilyFi's own words: text is a name
+ * the family typed, or what an earlier version saved. A message this version doesn't know is left out.
+ */
+function readDetails(saved: Prisma.JsonValue, words: Words): CheckupDetails {
+  const { policies, ...details } = saved as CheckupDetails<SavedCheckupPolicy>;
+  if (!policies) return details;
+  return {
+    ...details,
+    policies: policies.map((policy) => {
+      const { copyOf, ...rest } = policy;
+      const name = typeof copyOf === "string" ? copyOf : asMessage(copyOf);
+      return name ? { ...policy, copyOf: messageText(name, words) } : rest;
+    }),
+  };
+}
+
 /** The checkup as `GET /checkup` returns it. */
-export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot()): Promise<CheckupState> {
+export async function checkupState(words: Words, update: UpdateCheck = getUpdateCheckSnapshot()): Promise<CheckupState> {
   await recordUpdateFinding(update);
   const [household, rows] = await Promise.all([
     prisma().household.findUniqueOrThrow({ where: { id: currentHouseholdId() } }),
@@ -490,12 +510,13 @@ export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot(
   ]);
   const findings = rows
     .filter((row) => knownCheck(row.check))
+    .map((row) => ({ ...row, details: readDetails(row.details, words) }))
     .map((row) => ({
       id: row.key,
       check: row.check as CheckupCheck,
       kind: CHECK_KIND[row.check as CheckupCheck],
-      details: row.details as CheckupDetails,
-      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details as CheckupDetails }, ENGLISH),
+      details: row.details,
+      message: checkupMessage({ check: row.check as CheckupCheck, details: row.details }, words),
       firstSeenAt: row.firstSeenAt.toISOString(),
       lastSeenAt: row.lastSeenAt.toISOString(),
       dismissed: dismissed(row),
@@ -509,7 +530,7 @@ export async function checkupState(update: UpdateCheck = getUpdateCheckSnapshot(
   const passed = CHECKUP_CHECKS.filter((check) =>
     check === "update_available" ? upToDate && !found.has(check) : ran && !found.has(check) && !household.checkupSkipped.includes(check),
   );
-  return { ranAt: household.checkupRanAt?.toISOString() ?? null, error: household.checkupError, findings, passed };
+  return { ranAt: household.checkupRanAt?.toISOString() ?? null, error: savedText(household.checkupError, words), findings, passed };
 }
 
 /** The open problems, for the nav badge on `GET /sync`. */
@@ -533,7 +554,7 @@ export async function setFindingDismissed(key: string, value: boolean): Promise<
 }
 
 /** Dismiss a finding ("Dismiss", or "This is intended" for a note), or show it again, and answer with the checkup as it now stands. */
-export async function dismissFinding(id: string, dismissed: boolean) {
-  if (!(await setFindingDismissed(id, dismissed))) throw new ApiError(404, "not_found", "Finding not found.");
-  return checkupState();
+export async function dismissFinding(id: string, dismissed: boolean, words: Words) {
+  if (!(await setFindingDismissed(id, dismissed))) throw new ApiError(404, "not_found", say("errors.checkupFindingNotFound"));
+  return checkupState(words);
 }

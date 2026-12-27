@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decryptSecret } from "@/server/crypto";
 import { prisma } from "@/server/db";
+import { ENGLISH } from "@/i18n/english";
 import { getUnifiSettings as readUnifiSettings, saveUnifiConnection } from "@/server/unifi-settings";
 import { DEV_MOCK_BASE_URL, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
 import { answered } from "../helpers/answered";
@@ -42,7 +43,7 @@ describe("stored UniFi API key", () => {
       }),
     ).toBe(API_KEY);
 
-    const settings = await answered("GET /api/v1/settings/unifi", async () => ({ unifi: await readUnifiSettings() }));
+    const settings = await answered("GET /api/v1/settings/unifi", async () => ({ unifi: await readUnifiSettings(ENGLISH) }));
     expect(settings.status).toBe(200);
     expect(await settings.text()).not.toContain(API_KEY);
   });

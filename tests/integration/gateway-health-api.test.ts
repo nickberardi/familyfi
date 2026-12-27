@@ -11,6 +11,7 @@ import { createSession } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { runReconcileOnce } from "@/server/reconciliation";
 import { getHouseholdSettings } from "@/server/household";
+import { ENGLISH } from "@/i18n/english";
 import { getUnifiSettings, saveManagedNetworks, saveUnifiConnection } from "@/server/unifi-settings";
 import { DEV_MOCK_API_KEY, DEV_MOCK_BASE_URL, getSharedDevMockClient, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
 import { forgetSiteNetworks } from "@/server/unifi/network-cache";
@@ -36,7 +37,7 @@ async function signedIn(): Promise<SessionAuth> {
   return authFromLogin(response);
 }
 
-const getUnifi = () => answered("GET /api/v1/settings/unifi", async () => ({ unifi: await getUnifiSettings() }));
+const getUnifi = () => answered("GET /api/v1/settings/unifi", async () => ({ unifi: await getUnifiSettings(ENGLISH) }));
 const getHousehold = () => answered("GET /api/v1/settings/household", async () => ({ household: await getHouseholdSettings() }));
 
 async function health(auth: SessionAuth): Promise<GatewayHealth> {

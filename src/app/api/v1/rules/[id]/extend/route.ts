@@ -1,6 +1,7 @@
 import { withMutation } from "@/server/guard";
 import { ExtendBody, readVerbBody } from "@/server/lift-bodies";
 import { extendRule } from "@/server/rule-lifts";
+import { jsonText } from "@/server/http";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,6 +11,6 @@ export async function POST(request: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const read = await readVerbBody(request, ExtendBody);
     if (!read.ok) return read.response;
-    return Response.json(await extendRule(id, read.body.minutes));
+    return jsonText(request, await extendRule(id, read.body.minutes));
   });
 }

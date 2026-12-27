@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createSocket, type Socket } from "node:dgram";
 import { createServer, type Server } from "node:net";
+import { ENGLISH } from "@/i18n/english";
+import { messageText } from "@/i18n/message";
 import { discoveredNetwork } from "@/server/upstream/discovery";
 import { plainDnsResolver } from "@/server/upstream/plain-dns";
 
@@ -57,13 +59,14 @@ describe("DHCP resolver discovery", () => {
   });
 
   it("does not guess in relay, absent DHCP, or invalid address states", () => {
-    expect(discoveredNetwork({ ...network, ipv4Configuration: {
+    const reason = (found: Parameters<typeof discoveredNetwork>[0]) => messageText(discoveredNetwork(found).reason!, ENGLISH);
+    expect(reason({ ...network, ipv4Configuration: {
       ...network.ipv4Configuration, dhcpConfiguration: { mode: "RELAY" },
-    } }).reason).toMatch(/relay/i);
+    } })).toMatch(/relay/i);
     expect(discoveredNetwork({ ...network, ipv4Configuration: { hostIpAddress: "192.0.2.1" } }).servers).toEqual([]);
-    expect(discoveredNetwork({ ...network, ipv4Configuration: {
+    expect(reason({ ...network, ipv4Configuration: {
       ...network.ipv4Configuration, dhcpConfiguration: { mode: "SERVER", dnsServerIpAddressesOverride: ["bad"] },
-    } }).reason).toMatch(/invalid/i);
+    } })).toMatch(/invalid/i);
   });
 });
 
@@ -118,7 +121,7 @@ describe("plain DNS", () => {
     try {
       await new Promise<void>((resolve) => server.bind(0, "127.0.0.1", resolve));
       const result = await plainDnsResolver({ server: "127.0.0.1", port: server.address().port, timeoutMs: 100 })("example.com");
-      expect(result).toMatchObject({ blocked: null, error: "DNS UDP timeout." });
+      expect({ ...result, error: messageText(result.error!, ENGLISH) }).toMatchObject({ blocked: null, error: "DNS UDP timeout." });
     } finally {
       await new Promise<void>((resolve) => server.close(resolve));
     }
@@ -131,7 +134,7 @@ describe("plain DNS", () => {
     const { udp, port } = await listenOnOnePort(truncatingUdp, tcp);
     try {
       const result = await plainDnsResolver({ server: "127.0.0.1", port, timeoutMs: 1000 })("example.com");
-      expect(result).toMatchObject({ blocked: null, error: "DNS TCP reply ended early." });
+      expect({ ...result, error: messageText(result.error!, ENGLISH) }).toMatchObject({ blocked: null, error: "DNS TCP reply ended early." });
     } finally {
       await Promise.all([
         new Promise<void>((resolve) => udp.close(resolve)),

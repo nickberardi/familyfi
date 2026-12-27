@@ -8,6 +8,7 @@ import { unifiItem, UnifiFilterPlugin } from "@/server/plugins/filter/unifi";
 import type { UnifiPolicyObject, UnifiSite } from "@/server/plugins/filter/unifi-firewall";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import { createMockUnifiState, MockUnifiClient } from "@/server/unifi/mock";
+import { inEnglish } from "../helpers/english";
 
 const SITE = "site-1";
 const MAC = "02:00:00:00:00:01";
@@ -91,7 +92,7 @@ describe("UniFi plugin firewall policies", () => {
     const { plugin, client, records } = setup();
     client.createError = new UnifiHttpError(400, "POST", "/policies", "The gateway refused it.");
     const [outcome] = await plugin.sync([video()]);
-    expect(outcome.error).toContain("refused");
+    expect(inEnglish(outcome.error)).toContain("refused");
     expect((await records())[KEY]).toMatchObject({ externalId: null, error: outcome.error });
     expect((await records())[KEY].pending).toBeUndefined();
     client.createError = undefined;
@@ -169,13 +170,13 @@ describe("UniFi plugin firewall policies", () => {
 
   it("plan lists what sync would do and writes nothing", async () => {
     const { plugin, writes, records } = setup();
-    expect(await plugin.plan([video()])).toEqual([
+    expect(inEnglish(await plugin.plan([video()]))).toEqual([
       { ruleId: "r1", name: "FamilyFi Homework", change: "new", kind: "Firewall policy", impact: { mode: "groups", groupIds: ["group-1"] } },
     ]);
     expect(writes()).toHaveLength(0);
     expect(await records()).toEqual({});
     await plugin.sync([video()]);
-    expect(await plugin.plan([video()])).toEqual([]);
+    expect(inEnglish(await plugin.plan([video()]))).toEqual([]);
     expect((await plugin.plan([])).map((change) => change.change)).toEqual(["removed"]);
   });
 
@@ -198,7 +199,7 @@ describe("UniFi plugin firewall policies", () => {
     const { plugin, writes } = setup();
     expect((await plugin.sync([rule({ [dpiAppItem(987654)]: true })]))[0].error).toBeNull();
     const [outcome] = await plugin.sync([rule({ DPI_APP_x: true }, { key: "rule:r2:always", ruleId: "r2" }), rule({ [dpiAppItem(987654)]: true })]);
-    expect(outcome.error).toContain("nothing called");
+    expect(inEnglish(outcome.error)).toContain("nothing called");
     expect(writes()).toHaveLength(1);
   });
 
@@ -206,14 +207,14 @@ describe("UniFi plugin firewall policies", () => {
     const { plugin } = setup();
     const weekly = (days: number[]) => ({ mode: "weekly" as const, days, time: { start: "20:00", end: "07:00" } });
     const [outcome] = await plugin.sync([rule({ [dpiCategoryItem(4)]: true }, { schedule: [weekly([1]), weekly([2])] })]);
-    expect(outcome.error).toBe("UniFi Network takes one schedule for each firewall policy.");
+    expect(inEnglish(outcome.error)).toBe("UniFi Network takes one schedule for each firewall policy.");
   });
 
   it("basic filtering on a whole network is refused, and a category there is not", async () => {
     const { plugin } = setup({ networks: [{ id: "net-1", name: "Home", zoneId: "zone-internal" }] });
     const onNetwork = { impact: { mode: "networks" as const, networkIds: ["net-1"] } };
     const outcomes = await plugin.sync([rule({ FAMILY: true }, { ...onNetwork, key: "rule:r2", ruleId: "r2" }), rule({ [dpiCategoryItem(4)]: true }, onNetwork, [])]);
-    expect(outcomes.map((outcome) => outcome.error)).toEqual(["UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network.", null]);
+    expect(inEnglish(outcomes.map((outcome) => outcome.error))).toEqual(["UniFi Network can’t use basic filtering, Block ads or Safe Search on a whole network.", null]);
   });
 
   it("the offer lists the gateway’s categories and apps by name", async () => {
@@ -222,7 +223,7 @@ describe("UniFi plugin firewall policies", () => {
     expect(items.find((item) => item.id === dpiCategoryItem(77))).toMatchObject({ name: "Shopping", type: "pick", section: "more" });
     expect(items.find((item) => item.id === dpiAppItem(12))).toMatchObject({ name: "Example Tube", type: "pick", section: "apps" });
     expect(items.filter((item) => item.id === dpiCategoryItem(4))).toHaveLength(1);
-    expect(items.find((item) => item.id === dpiCategoryItem(4))?.name).toBe("Video");
+    expect(inEnglish(items.find((item) => item.id === dpiCategoryItem(4))?.name)).toBe("Video");
   });
 
   it("the offer is the fixed items when the list can’t be read", async () => {

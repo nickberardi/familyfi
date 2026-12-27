@@ -1,3 +1,4 @@
+import { isEnglish } from "@/i18n/format";
 import type { Words } from "@/i18n/words";
 import type { TimelineBand } from "./day-timeline";
 import { daysLabel, formatClock, windowTimes } from "./display";
@@ -64,8 +65,8 @@ function liftLabel(group: Pick<Group, "id">, rule: Rule, timezone: string, now: 
   const until = own ? own.until : rule.pause.until;
   if (until) {
     const time = formatClock(new Date(until), timezone, words);
-    // The bar's line is in lower case throughout, "9:00 pm" too.
-    const lower = time.toLowerCase();
+    // The bar's line is in lower case throughout in English, "9:00 pm" too.
+    const lower = isEnglish(words) ? time.toLowerCase() : time;
     if (forAll) return { row: t("groups.schedulePausedForAllUntil", { time }), band: t("groups.bandPausedForAllUntil", { time: lower }) };
     if (own?.kind === "allow") return { row: t("groups.scheduleUnblockedUntil", { time }), band: t("groups.factUnblockedUntil", { time: lower }) };
     return { row: t("groups.schedulePausedUntil", { time }), band: t("groups.bandPausedUntil", { time: lower }) };

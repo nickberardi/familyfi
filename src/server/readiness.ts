@@ -17,7 +17,7 @@ export async function readiness(): Promise<Readiness> {
     return { body: { status: "degraded", db: "unconfigured", version: APP_VERSION, error: message }, status: 503 };
   }
   try {
-    await prisma().$queryRaw`SELECT 1`;
+    await prisma().$queryRaw`SELECT 1`; // not shown: a database query
     const household = await prisma().household.findUnique({ where: { id: currentHouseholdId() } });
     // The demo seeds its household at every start, so without one it has nothing to show.
     if (!household && demoModeEnabled()) {

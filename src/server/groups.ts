@@ -1,4 +1,5 @@
 import { AskState, AssignmentState, FamilyRole, GroupKind, Prisma, type Ask } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { mapLimited } from "@/lib/concurrency";
 import { internetState, isWindowActive, type InternetWindow } from "@/lib/rule-windows";
 import { COUNTRIES_RULE_ID, LOCK_DNS_RULE_ID } from "@/lib/rules";
@@ -227,7 +228,7 @@ export function publicGroup(group: GroupWithRules, timezone: string, now = new D
 }
 
 function groupNotFound() {
-  return new ApiError(404, "not_found", "Group not found.");
+  return new ApiError(404, "not_found", say("errors.groupNotFound"));
 }
 
 export async function listGroups() {
@@ -268,12 +269,12 @@ export async function updateGroup(
   const existing = await prisma().group.findUnique({ where: { id }, include: groupInclude });
   if (!existing) throw groupNotFound();
   if (input.kidsCanAsk !== undefined && existing.kind !== GroupKind.things) {
-    throw new ApiError(400, "invalid_request", "Only a Things group can be shown in FamilyFi Me.");
+    throw new ApiError(400, "invalid_request", say("errors.kidsCanAskThingsOnly"));
   }
   const { blockButtonRuleId } = input;
   const chosen = blockButtonRuleId ? ((await ruleFilterValues(await activeFilterPluginName(), [blockButtonRuleId])).get(blockButtonRuleId) ?? {}) : {};
   if (blockButtonRuleId && !(existing.rules.some((link) => link.rule.id === blockButtonRuleId && blockButtonCandidate(link.rule)) && blockButtonValues(chosen))) {
-    throw new ApiError(400, "invalid_block_button_rule", "The Block button can stand for one of this group's own category, app or website rules.");
+    throw new ApiError(400, "invalid_block_button_rule", say("errors.blockButtonRule"));
   }
   const household = await loadHousehold();
   const group = await prisma().group.update({
@@ -291,12 +292,12 @@ export async function updateGroup(
  */
 export async function deleteGroup(id: string) {
   // Taken after the group's row and in id order, before any row of theirs in RuleDevice, as a move takes them.
-  const lockDevices = () => prisma().$queryRaw`SELECT "id" FROM "Device" WHERE "groupId" = ${id} ORDER BY "id" FOR UPDATE`;
+  const lockDevices = () => prisma().$queryRaw`SELECT "id" FROM "Device" WHERE "groupId" = ${id} ORDER BY "id" FOR UPDATE`; // not shown: a database query
   const existing = await prisma().group.findUnique({ where: { id } });
   if (!existing) throw groupNotFound();
   await withTransaction(async () => {
     // Group, then devices, the order a device's own verbs lock them in, so none writes a row meanwhile.
-    await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`;
+    await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`; // not shown: a database query
     await lockDevices();
     await clearDeviceOverrides({ groupId: id });
     await prisma().device.updateMany({
@@ -337,7 +338,7 @@ export async function deleteGroup(id: string) {
   const ruleIds = rules.map((r) => r.id);
   await withTransaction(async () => {
     // Locked in id order first, as a device's verb takes them; the delete alone takes them as it finds them.
-    await prisma().$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ANY(${ruleIds}::text[]) ORDER BY "id" FOR UPDATE`;
+    await prisma().$queryRaw`SELECT "id" FROM "Rule" WHERE "id" = ANY(${ruleIds}::text[]) ORDER BY "id" FOR UPDATE`; // not shown: a database query
     await prisma().rule.deleteMany({ where: { id: { in: ruleIds } } });
     // A filter rule's selections go with the rule, in the same transaction.
     await deleteRulesFilterValues(prisma(), ruleIds);
@@ -347,7 +348,7 @@ export async function deleteGroup(id: string) {
     // A child's phone signs in for this group alone, so it is signed out with it. Revoked, not
     // deleted, so its record and history stay; the group link then clears. The row is locked first: a
     // claim in flight holds it FOR SHARE, so the revoke waits for its device; a later claim finds no group.
-    await db.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`;
+    await db.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${id} FOR UPDATE`; // not shown: a database query
     await revokeGroupDevices(id, db as never);
     // A device assigned to it since its devices left loses the group with it.
     await lockDevices();

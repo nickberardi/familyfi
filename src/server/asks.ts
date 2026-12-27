@@ -1,5 +1,6 @@
 import { AskState, Prisma, RuleMode, type Ask } from "@prisma/client";
 import { ENGLISH } from "@/i18n/english";
+import { say } from "@/i18n/message";
 import { isGroupDevice } from "@/lib/client-type";
 import { deviceName } from "@/lib/device-assign";
 import { z } from "zod";
@@ -45,7 +46,7 @@ function open(now: Date) {
 
 /** Refuses anyone but FamilyFi Me, on a child's phone, its Watch or a TV, which alone asks for more time. */
 export function requireChild(session: SignedInSession) {
-  if (!isGroupDevice(session.device)) throw new ApiError(403, "child_only", "Only FamilyFi Me asks for more time.");
+  if (!isGroupDevice(session.device)) throw new ApiError(403, "child_only", say("errors.askMeOnly"));
   return session.device;
 }
 
@@ -57,7 +58,7 @@ export function requireChild(session: SignedInSession) {
 export async function fileAsk(session: SignedInSession, groupId: string, input: AskInput) {
   const device = requireChild(session);
   const fromGroupId = device.groupId;
-  if (!fromGroupId) throw new ApiError(404, "not_found", "Group not found.");
+  if (!fromGroupId) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
   await requireChildReads(fromGroupId, groupId);
   const household = await loadHousehold();
   // A TV (FamilyFi Me on a TV) asks for its own Things group, under its own name.
@@ -66,9 +67,9 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
   const filed = await withTransaction(async () => {
     // One ask at a time for a group: two phones asking at once wait on its row, and so does an ask
     // sent while a parent unblocks the group or the device, which is then judged by how that left it.
-    await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${groupId} FOR UPDATE`;
+    await prisma().$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${groupId} FOR UPDATE`; // not shown: a database query
     const group = await prisma().group.findUnique({ where: { id: groupId }, include: groupInclude });
-    if (!group) throw new ApiError(404, "not_found", "Group not found.");
+    if (!group) throw new ApiError(404, "not_found", say("errors.groupNotFound"));
     // A Thing's words name it; the child's own group is "you".
     const thing = groupId !== fromGroupId || tv ? group.name : null;
     const now = new Date();
@@ -84,18 +85,18 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
       // paused, its Block button rule blocks it (Video on TV) or the device has a block of its own, and
       // it ends with the last of them.
       const end = unblockAskEnd(group, now, household.timezone, mac);
-      if (end === undefined) throw new ApiError(409, "not_blocked", thing ? `${thing} isn't blocked right now.` : "You aren't blocked right now.");
+      if (end === undefined) throw new ApiError(409, "not_blocked", thing ? say("errors.askThingNotBlocked", { thing }) : say("errors.askNotPaused"));
       blockEnd = end;
     } else {
       const link = group.rules.find((item) => item.ruleId === input.ruleId && item.rule.systemGroupId === null && !builtInRule(item.rule));
-      if (!link) throw new ApiError(404, "not_found", thing ? `That rule doesn't cover ${thing}.` : "That rule isn't one of yours.");
+      if (!link) throw new ApiError(404, "not_found", thing ? say("errors.askRuleNotOnThing", { thing }) : say("errors.askRuleNotYours"));
       const { rule } = link;
-      if (rule.mode === RuleMode.always) throw new ApiError(409, "always_on", "You can't ask for more time on this one.");
+      if (rule.mode === RuleMode.always) throw new ApiError(409, "always_on", say("errors.askAlwaysOn"));
       // A window on now, or one starting within the heads-up's five minutes (familyfi issue 457).
       const window = askableWindows(ruleInternetWindows(rule), now, household.timezone, household.askAheadMinutes);
       const liftedAlone = deviceApart(group, mac, now).liftedRuleIds.has(rule.id);
       if (!rule.enabled || lifted(rule, now) || lifted(link, now) || liftedAlone || !window?.end) {
-        throw new ApiError(409, "not_blocked", thing ? `That rule isn't blocking ${thing} right now.` : "That rule isn't blocking you right now.");
+        throw new ApiError(409, "not_blocked", thing ? say("errors.askRuleNotBlockingThing", { thing }) : say("errors.askRuleNotBlocking"));
       }
       blockEnd = window.end;
       ruleName = rule.name;
@@ -110,12 +111,12 @@ export async function fileAsk(session: SignedInSession, groupId: string, input: 
     if (waiting) {
       // On a Thing, another child may have asked first: a parent answers that one.
       const someoneElse = waiting.fromGroupId !== fromGroupId;
-      throw new ApiError(409, "ask_waiting", someoneElse ? `Someone already asked about ${thing ?? group.name}. Waiting for an answer.` : "You already asked. Waiting for an answer.");
+      throw new ApiError(409, "ask_waiting", someoneElse ? say("errors.askWaitingFromOther", { thing: thing ?? group.name }) : say("errors.askWaiting"));
     }
     const no = await prisma().ask.findFirst({ where: { groupId, fromGroupId, state: AskState.no, askAgainAt: { gt: now } } });
-    if (no) throw new ApiError(409, "ask_too_soon", "Not this time. You can ask again later.");
+    if (no) throw new ApiError(409, "ask_too_soon", say("errors.askTooSoon"));
     const recent = await prisma().ask.count({ where: { groupId, fromGroupId, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } } });
-    if (recent >= ASKS_PER_HOUR) throw new ApiError(429, "too_many_asks", "You've asked a lot this hour. Try again later.");
+    if (recent >= ASKS_PER_HOUR) throw new ApiError(429, "too_many_asks", say("errors.askTooMany"));
     const ask = await prisma().ask.create({
       data: {
         groupId,
@@ -179,13 +180,13 @@ export async function claimAsk(session: Parameters<typeof sessionActor>[0], askI
 /** Closes a waiting ask with a parent's answer; the ask as it was. */
 async function closeAsk(session: Parameters<typeof sessionActor>[0], groupId: string, askId: string, now: Date, data: Prisma.AskUpdateManyMutationInput): Promise<Ask> {
   const ask = await prisma().ask.findUnique({ where: { id: askId } });
-  if (!ask || ask.groupId !== groupId) throw new ApiError(404, "not_found", "Ask not found.");
+  if (!ask || ask.groupId !== groupId) throw new ApiError(404, "not_found", say("errors.askNotFound"));
   const by = sessionActor(session);
   const closed = await prisma().ask.updateMany({
     where: { id: askId, ...open(now) },
     data: { ...data, answeredAt: now, answeredByAccountId: by.accountId, answeredByName: by.name },
   });
-  if (!closed.count) throw new ApiError(409, "ask_closed", "This ask has already been answered or has closed.");
+  if (!closed.count) throw new ApiError(409, "ask_closed", say("errors.askClosed"));
   return ask;
 }
 

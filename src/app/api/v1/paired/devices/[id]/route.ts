@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { say } from "@/i18n/message";
 import { AGENT_SCOPE_VALUES } from "@/lib/client-type";
 import { ME_PROTECTION, parseMeRoutineReport, type MeRoutineReport } from "@/lib/me-protection";
 import { isAdministrator } from "@/server/connection";
@@ -16,7 +17,7 @@ const Update = z
     // null: the phone no longer follows this house's routine (it has another main house).
     routine: z
       .unknown()
-      .refine((value) => value === undefined || value === null || parseMeRoutineReport(value) !== null, "Send a routine report: appliedAt, refused, unmatched, authorization and notices, or null.")
+      .refine((value) => value === undefined || value === null || parseMeRoutineReport(value) !== null, "Send a routine report: appliedAt, refused, unmatched, authorization and notices, or null.") // not shown: readBody answers with its own
       .transform((value) => (value === undefined || value === null ? value : (parseMeRoutineReport(value) as MeRoutineReport)))
       .optional(),
     networkMac: z.string().trim().min(1).nullable().optional(),
@@ -24,9 +25,9 @@ const Update = z
   })
   .refine(
     (body) => body.displayName !== undefined || body.scope !== undefined || body.protection !== undefined || body.routine !== undefined || body.networkMac !== undefined || body.notThisMac !== undefined,
-    "Nothing to change.",
+    "Nothing to change.", // not shown: readBody answers with its own
   )
-  .refine((body) => body.networkMac === undefined || body.notThisMac === undefined, "Send networkMac or notThisMac, not both.");
+  .refine((body) => body.networkMac === undefined || body.notThisMac === undefined, "Send networkMac or notThisMac, not both."); // not shown: readBody answers with its own
 
 export async function GET(request: Request, context: Ctx) {
   return withSession(request, async (session) => {
@@ -45,12 +46,12 @@ export async function PATCH(request: Request, context: Ctx) {
   return withMutation(request, async (session) => {
     const { id } = await context.params;
     // Anyone but an administrator or the device itself is turned away before its body is read.
-    if (!isAdministrator(session) && session.deviceId !== id) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
-    const parsed = await readBody(request, Update, "Send a displayName, a scope, a protection, a routine, a networkMac or a notThisMac.");
+    if (!isAdministrator(session) && session.deviceId !== id) return jsonError(request, 403, "administrator_required", say("errors.administratorRequired"));
+    const parsed = await readBody(request, Update, say("errors.pairedDeviceUpdateFields"));
     if (!parsed.ok) return parsed.response;
     const { protection, routine, networkMac, notThisMac, ...update } = parsed.data;
     if (protection !== undefined || routine !== undefined) {
-      if (networkMac !== undefined || notThisMac !== undefined) return jsonError(403, "administrator_required", "A FamilyFi administrator is required.");
+      if (networkMac !== undefined || notThisMac !== undefined) return jsonError(request, 403, "administrator_required", say("errors.administratorRequired"));
       // Both may come together. Each setter checks the same thing first (the phone itself, FamilyFi Me,
       // still paired, nothing else in the body), so a caller the first turns away writes nothing.
       let device = null;

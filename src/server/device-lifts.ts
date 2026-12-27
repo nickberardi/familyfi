@@ -1,4 +1,5 @@
 import { GroupKind, Prisma, RuleLiftKind } from "@prisma/client";
+import { say } from "@/i18n/message";
 import { COUNTRIES_RULE_ID } from "@/lib/rules";
 import { extendSuspensionUntil } from "@/lib/schedule";
 import { answerDeviceAsks } from "./asks";
@@ -47,11 +48,11 @@ async function onDevice(session: Session, mac: string, scope: string, which: Pri
       await lockHousehold(db);
       const household = await loadHousehold();
       refuseBlockOfFamilyfi(mac, household.familyfiMac);
-      if (arrived.groupId) await db.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${arrived.groupId} FOR UPDATE`;
-      const [locked] = await db.$queryRaw<{ groupId: string | null }[]>`SELECT "groupId" FROM "Device" WHERE "id" = ${arrived.id} FOR UPDATE`;
+      if (arrived.groupId) await db.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${arrived.groupId} FOR UPDATE`; // not shown: a database query
+      const [locked] = await db.$queryRaw<{ groupId: string | null }[]>`SELECT "groupId" FROM "Device" WHERE "id" = ${arrived.id} FOR UPDATE`; // not shown: a database query
       if (!locked) throw deviceNotFound();
       if (locked.groupId !== arrived.groupId) return null;
-      if (!locked.groupId) throw new ApiError(409, "no_group", "This device is not in a group, so there is nothing to block or unblock.");
+      if (!locked.groupId) throw new ApiError(409, "no_group", say("errors.deviceNotInGroup"));
       await lockRules(locked.groupId, which);
 
       const now = new Date();
@@ -120,7 +121,7 @@ export async function unblockDevice(session: Session, mac: string, body: { ruleI
     // A pause on a break blocks nothing now, but would again before this unblock is over.
     const { set } = pauseOf(block, now);
     const liftsPause = set && !unblocked.has(block!.id) && (requested !== undefined || blockedByPause || targets.length > 0);
-    if (targets.length === 0 && !liftsPause && !ownBlock) throw new ApiError(409, "not_blocked", "Nothing is blocking this device now.");
+    if (targets.length === 0 && !liftsPause && !ownBlock) throw new ApiError(409, "not_blocked", say("errors.deviceNotBlocked"));
 
     // Each end is known before anything is written: a device is never unblocked with none.
     const lifts = [
@@ -128,7 +129,7 @@ export async function unblockDevice(session: Session, mac: string, body: { ruleI
       ...(liftsPause ? [{ ruleId: block!.id, end: block!.expiresAt }] : []),
     ].map(({ ruleId, end }) => {
       const until = requested ?? end;
-      if (!until) throw new ApiError(409, "indefinite", "This block has no end. Choose how long to unblock for.");
+      if (!until) throw new ApiError(409, "indefinite", say("errors.deviceBlockNoEnd"));
       return { ruleId, until };
     });
 
@@ -144,7 +145,7 @@ async function liftDeviceRule(session: Session, mac: string, ruleId: string, req
     const rule = deviceRuleOf(group, ruleId);
     if (!rule.enabled) throw ruleOff();
     const until = futureUntil(requested, now) ?? ruleEnd(rule, now, timezone);
-    if (!until) throw new ApiError(409, "indefinite", "This rule is always on. Choose how long to unblock for.");
+    if (!until) throw new ApiError(409, "indefinite", say("errors.deviceRuleAlwaysOn"));
     await writeRow(session, device.id, rule.id, RuleLiftKind.pause, until);
     return isButtonRule(group, rule.id);
   });
@@ -183,7 +184,7 @@ export async function extendDevice(session: Session, mac: string, body: LiftTarg
     const mine = rowsOf(group, body);
     if (body.ruleId !== undefined && !deviceRuleOf(group, body.ruleId).enabled) throw ruleOff();
     const none = () =>
-      body.of === "block" ? new ApiError(409, "not_paused", "Extend requires an active block.") : new ApiError(409, "not_unblocked", "Extend requires an active unblock.");
+      body.of === "block" ? new ApiError(409, "not_paused", say("errors.blockNotActive")) : new ApiError(409, "not_unblocked", say("errors.unblockNotActive"));
     await extendRows(held, rows.filter(mine), seen.filter(mine), body.minutes, none);
     return false;
   });
@@ -193,7 +194,7 @@ export async function extendDevice(session: Session, mac: string, body: LiftTarg
 function deviceRuleOf(group: GroupWithRules, ruleId: string) {
   const rule = group.rules.map((link) => link.rule).find((item) => item.id === ruleId);
   if (!rule || rule.systemGroupId !== null || isLockDnsRule(rule) || rule.id === COUNTRIES_RULE_ID) {
-    throw new ApiError(404, "not_found", "This device's group does not have a rule by that id that one device can be left out of.");
+    throw new ApiError(404, "not_found", say("errors.deviceRuleNotOne"));
   }
   return rule;
 }

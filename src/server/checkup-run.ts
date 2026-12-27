@@ -1,5 +1,7 @@
 import type { Household } from "@prisma/client";
 import { z } from "zod";
+import { say } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import { checkupState, runCheckup } from "./checkup";
 import { loadHousehold } from "./household";
 import { ApiError } from "./http";
@@ -14,16 +16,16 @@ export const LeftoverRemovalBody = z.object({ policyIds: z.array(z.string().min(
 async function connectedHousehold(): Promise<Household & { unifiSiteId: string }> {
   const household = await loadHousehold();
   if (household.connectionStatus === "unconfigured" || !household.unifiSiteId) {
-    throw new ApiError(409, "unifi_not_configured", "Connect FamilyFi to UniFi in Settings first.");
+    throw new ApiError(409, "unifi_not_configured", say("errors.checkupNeedsUnifi"));
   }
   return household as Household & { unifiSiteId: string };
 }
 
 /** Check now: run the network checkup against the gateway and return what it found. It only reads. */
-export async function runCheckupNow() {
+export async function runCheckupNow(words: Words) {
   const household = await connectedHousehold();
   await runCheckup(household, syncClient(household));
-  return checkupState();
+  return checkupState(words);
 }
 
 /**
@@ -32,7 +34,7 @@ export async function runCheckupNow() {
  * skipped, never deleted; one the gateway refuses to delete is `failed`. Then the checkup runs again
  * so the finding follows.
  */
-export async function removeConfirmedLeftovers(policyIds: string[]) {
+export async function removeConfirmedLeftovers(policyIds: string[], words: Words) {
   const household = await connectedHousehold();
   const client = syncClient(household);
   let result;
@@ -46,10 +48,10 @@ export async function removeConfirmedLeftovers(policyIds: string[]) {
     // Waiting, or overtaken partway: a sync pass has the gateway. Nothing more is deleted.
     if (error instanceof SyncRunning || error instanceof LockLostError) {
       await runCheckup(household, client).catch(() => undefined);
-      throw new ApiError(409, "sync_running", "A sync with the gateway is still running. Check again in a minute.");
+      throw new ApiError(409, "sync_running", say("errors.checkupBusy"));
     }
     throw error;
   }
   await runCheckup(household, client);
-  return { checkup: await checkupState(), ...result };
+  return { checkup: await checkupState(words), ...result };
 }

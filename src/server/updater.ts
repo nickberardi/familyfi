@@ -1,6 +1,8 @@
 import { readFileSync, statSync } from "node:fs";
 import type { UpdateStatus } from "@prisma/client";
 import { z } from "zod";
+import { say, saveMessage, type Message } from "@/i18n/message";
+import type { Words } from "@/i18n/words";
 import type { UpdateRun, UpdateSettings } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { parseHm } from "@/lib/schedule";
@@ -11,6 +13,8 @@ import { unrefTimer } from "./unref-timer";
 import { compareSemver, getUpdateCheckSnapshot, parseSemver, refreshStaleUpdateCheck, refreshUpdateCheck, type UpdateCheckSnapshot } from "./update-check";
 import { dueWeeklyRunAt, nextWeeklyRunAt, parseWeeklyCron, weeklyCron } from "./weekly-schedule";
 import { currentHouseholdId } from "./household-context";
+import { MessageError, savedText } from "./message-error";
+import { scheduleErrorText } from "./schedule-error";
 
 /**
  * Installing a newer release through the Watchtower sidecar (docker/docker-compose.yml). FamilyFi
@@ -52,10 +56,10 @@ export function setBackupFailureFileForTests(path?: string) {
  * Why the pre-update backup failed, when it failed at or after `since`, or null. Watchtower counts the
  * hook's exit 75 as a skip, like any other skip, so this file is what tells the two apart.
  */
-export function backupFailureSince(since: Date, file = backupFailureFile): string | null {
+export function backupFailureSince(since: Date, file = backupFailureFile): Message | string | null {
   try {
     if (statSync(/*turbopackIgnore: true*/ file).mtimeMs < since.getTime()) return null;
-    return readFileSync(/*turbopackIgnore: true*/ file, "utf8").trim() || "the backup failed";
+    return readFileSync(/*turbopackIgnore: true*/ file, "utf8").trim() || say("errors.updateBackupNoReason");
   } catch {
     return null;
   }
@@ -103,12 +107,12 @@ export function watchtowerAnswers(settings: UpdaterSettings, options: UpdaterOpt
 
 export type UpdaterErrorCode = "updater_not_configured" | "no_update_available" | "update_in_progress" | "updater_unreachable";
 
-export class UpdaterError extends Error {
+export class UpdaterError extends MessageError {
   constructor(
     readonly code: UpdaterErrorCode,
-    message: string,
+    text: Message,
   ) {
-    super(message);
+    super(text);
     this.name = "UpdaterError";
   }
 }
@@ -120,7 +124,7 @@ export type UpdaterOptions = {
   currentVersion?: string;
 };
 
-/** The latest install request, as the household row holds it. */
+/** The latest install request, as the household row holds it: `error` as it was saved. */
 export type LatestUpdate = { requestedAt: Date; targetVersion: string; status: UpdateStatus; error: string | null };
 
 type Db = Pick<ReturnType<typeof prisma>, "household">;
@@ -134,12 +138,12 @@ async function latestUpdate(db: Db = prisma()): Promise<LatestUpdate | null> {
   return { requestedAt: row.updateRequestedAt, targetVersion: row.updateTargetVersion, status: row.updateStatus, error: row.updateError };
 }
 
-export function publicUpdateRun(latest: LatestUpdate): UpdateRun {
+export function publicUpdateRun(latest: LatestUpdate, words: Words): UpdateRun {
   return {
     targetVersion: latest.targetVersion,
     status: latest.status,
     requestedAt: latest.requestedAt.toISOString(),
-    error: latest.error,
+    error: savedText(latest.error, words),
   };
 }
 
@@ -172,7 +176,7 @@ export type WatchtowerHistory = {
   scanFailed: number;
 };
 
-export type UpdateOutcome = { status: Exclude<UpdateStatus, "requested">; error: string | null } | null;
+export type UpdateOutcome = { status: Exclude<UpdateStatus, "requested">; error: Message | null } | null;
 
 /**
  * What an open request came to, or null while it is still under way. Pure, so each outcome is tested
@@ -186,7 +190,7 @@ export function updateOutcome(input: {
   now: Date;
   history: WatchtowerHistory | null;
   /** Why the pre-update backup failed since the request, from `backupFailureSince`. */
-  backupFailure?: string | null;
+  backupFailure?: Message | string | null;
 }): UpdateOutcome {
   const current = parseSemver(input.currentVersion);
   const target = parseSemver(input.targetVersion);
@@ -196,44 +200,44 @@ export function updateOutcome(input: {
     if (history.failed > 0) {
       return {
         status: "failed",
-        error: "Watchtower could not replace FamilyFi: the backup before installing did not finish, or the replacement failed. The FamilyFi and Watchtower logs say which.",
+        error: say("errors.updateReplaceFailed"),
       };
     }
     if (history.updated > 0) {
       return {
         status: "failed",
-        error: `Watchtower replaced the container, but it runs v${input.currentVersion}, not v${input.targetVersion}.`,
+        error: say("errors.updateOtherVersion", { running: input.currentVersion, asked: input.targetVersion }),
       };
     }
     // The backup hook exits 75 when it fails, which Watchtower (1.23.1 and later) counts as a skip.
     if (history.skipped > 0 && input.backupFailure) {
       return {
         status: "failed",
-        error: `The backup before installing failed (${input.backupFailure}), so FamilyFi kept running v${input.currentVersion}. The FamilyFi log says more.`,
+        error: say("errors.updateBackupFailed", { reason: input.backupFailure, running: input.currentVersion }),
       };
     }
     if (history.skipped > 0) {
       return {
         status: "skipped",
-        error: "Watchtower skipped the update; its log says why.",
+        error: say("errors.updateSkipped"),
       };
     }
     if (history.scanFailed > 0) {
-      return { status: "failed", error: "Watchtower could not look for a newer image; its log says why." };
+      return { status: "failed", error: say("errors.updateScanFailed") };
     }
     if (history.scanned === 0) {
       return {
         status: "failed",
-        error: "Watchtower looked at no container. FamilyFi's container needs the Watchtower labels in the current docker-compose.yml; Watchtower's log says more.",
+        error: say("errors.updateNoContainer"),
       };
     }
     return {
       status: "unchanged",
-      error: "Watchtower found no newer image for the tag FamilyFi runs. If FAMILYFI_UPDATE_TAG names a version such as 0.38, set it to latest or next to install a newer one.",
+      error: say("errors.updateNoNewerImage"),
     };
   }
   if (input.now.getTime() - input.requestedAt.getTime() > UPDATE_RUN_TIMEOUT_MS) {
-    return { status: "failed", error: "Watchtower did not report a result within 30 minutes." };
+    return { status: "failed", error: say("errors.updateNoResult") };
   }
   return null;
 }
@@ -275,12 +279,12 @@ async function readHistory(since: Date, options: UpdaterOptions): Promise<Watcht
   }
 }
 
-async function finishRun(requestedAt: Date, status: Exclude<UpdateStatus, "requested">, error: string | null, currentVersion = APP_VERSION) {
+async function finishRun(requestedAt: Date, status: Exclude<UpdateStatus, "requested">, error: Message | null, currentVersion = APP_VERSION) {
   // Only the open request made at that instant is settled, so two processes settling it agree on the
   // first outcome, and a newer request is never settled with an older one's.
   const settled = await prisma().household.updateMany({
     where: { id: currentHouseholdId(), updateStatus: "requested", updateRequestedAt: requestedAt },
-    data: { updateStatus: status, updateError: error },
+    data: { updateStatus: status, updateError: error && saveMessage(error) },
   });
   // Told once, by the process that settled it.
   if (settled.count && status === "succeeded") await recordUpdateInstalled(currentVersion);
@@ -314,6 +318,13 @@ export async function settleUpdateRun(options: UpdaterOptions = {}): Promise<Lat
   return finishRun(open.requestedAt, outcome.status, outcome.error, currentVersion);
 }
 
+/** Records that Watchtower never took the install, and answers with the error to throw. */
+async function failedRun(run: LatestUpdate, reason: Message): Promise<UpdaterError> {
+  const error = new UpdaterError("updater_unreachable", reason);
+  await finishRun(run.requestedAt, "failed", reason);
+  return error;
+}
+
 /**
  * Asks Watchtower to install the release the update check found. The request is recorded before
  * Watchtower is called, inside the household row lock, so two installs at once cannot both start.
@@ -324,22 +335,22 @@ export async function requestUpdate(
 ): Promise<LatestUpdate> {
   const settings = options.settings === undefined ? updaterSettings() : options.settings;
   if (!settings) {
-    throw new UpdaterError("updater_not_configured", "Installing needs the Watchtower updater beside FamilyFi, and this install has no updater token.");
+    throw new UpdaterError("updater_not_configured", say("errors.updateNoToken"));
   }
   if (input.update.available !== true || !input.update.latestVersion) {
-    throw new UpdaterError("no_update_available", "There is no newer release to install.");
+    throw new UpdaterError("no_update_available", say("errors.updateNoneNewer"));
   }
   // Every image has a token; the updater is there only when Watchtower answers to it.
   if (!(await watchtowerAnswers(settings, options))) {
-    throw new UpdaterError("updater_not_configured", `Installing needs the Watchtower updater beside FamilyFi, and nothing answers at ${settings.url}.`);
+    throw new UpdaterError("updater_not_configured", say("errors.updateNoWatchtower", { address: settings.url }));
   }
   const targetVersion = input.update.latestVersion;
   const now = (options.now ?? (() => new Date()))();
   await settleUpdateRun({ ...options, settings });
   const run = await prisma().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "Household" WHERE "id" = ${currentHouseholdId()} FOR UPDATE`; // not shown: SQL
     const open = await latestUpdate(tx);
-    if (open?.status === "requested") throw new UpdaterError("update_in_progress", `FamilyFi is already installing v${open.targetVersion}.`);
+    if (open?.status === "requested") throw new UpdaterError("update_in_progress", say("errors.updateInProgress", { version: open.targetVersion }));
     const requested: LatestUpdate = { requestedAt: now, targetVersion, status: "requested", error: null };
     await tx.household.update({
       where: { id: currentHouseholdId() },
@@ -352,23 +363,19 @@ export async function requestUpdate(
     // `async=true` answers 202 before Watchtower stops this container, so the reply always arrives.
     response = await watchtowerRequest(settings, "/v1/update?async=true", { method: "POST" }, options.fetchImpl ?? fetch);
   } catch {
-    await finishRun(run.requestedAt, "failed", `Could not reach Watchtower at ${settings.url}.`);
-    throw new UpdaterError("updater_unreachable", `Could not reach Watchtower at ${settings.url}.`);
+    throw await failedRun(run, say("errors.updateUnreachable", { address: settings.url }));
   }
   // Only FamilyFi asks Watchtower to update, so it is still installing what an earlier request asked
   // for (one settled by the time limit). That install is this one: the request stays open, settled by
   // the release that starts or by the scan Watchtower is finishing.
   if (response.status === 429) return run;
   if (!response.ok) {
-    const message =
-      response.status === 401 ? "Watchtower refused FamilyFi's updater token." : `Watchtower answered HTTP ${response.status}.`;
-    await finishRun(run.requestedAt, "failed", message);
-    throw new UpdaterError("updater_unreachable", message);
+    throw await failedRun(run, response.status === 401 ? say("errors.updateRefused") : say("errors.updateHttpStatus", { status: response.status }));
   }
   return run;
 }
 
-export async function updateSettings(options: UpdaterOptions = {}): Promise<UpdateSettings> {
+async function updateSettings(words: Words, options: UpdaterOptions = {}): Promise<UpdateSettings> {
   const settings = options.settings === undefined ? updaterSettings() : options.settings;
   const household = await prisma().household.findUnique({
     where: { id: currentHouseholdId() },
@@ -385,7 +392,7 @@ export async function updateSettings(options: UpdaterOptions = {}): Promise<Upda
       configured && schedule.enabled
         ? nextWeeklyRunAt(now, household?.timezone ?? "America/New_York", schedule.time, schedule.days).toISOString()
         : null,
-    lastRun: lastRun ? publicUpdateRun(lastRun) : null,
+    lastRun: lastRun ? publicUpdateRun(lastRun, words) : null,
   };
 }
 
@@ -518,18 +525,18 @@ export const UpdateScheduleBody = z
   .strict();
 
 /** Saves when updates install on their own, and answers with the update settings as they now stand. */
-export async function setUpdateSchedule(input: { enabled: boolean; days: number[]; time: string }): Promise<UpdateSettings> {
+export async function setUpdateSchedule(input: { enabled: boolean; days: number[]; time: string }, words: Words): Promise<UpdateSettings> {
   try {
     parseHm(input.time);
   } catch (error) {
-    throw new ApiError(400, "invalid_request", (error as Error).message);
+    throw new ApiError(400, "invalid_request", scheduleErrorText(error));
   }
   await prisma().household.update({
     where: { id: currentHouseholdId() },
     data: { updateScheduleEnabled: input.enabled, updateSchedule: weeklyCron(input) },
   });
   rescheduleAutoUpdate();
-  return updateSettings();
+  return updateSettings(words);
 }
 
 const INSTALL_STATUS = {
@@ -540,11 +547,11 @@ const INSTALL_STATUS = {
 } as const;
 
 /** Asks the updater to install the release the last check found. */
-export async function installUpdate() {
+export async function installUpdate(words: Words) {
   try {
-    return publicUpdateRun(await requestUpdate({ update: getUpdateCheckSnapshot() }));
+    return publicUpdateRun(await requestUpdate({ update: getUpdateCheckSnapshot() }), words);
   } catch (error) {
-    if (error instanceof UpdaterError) throw new ApiError(INSTALL_STATUS[error.code], error.code, error.message);
+    if (error instanceof UpdaterError) throw new ApiError(INSTALL_STATUS[error.code], error.code, error.text);
     throw error;
   }
 }
@@ -553,8 +560,8 @@ export async function installUpdate() {
  * The update settings for an administrator looking at them, who sees a release published or promoted
  * since the hourly check. Not while an install is under way: its five-second polls must not wait on GitHub.
  */
-export async function viewUpdateSettings(): Promise<UpdateSettings> {
-  const settings = await updateSettings();
+export async function viewUpdateSettings(words: Words): Promise<UpdateSettings> {
+  const settings = await updateSettings(words);
   if (settings.lastRun?.status !== "requested") await refreshStaleUpdateCheck();
   return settings;
 }
