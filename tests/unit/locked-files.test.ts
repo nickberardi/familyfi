@@ -20,7 +20,7 @@ describe("the locked list", () => {
     "AGENTS.md", "CLAUDE.md", "docs/AGENTS.md", "AGENTS.override.md", ".agents/skills/release/SKILL.md", ".claude/settings.json", ".claude/agents/reviewer.md",
     ".codex/hooks.json", ".githooks/pre-push", "scripts/agent-guard.py", "scripts/release.sh", "scripts/release/exportOptions.plist",
     "scripts/ci/check-openapi-version.mjs", ".github/workflows/locked-files.yml", ".github/locked-files.mjs", "docs/agent-rules.md",
-    "tests/repo/release-config.test.ts", "tests/unit/locked-files.test.ts", "tests/test_agents.py",
+    "tests/repo/release-config.test.ts", "tests/unit/locked-files.test.ts", "tests/test_agents.py", "tests/test_app_workflow.py", "tests/locked-files.test.mjs", "scripts/tests/test_engine.py",
     "scripts/test.py", "scripts/testing/checks.py", "scripts/check-sharing.mjs", "eslint.config.mjs", "vitest.config.mts", "tests/vitest.coverage.config.ts", "tests/pytest.ini",
   ])("holds %s", (name) => expect(isLocked(name)).toBe(true));
 
@@ -51,7 +51,11 @@ describe("the check", () => {
     const approval = record([file("AGENTS.md", "a")], late);
     expect(decide(given({ locked: [file("AGENTS.md", "b")], labelledAt: early, approval }))).toMatchObject({ pass: false, removeLabel: true });
     expect(decide(given({ locked: [file("AGENTS.md", "a"), file("scripts/release.sh")], labelledAt: early, approval }))).toMatchObject({ pass: false, removeLabel: true });
-    expect(decide(given({ labelledAt: early, ownLabelEvent: true, headMoved: true }))).toMatchObject({ pass: false, removeLabel: true });
+  });
+
+  it("never records or removes from a label run that an unseen push overtook", () => {
+    // The label now on may be a newer one than this run's, so it has to stay.
+    expect(decide(given({ labelledAt: late, ownLabelEvent: true, headMoved: true }))).toEqual({ pass: false, reason: "moved-first" });
   });
 
   it("waits for the label's own run, and never takes a new label off meanwhile", () => {
