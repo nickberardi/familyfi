@@ -92,6 +92,6 @@ describe("sentences about the device they are read on", () => {
 
 describe("a group's name as Siri hears it", () => {
   it("has an entry for a thing and one for a person", () => {
-    expect([ENGLISH.t("siri.groupSpokenThing", { name: "TV" }), ENGLISH.t("siri.groupSpokenPerson", { name: "Emma" })]).toEqual(["the TV", "Emma"]);
+    expect([ENGLISH.t("intents.groupSpokenThing", { name: "TV" }), ENGLISH.t("intents.groupSpokenPerson", { name: "Emma" })]).toEqual(["the TV", "Emma"]);
   });
 });
