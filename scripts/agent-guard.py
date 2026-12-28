@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Agent guard: a hook that Claude Code and Codex run before every shell command and GitHub merge or
-auto-merge tool.
+"""Agent guard: a hook that Claude Code and Codex run before every shell command and GitHub merge,
+auto-merge or label tool.
 
 It stops the commands the agent rules (docs/agent-rules.md) say an agent never runs: merging a pull
-request or turning on its auto-merge, pushing to `main` or a production branch (`release/X.Y`), and a
-plain force-push. Pushing your own branch (`--force-with-lease` included), pushing a tag and turning
+request or turning on its auto-merge, pushing to `main` or a production branch (`release/X.Y`), a
+plain force-push, and adding a label that records the operator's approval. Pushing your own branch (`--force-with-lease` included), pushing a tag and turning
 auto-merge off stay allowed. It reads the hook's JSON on stdin; exit 2 with a reason on stderr blocks the call in both
 tools. With `session` as its argument it prints one line of context for a new session instead.
 
@@ -25,7 +25,10 @@ import sys
 PROTECTED = re.compile(r"^(?:refs/heads/)?(?:main|master|release/[0-9]+\.[0-9]+)$")
 # git push options that take a value as the next word.
 VALUED = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
-REASON = "The agent rules (docs/agent-rules.md in familyfi, Merging) keep this for the operator: "
+REASON = "The agent rules (docs/agent-rules.md in familyfi) keep this for the operator: "
+# Labels only the operator adds; checks read them as the operator's approval.
+OPERATOR_LABELS = re.compile(r"\b(?:rules_approved|breaking_api|api_override)\b", re.I)
+LABEL_REASON = "adding a label that records the operator's approval. Tell the operator the pull request needs it."
 
 
 def protected_ref(ref):
@@ -84,6 +87,66 @@ def check_push(args, cwd):
     return None
 
 
+def flag_values(words, names, switches=frozenset()):
+    """Every value given to one of the flags, as `--flag x`, `--flag=x`, `-f x` or `-fx`."""
+    values, i = [], 0
+    while i < len(words):
+        word = words[i]
+        if word in names or (re.match(r"^-(?:-[\w-]+|[A-Za-z])$", word) and word not in SWITCHES | switches):
+            # Any other flag's value is skipped too, so a description that mentions a flag isn't read as one.
+            if word in names and i + 1 < len(words):
+                values.append(words[i + 1])
+            i += 2
+            continue
+        for name in names:
+            if word.startswith(name + "=") or (len(name) == 2 and word.startswith(name)):
+                values.append(word[len(name) :].removeprefix("="))
+                break
+        i += 1
+    return values
+
+
+# gh flags without a value, in the commands check_label reads.
+SWITCHES = {"--draft", "-d", "--fill", "--fill-first", "--fill-verbose", "--no-maintainer-edit", "--dry-run", "--web",
+            "-w", "--editor", "-e", "--paginate", "--slurp", "--silent", "--verbose", "-i", "--include", "--remove-milestone"}
+
+
+def check_label(rest, cwd):
+    """rest: the words after `gh`. Returns a reason to block, or None."""
+    if rest[:1] in (["pr"], ["issue"]) and rest[1:2] and rest[1] in ("create", "new", "edit"):
+        labels = flag_values(rest[2:], ("--add-label", "--label", "-l"), {"-f"})  # -f is --fill here
+        return LABEL_REASON if any(OPERATOR_LABELS.search(label) for label in labels) else None
+    if rest[:1] != ["api"]:
+        return None
+    fields = flag_values(rest[1:], ("-f", "-F", "--field", "--raw-field"))
+    if "graphql" in rest:
+        # GraphQL names a label by id, so which label it is can't be read here.
+        query = " ".join(f for f in fields if f.startswith("query="))
+        if re.search(r"\baddLabelsToLabelable\b|\blabelIds\b", query):
+            return "adding a label by its id, which this can't read. Name it with gh pr edit --add-label."
+        return None
+    bodies = flag_values(rest[1:], ("--input",))
+    methods = flag_values(rest[1:], ("-X", "--method"))
+    verb = methods[-1].upper() if methods else ("POST" if fields or bodies else "GET")
+    path = next((w for w in rest[1:] if re.search(r"(?:^|/)repos/", w)), "").split("?")[0].rstrip("/")
+    if verb not in ("POST", "PUT", "PATCH") or not re.search(r"/(?:issues|pulls)(?:/[^/]+(?:/labels)?)?$", path):
+        return None
+    if any(re.match(r"^labels\b", f) and OPERATOR_LABELS.search(f) for f in fields):
+        return LABEL_REASON
+    for name in bodies:
+        try:
+            with open(os.path.join(cwd, name)) as f:
+                body = json.load(f)
+        except (OSError, ValueError):
+            if path.endswith("/labels"):
+                return "adding labels from a body this can't read. Name each one with -f 'labels[]=…'."
+            continue
+        labels = body.get("labels", []) if isinstance(body, dict) else body
+        if OPERATOR_LABELS.search(json.dumps(labels)):
+            return LABEL_REASON
+    return None
+
+
 def check_words(words, cwd):
     if not words:
         return None
@@ -114,12 +177,15 @@ def check_words(words, cwd):
         # gh -R owner/repo pr merge ...: the repository flag can come before the subcommand.
         while rest and rest[0].startswith("-"):
             rest = rest[2:] if rest[0] in ("-R", "--repo") else rest[1:]
-        # gh pr -R owner/repo merge ...: it can come after `pr` as well.
-        if rest[:1] == ["pr"]:
+        # gh pr -R owner/repo merge ...: it can come after `pr` or `issue` as well.
+        if rest[:1] in (["pr"], ["issue"]):
             sub = rest[1:]
             while sub and sub[0].startswith("-"):
                 sub = sub[2:] if sub[0] in ("-R", "--repo") else sub[1:]
-            rest = ["pr", *sub]
+            rest = [rest[0], *sub]
+        reason = check_label(rest, cwd)
+        if reason:
+            return reason
         if rest[:2] == ["pr", "merge"] and ("--admin" in rest or "--disable-auto" not in rest):
             return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
         if rest[:1] == ["api"]:
@@ -183,6 +249,12 @@ def check(event):
         # A tool that sets auto-merge may still turn it off.
         if not (isinstance(tool_input, dict) and tool_input.get("enabled") is False):
             return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
+    # A GitHub tool that sets labels (issue_write, add_labels_to_issue) names them in its input.
+    action = tool.rsplit("__", 1)[-1]
+    if tool.startswith("mcp__") and re.search(r"label|issue|pull_request", action) and isinstance(tool_input, dict):
+        labels = tool_input.get("labels") or tool_input.get("label") or []
+        if not re.match(r"remove|list|search|delete|get", action) and OPERATOR_LABELS.search(json.dumps(labels)):
+            return LABEL_REASON
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if not isinstance(command, str):
         return None
