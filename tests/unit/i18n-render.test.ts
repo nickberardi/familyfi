@@ -107,7 +107,7 @@ describe("text read by familyfi's own Swift and Kotlin", () => {
 });
 
 describe("native string files", () => {
-  it("show a typed name as it is, in both formats, as the app does", () => {
+  describe("show a typed name as it is, in both formats, as the app does", () => {
     const areas = Object.keys(FILES.en!).filter((area) => area !== "countries");
     const strings = JSON.parse(xcstrings(areas, ["en"])).strings;
     const android = androidStrings(areas, "en");
@@ -123,7 +123,8 @@ describe("native string files", () => {
         ],
       ),
     );
-    for (const typed of ["{{count}}", "50% & <b>", "'", "%1$s %@", "\\n\"$1"]) {
+    // Every entry the app has, so a test for each name.
+    it.each(["{{count}}", "50% & <b>", "'", "%1$s %@", "\\n\"$1"])("named %j", (typed) => {
       for (const [key, names] of entries) {
         if (key.startsWith("countries.")) continue;
         const values = names.map((name) => (name === "count" ? 3 : typed));
@@ -136,7 +137,7 @@ describe("native string files", () => {
         expect(names.length ? printf(catalog, values) : catalog, key).toBe(shown);
         expect(names.length ? printf(xml, values) : xml, key).toBe(shown);
       }
-    }
+    });
   });
 
   it("writes each language's plurals and values for Apple and Android", () => {

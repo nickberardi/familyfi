@@ -52,25 +52,28 @@ describe("countries in words", () => {
     expect(codes("reunion", ENGLISH)).toEqual(["RE"]);
   });
 
-  it("never gives up a match for one that only fits without its accents", () => {
+  describe("never gives up a match for one that only fits without its accents", () => {
     const names = COUNTRY_CODES.map((code) => ({ code, name: countryName(code, ENGLISH) })).sort((a, b) => a.name.localeCompare(b.name, "en-US"));
     /** The search before it looked past accents. */
     const exact = (query: string) =>
       names.filter(({ code, name }) => code.toLowerCase() === query || [name, ...name.split(/[\s&-]+/)].some((word) => word.toLowerCase().startsWith(query)));
     const letters = [..."abcdefghijklmnopqrstuvwxyz"];
-    for (const query of [...letters, ...letters.flatMap((first) => letters.map((second) => first + second))]) {
-      const before = exact(query).slice(0, 8);
-      const found = searchCountries(query, [], undefined, ENGLISH);
-      if (before.length === 8) {
-        expect(found, query).toEqual(before);
-        continue;
+    // Every one and two letters. Each search sorts every country, so they are a test for each first letter.
+    it.each(letters)("typing %s, alone or before another letter", (first) => {
+      for (const query of [first, ...letters.map((second) => first + second)]) {
+        const before = exact(query).slice(0, 8);
+        const found = searchCountries(query, [], undefined, ENGLISH);
+        if (before.length === 8) {
+          expect(found, query).toEqual(before);
+          continue;
+        }
+        const added = found.filter(({ code }) => !before.some((country) => country.code === code));
+        expect(found.filter((country) => !added.includes(country)), query).toEqual(before);
+        for (const { name } of added) expect(name, query).toMatch(/[^\x00-\x7f’]/);
+        expect(found, query).toEqual(names.filter(({ code }) => found.some((country) => country.code === code)));
       }
-      const added = found.filter(({ code }) => !before.some((country) => country.code === code));
-      expect(found.filter((country) => !added.includes(country)), query).toEqual(before);
-      for (const { name } of added) expect(name, query).toMatch(/[^\x00-\x7f’]/);
-      expect(found, query).toEqual(names.filter(({ code }) => found.some((country) => country.code === code)));
-    }
-  }, 60_000);
+    });
+  });
 
   it("counts the countries it doesn't name: none, one and two", () => {
     expect([3, 4, 5].map((count) => countriesSummary(["KP", "IR", "CN", "RU", "SY"].slice(0, count), undefined, ENGLISH))).toEqual([

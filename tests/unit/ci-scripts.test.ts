@@ -10,6 +10,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseTag } from "../../scripts/ci/newest-tag.mjs";
+import { isPreReleaseLine } from "../../scripts/ci/release-line.mjs";
 
 const repoRoot = path.resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
@@ -398,11 +400,20 @@ describe("the :next and :latest tracks", () => {
 
   it("never promotes an odd minor since 2.0, which release.yml keeps a Pre-release", () => {
     // The operator's rule: odd minors (2.1, 2.3) are pre-release lines on :next, even minors full releases.
-    const line = (tag: string) => node("scripts/ci/release-line.mjs", [tag], "").stdout.trim();
-    expect(["v2.1.0", "v2.3.1", "v3.5.12"].map(line)).toEqual(["pre-release", "pre-release", "pre-release"]);
-    expect(["v2.0.0", "v2.2.6", "v2.4.0", "v1.1.1", "v0.39.0"].map(line)).toEqual(["full", "full", "full", "full", "full"]);
-    expect(node("scripts/ci/release-line.mjs", ["2.3.1"], "").status).toBe(2);
+    const line = (tag: string) => isPreReleaseLine(parseTag(tag)!);
+    expect(["v2.1.0", "v2.3.1", "v3.5.12"].filter(line)).toHaveLength(3);
+    expect(["v2.0.0", "v2.2.6", "v2.4.0", "v1.1.1", "v0.39.0"].filter(line)).toEqual([]);
+    const release = read(".github/workflows/release.yml");
+    expect(release).toContain('node scripts/ci/release-line.mjs "$GITHUB_REF_NAME"');
+    expect(release).toContain("'{body: $body, prerelease: true}'");
+  });
 
+  it("prints a tag's line for release.yml, and refuses what is not a tag", () => {
+    expect(["v2.3.1", "v2.4.0"].map((tag) => node("scripts/ci/release-line.mjs", [tag], "").stdout)).toEqual(["pre-release\n", "full\n"]);
+    expect(node("scripts/ci/release-line.mjs", ["2.3.1"], "").status).toBe(2);
+  });
+
+  it("refuses to promote an odd minor, its image built or not, and promotes an even one past it", () => {
     const odd = plan("v2.3.1", [built("v2.3.1", false), built("v2.2.6", false)]);
     expect(odd.status).toBe(1);
     expect(odd.stdout).toBe("");
@@ -414,11 +425,7 @@ describe("the :next and :latest tracks", () => {
     const even = plan("v2.4.0", [built("v2.4.0", false), built("v2.3.1", true)]);
     expect(even.status).toBe(0);
     expect(even.stdout).toBe(`digest=${digest}\nminor=2.4\nlatest=true\n`);
-
-    const release = read(".github/workflows/release.yml");
-    expect(release).toContain('node scripts/ci/release-line.mjs "$GITHUB_REF_NAME"');
-    expect(release).toContain("'{body: $body, prerelease: true}'");
-  }, 30_000); // a dozen node processes, which a busy runner can take past the 5s default
+  });
 
   it("is moved to :latest by promote.yml alone, and every release starts as a Pre-release", () => {
     const latest = /:latest\b/;

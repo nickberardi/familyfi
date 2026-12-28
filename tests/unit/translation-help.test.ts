@@ -89,23 +89,30 @@ describe("the guide's own commands", () => {
     }
   });
 
-  it("run in a copy with nothing installed, and change nothing when the text hasn't changed", () => {
-    const guide = fs.readFileSync(path.join(root, "docs/languages/README.md"), "utf8");
-    const commands = [...guide.matchAll(/^node (scripts\/i18n\/.+)$/gm)].map((match) => match[1]!.replace("rules.someKey", "rules.listTitle").split(" "));
+  const guide = fs.readFileSync(path.join(root, "docs/languages/README.md"), "utf8");
+  const commands = [...guide.matchAll(/^node (scripts\/i18n\/.+)$/gm)].map((match) => match[1]!.replace("rules.someKey", "rules.listTitle"));
+  const CHECK = "scripts/i18n/check.mjs --text";
+  const ALL_WELL = "Nothing is wrong with the translations.";
+
+  it("are three, and the guide says what the check prints when nothing is wrong", () => {
     expect(commands).toHaveLength(3);
+    expect(commands).toContain(CHECK);
+    expect(guide.replace(/\s+/g, " ")).toContain(ALL_WELL);
+  });
+
+  // Each starts Node, which is slow on a busy machine, so each is a test of its own.
+  it.each(commands)("run in a copy with nothing installed, and change nothing when the text hasn't changed: %s", (command) => {
     const copy = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-guide-"));
     try {
       for (const name of ["src/i18n", "scripts/i18n"]) fs.cpSync(path.join(root, name), path.join(copy, name), { recursive: true });
       const files = () => fs.readdirSync(copy, { recursive: true, withFileTypes: true }).filter((file) => file.isFile()).map((file) => path.join(file.parentPath, file.name)).sort().map((file) => [file, fs.readFileSync(file, "utf8")]);
       const before = files();
-      const results = commands.map((command) => spawnSync(process.execPath, command, { cwd: copy, encoding: "utf8" }));
-      expect(results.map(({ status, stderr }) => [status, stderr])).toEqual(commands.map(() => [0, ""]));
-      const said = "Nothing is wrong with the translations.";
-      expect(results[1]!.stdout.trim()).toBe(said);
-      expect(guide.replace(/\s+/g, " ")).toContain(said);
+      const result = spawnSync(process.execPath, command.split(" "), { cwd: copy, encoding: "utf8" });
+      expect(result).toMatchObject({ status: 0, stderr: "" });
+      if (command === CHECK) expect(result.stdout.trim()).toBe(ALL_WELL);
       expect(files()).toEqual(before);
     } finally {
       fs.rmSync(copy, { recursive: true, force: true });
     }
-  }, 60_000);
+  });
 });
