@@ -43,7 +43,9 @@ const LOCKED = [
   /^tests\/pytest\.ini$/,
   // The tests that hold those in place.
   /^tests\/(unit|repo)\/(agent-guard|ci-scripts|invariants|locked-files|release-config|repository-hygiene|reviewer-agents|store-release)\.test\.ts$/,
-  /^tests\/test_agents\.py$/,
+  /^tests\/(test_agents|test_app_[^/]+)\.py$/,
+  /^tests\/locked-files\.test\.mjs$/,
+  /^scripts\/tests\//,
   /^tests\/release\//,
 ];
 const WORKFLOW = /^\.github\/(workflows|actions)\//;
@@ -77,7 +79,8 @@ export function decide({ locked, truncated, dependabot, labelledAt, approval, ow
   if (approval?.hash === fingerprint(locked)) return { pass: true, reason: "approved" };
   if (approval && approval.at >= labelledAt) return { pass: false, reason: "changed-since", removeLabel: true };
   if (!ownLabelEvent) return { pass: false, reason: "not-recorded", wait: true };
-  if (headMoved) return { pass: false, reason: "changed-since", removeLabel: true };
+  // This run may be older than the label now on, so it leaves the label alone.
+  if (headMoved) return { pass: false, reason: "moved-first" };
   return { pass: true, reason: "approved", record: true };
 }
 
@@ -96,6 +99,7 @@ const REASONS = {
   "not-approved": `Only the operator clears this, by adding the \`${LABEL}\` label. Agents never add it.`,
   approved: `The operator added \`${LABEL}\` for these files as they are.`,
   "not-recorded": `\`${LABEL}\` is on, but the run it started has not written down what it covers. Re-run that one, then this one; or the operator takes the label off and adds it again.`,
+  "moved-first": `A commit was pushed before \`${LABEL}\` was written down, so it covers nothing. The operator takes it off and adds it again.`,
   "changed-since": `A locked file changed after the operator added \`${LABEL}\`, so the label is off again. Only the operator adds it back.`,
 };
 
