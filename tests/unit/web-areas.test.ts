@@ -60,7 +60,7 @@ describe("the text a page is sent", () => {
   it("sees a key from an app's own area, whole, plural or built", () => {
     const [, menu] = /^\{"(\w+)"/.exec(JSON.stringify(ENGLISH_TABLE.phone))!;
     expect(outside(`t("phone.${menu}")`)).toEqual([`phone.${menu}`]);
-    expect(outside("t(`siri.${name}`)")).toEqual(["siri."]);
+    expect(outside("t(`intents.${name}`)")).toEqual(["intents."]);
     expect(outside('t("lengths.hours", { count })')).toEqual([]);
     expect(outside('kind === "me.protection"')).toEqual([]);
   });

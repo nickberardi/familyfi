@@ -86,7 +86,7 @@ function errorsOf(page: Page): string[] {
 }
 
 /** An entry's key drawn in place of its text, which is what a missing entry shows. */
-const KEY = new RegExp(`\\b(${[...WEB_AREAS, "errors", "phone", "watch", "siri", "me", "tv"].join("|")})\\.[a-z]\\w+`);
+const KEY = new RegExp(`\\b(${[...WEB_AREAS, "errors", "phone", "watch", "intents", "me", "tv"].join("|")})\\.[a-z]\\w+`);
 
 /** A browser in each translation, from its usual region: `de-DE`. */
 const TRANSLATED = LANGUAGES.filter(({ tag }) => tag !== "en").map(({ tag }) => `${tag}-${new Intl.Locale(tag).maximize().region}`);
