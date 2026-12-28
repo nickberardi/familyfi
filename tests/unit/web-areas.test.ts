@@ -66,24 +66,28 @@ describe("the text a page is sent", () => {
   });
 });
 
-describe("the lint rule for ENGLISH", () => {
+describe("the lint rule for ENGLISH", async () => {
   const eslint = new ESLint({ cwd: repoRoot });
+  // The first file ESLint reads loads its configuration and every plugin: done here, before any test's own time starts.
+  await eslint.lintText("export {};\n", { filePath: path.join(repoRoot, "src/lib/rules.ts") });
   const refused = async (file: string, source: string) => {
     const [result] = await eslint.lintText(source, { filePath: path.join(repoRoot, file) });
     return result!.messages.some((message) => message.ruleId === "no-restricted-imports");
   };
   const english = (from: string) => `import { ENGLISH } from "${from}";\nexport const off = ENGLISH.t("waits.off");\n`;
 
-  it("keeps the code the browser and the apps share from importing every English sentence", async () => {
-    for (const file of ["src/lib/rules.ts", "src/ui/RuleCard.tsx", "src/components/pair/RouteForm.tsx"]) {
-      expect([file, await refused(file, english("@/i18n/english"))]).toEqual([file, true]);
-      expect([file, await refused(file, english("../i18n/english"))]).toEqual([file, true]);
-      expect([file, await refused(file, 'import { wordsFor } from "@/i18n/tables";\nexport const off = wordsFor("en");\n')]).toEqual([file, true]);
-    }
-  }, 60_000);
+  // The browser and the apps share this code.
+  it.each(["src/lib/rules.ts", "src/ui/RuleCard.tsx", "src/components/pair/RouteForm.tsx"])("keeps %s from importing every English sentence", async (file) => {
+    expect(await refused(file, english("@/i18n/english"))).toBe(true);
+    expect(await refused(file, english("../i18n/english"))).toBe(true);
+    expect(await refused(file, 'import { wordsFor } from "@/i18n/tables";\nexport const off = wordsFor("en");\n')).toBe(true);
+  });
 
-  it("allows it on the server, in scripts and in tests, and words.ts everywhere", async () => {
-    for (const file of ["src/server/checkup.ts", "src/app/layout.tsx", "scripts/x.ts", "tests/unit/x.test.ts"]) expect([file, await refused(file, english("@/i18n/english"))]).toEqual([file, false]);
+  it.each(["src/server/checkup.ts", "src/app/layout.tsx", "scripts/x.ts", "tests/unit/x.test.ts"])("allows it in %s", async (file) => {
+    expect(await refused(file, english("@/i18n/english"))).toBe(false);
+  });
+
+  it("allows words.ts everywhere", async () => {
     expect(await refused("src/lib/rules.ts", 'import type { Words } from "@/i18n/words";\nexport type A = Words;\n')).toBe(false);
-  }, 60_000);
+  });
 });
