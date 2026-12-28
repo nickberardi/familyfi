@@ -138,8 +138,9 @@ def check_label(rest, cwd):
             with open(os.path.join(cwd, name)) as f:
                 body = json.load(f)
         except (OSError, ValueError):
-            if path.endswith("/labels"):
-                return "adding labels from a body this can't read. Name each one with -f 'labels[]=…'."
+            # Labels can be set on /issues/N/labels and on /issues/N itself.
+            if re.search(r"/issues/[^/]+(?:/labels)?$", path):
+                return "changing an issue or its labels from a body this can't read. Use a file, or -f for each field."
             continue
         labels = body.get("labels", []) if isinstance(body, dict) else body
         if OPERATOR_LABELS.search(json.dumps(labels)):
