@@ -19,8 +19,8 @@
  * `filled` names strings a manifest reads, which can't pass a value, each as an entry and its values:
  * `"filled": { "familyfi_tile_2": ["groups.tileNameNumber", 2] }`. Three formats take no areas:
  *
- *   appshortcuts  `AppShortcuts.xcstrings`, what people say to Siri: a line of `siri.phrases*` each
- *   summaries     a String Catalog of `siri.summary*`, for `Summary(_:table:)` to name by its file
+ *   appshortcuts  `AppShortcuts.xcstrings`, what people say to Siri: a line of `intents.phrases*` each
+ *   summaries     a String Catalog of `intents.summary*`, for `Summary(_:table:)` to name by its file
  *   known-names   `FFKnownNames.swift` or `.kt`, by the output's name: the sign of a rule by its name
  */
 import fs from "node:fs";
@@ -111,13 +111,13 @@ const catalog = (strings) => `${JSON.stringify({ sourceLanguage: "en", strings, 
 /** `{{group}}` as an App Intents catalog has it, `${group}`; the app's name is Apple's `${applicationName}`. */
 const intentText = (text) => text.replace(PLACEHOLDER, (_, name) => `\${${name === "app" ? "applicationName" : name}}`);
 
-/** The `siri` entries whose key starts with `prefix`, under their English, each language as `localize` writes it. */
+/** The `intents` entries whose key starts with `prefix`, under their English, each language as `localize` writes it. */
 function intentStrings(prefix, languages, text, localize) {
-  const siri = (language) => readEntries("siri", language, text).filter(({ key }) => key.startsWith(prefix));
-  const written = languages.map((language) => [language, new Map(siri(language).map((entry) => [entry.key, intentText(entry.text)]))]);
+  const intents = (language) => readEntries("intents", language, text).filter(({ key }) => key.startsWith(prefix));
+  const written = languages.map((language) => [language, new Map(intents(language).map((entry) => [entry.key, intentText(entry.text)]))]);
   return catalog(
     Object.fromEntries(
-      siri("en").map((entry) => [
+      intents("en").map((entry) => [
         intentText(entry.text).split("\n")[0],
         { extractionState: "manual", localizations: Object.fromEntries(written.map(([language, texts]) => [language, localize(texts.get(entry.key))])) },
       ]),

@@ -7,6 +7,7 @@ import deCountries from "./de/countries.json";
 import deDevices from "./de/devices.json";
 import deErrors from "./de/errors.json";
 import deGroups from "./de/groups.json";
+import deIntents from "./de/intents.json";
 import deLengths from "./de/lengths.json";
 import deMe from "./de/me.json";
 import dePhone from "./de/phone.json";
@@ -14,7 +15,6 @@ import deRules from "./de/rules.json";
 import deSettings from "./de/settings.json";
 import deSetup from "./de/setup.json";
 import deShell from "./de/shell.json";
-import deSiri from "./de/siri.json";
 import deTime from "./de/time.json";
 import deTv from "./de/tv.json";
 import deWaits from "./de/waits.json";
@@ -26,6 +26,7 @@ import frCountries from "./fr/countries.json";
 import frDevices from "./fr/devices.json";
 import frErrors from "./fr/errors.json";
 import frGroups from "./fr/groups.json";
+import frIntents from "./fr/intents.json";
 import frLengths from "./fr/lengths.json";
 import frMe from "./fr/me.json";
 import frPhone from "./fr/phone.json";
@@ -33,7 +34,6 @@ import frRules from "./fr/rules.json";
 import frSettings from "./fr/settings.json";
 import frSetup from "./fr/setup.json";
 import frShell from "./fr/shell.json";
-import frSiri from "./fr/siri.json";
 import frTime from "./fr/time.json";
 import frTv from "./fr/tv.json";
 import frWaits from "./fr/waits.json";
@@ -45,6 +45,7 @@ import esCountries from "./es/countries.json";
 import esDevices from "./es/devices.json";
 import esErrors from "./es/errors.json";
 import esGroups from "./es/groups.json";
+import esIntents from "./es/intents.json";
 import esLengths from "./es/lengths.json";
 import esMe from "./es/me.json";
 import esPhone from "./es/phone.json";
@@ -52,7 +53,6 @@ import esRules from "./es/rules.json";
 import esSettings from "./es/settings.json";
 import esSetup from "./es/setup.json";
 import esShell from "./es/shell.json";
-import esSiri from "./es/siri.json";
 import esTime from "./es/time.json";
 import esTv from "./es/tv.json";
 import esWaits from "./es/waits.json";
@@ -64,6 +64,7 @@ import itCountries from "./it/countries.json";
 import itDevices from "./it/devices.json";
 import itErrors from "./it/errors.json";
 import itGroups from "./it/groups.json";
+import itIntents from "./it/intents.json";
 import itLengths from "./it/lengths.json";
 import itMe from "./it/me.json";
 import itPhone from "./it/phone.json";
@@ -71,7 +72,6 @@ import itRules from "./it/rules.json";
 import itSettings from "./it/settings.json";
 import itSetup from "./it/setup.json";
 import itShell from "./it/shell.json";
-import itSiri from "./it/siri.json";
 import itTime from "./it/time.json";
 import itTv from "./it/tv.json";
 import itWaits from "./it/waits.json";
@@ -94,6 +94,7 @@ export const FILES: Record<string, Table> = {
     devices: deDevices,
     errors: deErrors,
     groups: deGroups,
+    intents: deIntents,
     lengths: deLengths,
     me: deMe,
     phone: dePhone,
@@ -101,7 +102,6 @@ export const FILES: Record<string, Table> = {
     settings: deSettings,
     setup: deSetup,
     shell: deShell,
-    siri: deSiri,
     time: deTime,
     tv: deTv,
     waits: deWaits,
@@ -115,6 +115,7 @@ export const FILES: Record<string, Table> = {
     devices: frDevices,
     errors: frErrors,
     groups: frGroups,
+    intents: frIntents,
     lengths: frLengths,
     me: frMe,
     phone: frPhone,
@@ -122,7 +123,6 @@ export const FILES: Record<string, Table> = {
     settings: frSettings,
     setup: frSetup,
     shell: frShell,
-    siri: frSiri,
     time: frTime,
     tv: frTv,
     waits: frWaits,
@@ -136,6 +136,7 @@ export const FILES: Record<string, Table> = {
     devices: esDevices,
     errors: esErrors,
     groups: esGroups,
+    intents: esIntents,
     lengths: esLengths,
     me: esMe,
     phone: esPhone,
@@ -143,7 +144,6 @@ export const FILES: Record<string, Table> = {
     settings: esSettings,
     setup: esSetup,
     shell: esShell,
-    siri: esSiri,
     time: esTime,
     tv: esTv,
     waits: esWaits,
@@ -157,6 +157,7 @@ export const FILES: Record<string, Table> = {
     devices: itDevices,
     errors: itErrors,
     groups: itGroups,
+    intents: itIntents,
     lengths: itLengths,
     me: itMe,
     phone: itPhone,
@@ -164,7 +165,6 @@ export const FILES: Record<string, Table> = {
     settings: itSettings,
     setup: itSetup,
     shell: itShell,
-    siri: itSiri,
     time: itTime,
     tv: itTv,
     waits: itWaits,

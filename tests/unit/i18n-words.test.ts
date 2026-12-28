@@ -18,7 +18,7 @@ import deTime from "@/i18n/de/time.json";
 import deWaits from "@/i18n/de/waits.json";
 import deMe from "@/i18n/de/me.json";
 import dePhone from "@/i18n/de/phone.json";
-import deSiri from "@/i18n/de/siri.json";
+import deIntents from "@/i18n/de/intents.json";
 import deTv from "@/i18n/de/tv.json";
 import deWatch from "@/i18n/de/watch.json";
 import enAlerts from "@/i18n/en/alerts.json";
@@ -37,7 +37,7 @@ import enTime from "@/i18n/en/time.json";
 import enWaits from "@/i18n/en/waits.json";
 import enMe from "@/i18n/en/me.json";
 import enPhone from "@/i18n/en/phone.json";
-import enSiri from "@/i18n/en/siri.json";
+import enIntents from "@/i18n/en/intents.json";
 import enTv from "@/i18n/en/tv.json";
 import enWatch from "@/i18n/en/watch.json";
 import { chooseLocale, parseAcceptLanguage } from "@/i18n/languages";
@@ -47,8 +47,8 @@ import { ENGLISH } from "@/i18n/english";
 import { createWords, type PlainKey, type Words } from "@/i18n/words";
 import { useWords, WordsProvider } from "@/i18n/WordsProvider";
 
-const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, errors: enErrors, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, siri: enSiri, tv: enTv, watch: enWatch };
-const german = { alerts: deAlerts, child: deChild, connect: deConnect, countries: deCountries, devices: deDevices, errors: deErrors, groups: deGroups, lengths: deLengths, rules: deRules, settings: deSettings, setup: deSetup, shell: deShell, time: deTime, waits: deWaits, me: deMe, phone: dePhone, siri: deSiri, tv: deTv, watch: deWatch };
+const english = { alerts: enAlerts, child: enChild, connect: enConnect, countries: enCountries, devices: enDevices, errors: enErrors, groups: enGroups, lengths: enLengths, rules: enRules, settings: enSettings, setup: enSetup, shell: enShell, time: enTime, waits: enWaits, me: enMe, phone: enPhone, intents: enIntents, tv: enTv, watch: enWatch };
+const german = { alerts: deAlerts, child: deChild, connect: deConnect, countries: deCountries, devices: deDevices, errors: deErrors, groups: deGroups, lengths: deLengths, rules: deRules, settings: deSettings, setup: deSetup, shell: deShell, time: deTime, waits: deWaits, me: deMe, phone: dePhone, intents: deIntents, tv: deTv, watch: deWatch };
 
 /** `t` as a caller without types has it. */
 const loose = (words: Words) => words.t as (key: string, values?: Record<string, unknown>) => string;
