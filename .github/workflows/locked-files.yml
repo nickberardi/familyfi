@@ -1,0 +1,41 @@
+name: Locked files
+
+# Fails a pull request that changes agent instructions, the agent guard, the checks or the release
+# machinery until the operator adds the `rules_approved` label (docs/agent-rules.md in familyfi,
+# Changing the rules). .github/locked-files.mjs lists the files. Agents never add the label.
+#
+# pull_request_target runs this file and the script from the default branch, for pull requests into
+# the production branches too, so a pull request can't edit the check that judges it. Its token can
+# write, so this must never check out or run the pull request's own code.
+#
+# No concurrency group: a cancelled run could miss a push that changed a locked file.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  locked-files:
+    name: locked-files
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","Linux"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: node .github/locked-files.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}

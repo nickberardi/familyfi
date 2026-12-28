@@ -2,7 +2,7 @@
  * scripts/agent-guard.py is the hook Claude Code (.claude/settings.json) and Codex
  * (.codex/hooks.json) run before a shell command or a GitHub merge tool. It blocks what the agent
  * rules keep for the operator (merges, turning on auto-merge, pushes to main or a production branch, plain
- * force-pushes) and lets everyday work through: pushing an agent's own branch, tags.
+ * force-pushes, labels that record the operator's approval) and lets everyday work through: pushing an agent's own branch, tags.
  */
 
 import { spawnSync } from "node:child_process";
@@ -55,6 +55,21 @@ describe("agent guard", () => {
     "until gh pr merge 3; do sleep 5; done",
     "bash -lc 'gh pr merge 3'",
     "gh api -X PUT repos/nickberardi/familyfi/pulls/$N/merge",
+    "gh pr edit 12 --add-label rules_approved",
+    "gh pr edit 12 --add-label=bug,rules_approved",
+    "gh -R nickberardi/familyfi issue edit 12 --add-label breaking_api",
+    "gh pr create --title x --body y -l api_override",
+    "gh pr create --draft --label rules_approved --title x",
+    "gh pr create -f --label rules_approved",
+    "gh issue -R nickberardi/familyfi edit 5 --add-label rules_approved",
+    "gh pr edit 12 --add-label 'needs review,rules_approved'",
+    "gh pr edit 12 --add-label Rules_Approved",
+    "gh api repos/nickberardi/familyfi/issues/12/labels/ -f 'labels[]=rules_approved'",
+    "gh api repos/nickberardi/familyfi/issues -f title=x -f 'labels[]=breaking_api'",
+    "gh api repos/nickberardi/familyfi/issues/12/labels -f 'labels[]=rules_approved'",
+    "gh api -X POST repos/nickberardi/familyfi/issues/12/labels --input labels.json",
+    "gh api -X PATCH repos/nickberardi/familyfi/issues/12 -f 'labels[]=rules_approved'",
+    "gh api graphql -f query='mutation { addLabelsToLabelable(input: {labelableId: \"x\", labelIds: [\"y\"]}) { clientMutationId } }'",
   ])("blocks %s", (command) => {
     const result = run("Bash", command);
     expect(result.status).toBe(2);
@@ -78,6 +93,17 @@ describe("agent guard", () => {
     "git push --repo origin claude/x",
     'git commit -m "first line\ngit push origin main"',
     "pnpm test",
+    "gh pr edit 12 --add-label bug",
+    "gh pr edit 12 --remove-label rules_approved",
+    "gh pr list --label rules_approved",
+    "gh pr create --title 'Lock the rules' --body 'Needs the rules_approved label'",
+    "gh api repos/nickberardi/familyfi/issues/12/labels",
+    "gh api repos/nickberardi/familyfi/issues/12/comments -f body='This needs rules_approved'",
+    "gh api -X PATCH repos/nickberardi/familyfi/pulls/12 -f body='This needs rules_approved'",
+    "gh api repos/nickberardi/familyfi/labels -f name=rules_approved",
+    "gh pr create --title x --body 'Never run gh pr edit --add-label rules_approved'",
+    "gh api -X PATCH repos/nickberardi/familyfi/pulls/12 -f body='Needs the rules_approved label; other labels are fine'",
+    "gh api graphql -f query='mutation { updatePullRequest(input: {body: \"needs the rules_approved label\"}) { clientMutationId } }'",
   ])("allows %s", (command) => {
     expect(run("Bash", command).status).toBe(0);
   });
@@ -95,6 +121,18 @@ describe("agent guard", () => {
     expect(set(false)).toBe(0);
   });
 
+  it("blocks a GitHub tool that adds the operator's label, and lets other labels through", () => {
+    const set = (tool: string, labels: string[]) => {
+      const input = JSON.stringify({ tool_name: tool, tool_input: { labels }, cwd: repoRoot });
+      return spawnSync("python3", ["-I", script], { input, encoding: "utf8" }).status;
+    };
+    expect(set("mcp__github__issue_write", ["bug", "rules_approved"])).toBe(2);
+    expect(set("mcp__widget_github__issue_write", ["RULES_APPROVED"])).toBe(2);
+    expect(set("mcp__github__add_labels_to_issue", ["breaking_api"])).toBe(2);
+    expect(set("mcp__github__issue_write", ["bug"])).toBe(0);
+    expect(set("mcp__github__remove_label", ["rules_approved"])).toBe(0);
+  });
+
   it("runs from both tools' settings", () => {
     const claude = readFileSync(path.join(repoRoot, ".claude/settings.json"), "utf8");
     const codex = readFileSync(path.join(repoRoot, ".codex/hooks.json"), "utf8");
@@ -102,6 +140,7 @@ describe("agent guard", () => {
       expect(settings).toContain("scripts/agent-guard.py");
       expect(settings).toContain("merge_pull_request");
       expect(settings).toContain("auto_merge");
+      expect(settings).toContain("label");
     }
     // A hook that fails to start must not let the call through.
     expect(JSON.parse(claude).hooks.PreToolUse[0].hooks[0].onFailure).toBe("block");

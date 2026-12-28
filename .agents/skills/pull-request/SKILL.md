@@ -28,4 +28,4 @@ Keep the description current with each push.
 
 ## Hand it over
 
-Bring it to ready: required checks green, every review thread answered and resolved, no conflicts. Then tell the operator it is ready, and what merging it sets off, if anything. Never merge it or turn on auto-merge; the operator reviews and merges every pull request.
+Bring it to ready: required checks green, every review thread answered and resolved, no conflicts. When `locked-files` fails, say which locked files the pull request changes and why, and that it needs their `rules_approved` label; never add it. Then tell the operator it is ready, and what merging it sets off, if anything. Never merge it or turn on auto-merge; the operator reviews and merges every pull request.
