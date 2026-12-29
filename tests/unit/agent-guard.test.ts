@@ -71,6 +71,7 @@ describe("agent guard", () => {
     "git push origin version-bump/2.3.4",
     "gh pr merge 12 --disable-auto",
     "gh pr edit 12 --remove-label rules_approved",
+    "gh pr list --label rules_approved",
     "gh pr create --title x --body 'Needs the rules_approved label'",
     "git push origin fix/2.2-search release/2.2-fix",
     "gh api -X POST repos/nickberardi/familyfi/git/refs -f ref=refs/heads/release/2.4 -f sha=abc",
