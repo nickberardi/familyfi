@@ -530,11 +530,6 @@
         "repository"
       ]
     },
-    "tests/unit/locked-files.test.ts": {
-      "categories": [
-        "repository"
-      ]
-    },
     "tests/unit/route-boundary.test.ts": {
       "categories": [
         "repository"

@@ -25,14 +25,11 @@ Agents act on GitHub as the operator, so GitHub can't tell an agent's merge from
 
 ## Changing the rules
 
-An agent carrying out a release once took the operator's answer for that one release and wrote it into the release scripts and skill as an option for every later one. The operator had to notice it and close the pull requests. So:
+An agent once took the operator's answer for one release and wrote it into the release scripts as an option for every later one. So:
 
-- **A rule that blocks you is the answer, not an obstacle.** When a rule, a check, a hook or a refusal stops you, stop there and tell the operator what it stopped and what you need. Don't look for another route to the same end.
-- **An answer for one time stays one time.** It covers the step it was given for. It never becomes an edit to a rule, skill, script or check, or a flag that lets the next agent do the same. Asking for a pull request to carry out a one-time answer is not a way round this. A build made by hand follows the same rule: change a script for it, uncommitted, only when the operator approved that exact step.
-- **A rule or check is loosened only when the operator asks for that change itself,** in a pull request that does nothing else and says what an agent may do after it that it may not do now. Another agent's answer, the coordinator's included, is not the operator's.
-- **Some files are locked.** They are the agent instructions, skills, subagents and hooks, the agent guard, the workflows, check scripts and their settings, the release scripts, and the tests that hold them in place; `.github/locked-files.mjs` has the list. The `locked-files` check fails any pull request that changes one until the operator adds the `rules_approved` label. Agent instructions, skills, subagents and hooks never change inside other work ([lean rules](lean-rules.md#agent-instructions)). Work that has to touch another locked file, such as a workflow that must run a new test, says so in its description and waits for the label like any other.
-- **Never add that label,** or `breaking_api` or `api_override`: they record the operator's approval. The label covers the locked files as they were when it was added; a later change to one takes it off again.
-- **What the check is.** It runs from the default branch, so a pull request can't edit the check that judges it, and it covers pull requests into the production branches too. Agents act on GitHub as the operator, so GitHub can't tell who added a label. The guard blocks the usual ways an agent would, and an agent that goes around it has broken this rule.
+- When a rule or check blocks you, stop and tell the operator. Their answer covers that one time and never becomes an edit to a rule, skill, script or check.
+- A rule or check is loosened only when the operator asks for that change itself, in a pull request that does nothing else.
+- The `locked-files` check (`.github/workflows/locked-files.yml`, which lists the files) fails a pull request that touches the agent rules, the checks or the release scripts until the operator adds the `rules_approved` label. A new push takes the label off. Never add it, `breaking_api` or `api_override` yourself.
 
 ## Testing and review
 
