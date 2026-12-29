@@ -28,11 +28,29 @@ const RECORD = "src/i18n/fingerprints.json";
 const COPIED = LANGUAGES.filter(({ tag }) => ["en", "de"].includes(tag));
 const problems = (root: string, languages = root === repoRoot ? LANGUAGES : COPIED) => problemsIn(root, languages);
 
-/** A temporary folder with this repository's text and scripts, and one code file, to break. */
+/** The areas of a copy that the tests here change: with all of them, each check would take several times as long. */
+const AREAS = ["lengths", "rules", "setup", "waits"];
+const read = (file: string) => JSON.parse(fs.readFileSync(path.join(repoRoot, file), "utf8"));
+const inCopy = (key: string) => AREAS.includes(key.split(".")[0]!);
+/** The one entry of a copy that only a developer reads. */
+const DEVELOPERS = { area: "errors", key: "jsonBody" };
+
+/** A temporary folder with some of this repository's text, its scripts, and one code file, to break. */
 function copy(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-i18n-"));
   folders.push(dir);
-  for (const name of ["src/i18n", "scripts/i18n", CODE_FILE]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
+  const text = path.join(repoRoot, "src/i18n");
+  const isCopied = (file: string) => !file.endsWith(".json") || path.dirname(file) === text || AREAS.includes(path.basename(file, ".json"));
+  fs.cpSync(text, path.join(dir, "src/i18n"), { recursive: true, filter: isCopied });
+  for (const name of ["scripts/i18n", CODE_FILE]) fs.cpSync(path.join(repoRoot, name), path.join(dir, name), { recursive: true });
+  const { area, key } = DEVELOPERS;
+  const english = read(`src/i18n/en/${area}.json`)[key];
+  fs.writeFileSync(path.join(dir, `src/i18n/en/${area}.json`), JSON.stringify({ [key]: english }));
+  fs.writeFileSync(path.join(dir, "scripts/i18n/english-only.json"), JSON.stringify([`${area}.${key}`]));
+  const record = read(RECORD);
+  record.english = Object.fromEntries(Object.entries(record.english).filter(([entry]) => inCopy(entry)));
+  record.behind = Object.fromEntries(Object.entries(record.behind as Record<string, string[]>).map(([tag, keys]) => [tag, keys.filter(inCopy)]));
+  fs.writeFileSync(path.join(dir, RECORD), JSON.stringify(record));
   const languages = path.join(dir, "src/i18n/languages.ts");
   const all = fs.readFileSync(languages, "utf8");
   // What the command line reads there.
@@ -57,6 +75,10 @@ function expectOne(root: string, ...parts: string[]) {
 }
 
 describe("translation checks", () => {
+  // Reads and parses every file that may hold text. That is a second's work alone and many on a busy
+  // machine, so it is done as the file loads, before any test's own time starts.
+  const inRepository = problems(repoRoot);
+
   it("wants no translation of what only a developer reads, and says when the list names nothing", () => {
     const root = copy();
     const list = path.join(root, "scripts/i18n/english-only.json");
@@ -69,9 +91,8 @@ describe("translation checks", () => {
   });
 
   it("finds nothing wrong in this repository", () => {
-    expect(problems(repoRoot)).toEqual([]);
-    // It reads every file that may hold text, on a machine that may be busy.
-  }, 60_000);
+    expect(inRepository).toEqual([]);
+  });
 
   it("finds a rule's own name that known-names.json lacks, until it is written again, and keeps the wording before it", () => {
     const root = copy();
@@ -330,14 +351,11 @@ describe("translation checks", () => {
     expectOne(root, "src/server/log.ts", "not found", NOT_SHOWN);
   });
 
-  it("reads and records from the command line, with nothing else in its output", () => {
-    const root = copy();
-    fs.symlinkSync(path.join(repoRoot, "node_modules"), path.join(root, "node_modules"));
-    // A real process shows the exit code and that nothing else is printed. Each start is slow in CI, so
-    // the rest calls the same code here.
-    const start = (...args: string[]) =>
+  describe("from the command line", () => {
+    /** A real process, which shows the exit code and that nothing else is printed. Starting one is slow in CI, so each test starts one at most and the rest calls the same code here. */
+    const start = (root: string, ...args: string[]) =>
       spawnSync(process.execPath, [path.join(root, "scripts/i18n/check.mjs"), ...args], { encoding: "utf8" });
-    const run = (...args: string[]) => {
+    const run = (root: string, ...args: string[]) => {
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
       try {
         const status = main(args, root);
@@ -346,36 +364,63 @@ describe("translation checks", () => {
         error.mockRestore();
       }
     };
-    expect(run()).toMatchObject({ status: 0, stderr: "" });
-    edit(root, "en/waits.json", { off: "Switched off" });
-    const stale = start();
-    expect(stale.status).toBe(1);
-    expect(stale.stderr.trim().split("\n")).toEqual(problems(root));
-    // The text alone finds the same, and leaves the code be.
-    fs.appendFileSync(path.join(root, CODE_FILE), 'export const later = "Try again later";\n');
-    const textAlone = run("--text");
-    expect(textAlone.status).toBe(1);
-    // This run knows every language, the copy's own two.
-    expect(textAlone.stderr.split("\n").filter((line) => line.startsWith("de ")).join("\n")).toBe(stale.stderr.trim());
-    expect(textAlone.stderr).not.toContain(CODE_FILE);
-    fs.cpSync(path.join(repoRoot, CODE_FILE), path.join(root, CODE_FILE));
-    expect(run("--text", "--accept", "de").status).toBe(2);
-    const record = path.join(root, RECORD);
-    const before = fs.readFileSync(record, "utf8");
-    expect(run("--accept", "nl")).toMatchObject({ status: 2, stderr: expect.stringContaining("nl is not a translated language") });
-    for (const tag of ["en", "de-AT"]) expect(() => accept(root, tag)).toThrow(tag);
-    expect(fs.readFileSync(record, "utf8")).toBe(before);
-    expect(run("waits.off").status).toBe(2);
-    edit(root, "de-AT/waits.json", { off: "Weg" });
-    const accepted = start("--accept", "de", "waits.off");
-    expect(accepted).toMatchObject({ status: 0, stderr: "" });
-    expect(accepted.stdout).toMatch(/waits\.off.*de-AT/);
-    expect(start()).toMatchObject({ status: 0, stderr: "" });
-    fs.writeFileSync(path.join(root, "src/i18n/de/waits.json"), "{");
-    const malformed = run();
-    expect(malformed.status).toBe(2);
-    expect(malformed.stderr.trim().split("\n")).toEqual([expect.stringContaining("de/waits.json")]);
-  }, 60_000);
+
+    // The one start that loads TypeScript, so it too is done as the file loads.
+    const well = copy();
+    fs.symlinkSync(path.join(repoRoot, "node_modules"), path.join(well, "node_modules"));
+    const [started, called] = [start(well), run(well)];
+
+    it("prints nothing and passes when all is well", () => {
+      expect(started).toMatchObject({ status: 0, stdout: "", stderr: "" });
+      expect(called).toMatchObject({ status: 0, stderr: "" });
+    });
+
+    it("prints each problem and fails, and leaves the code be when asked for the text alone", () => {
+      const root = copy();
+      edit(root, "en/waits.json", { off: "Switched off" });
+      const stale = problems(root);
+      expect(stale).toHaveLength(1);
+      fs.appendFileSync(path.join(root, CODE_FILE), 'export const later = "Try again later";\n');
+      const textAlone = start(root, "--text");
+      expect(textAlone.status).toBe(1);
+      expect(textAlone.stderr.trim().split("\n")).toEqual(stale);
+      // This run knows every language, the copy's own two.
+      const all = run(root);
+      expect(all.status).toBe(1);
+      expect(all.stderr.split("\n").filter((line) => line.startsWith("de "))).toEqual(stale);
+      expect(all.stderr).toContain(CODE_FILE);
+    });
+
+    it("records a translation, and names the regions to read too", () => {
+      const root = copy();
+      edit(root, "en/waits.json", { off: "Switched off" });
+      edit(root, "de-AT/waits.json", { off: "Weg" });
+      const accepted = start(root, "--accept", "de", "waits.off");
+      expect(accepted).toMatchObject({ status: 0, stderr: "" });
+      expect(accepted.stdout).toMatch(/waits\.off.*de-AT/);
+      expect(problems(root)).toEqual([]);
+    });
+
+    it("records nothing for a language it can't take, or a call it doesn't know", () => {
+      const root = copy();
+      edit(root, "en/waits.json", { off: "Switched off" });
+      const record = path.join(root, RECORD);
+      const before = fs.readFileSync(record, "utf8");
+      expect(run(root, "--text", "--accept", "de").status).toBe(2);
+      expect(run(root, "--accept", "nl")).toMatchObject({ status: 2, stderr: expect.stringContaining("nl is not a translated language") });
+      for (const tag of ["en", "de-AT"]) expect(() => accept(root, tag)).toThrow(tag);
+      expect(run(root, "waits.off").status).toBe(2);
+      expect(fs.readFileSync(record, "utf8")).toBe(before);
+    });
+
+    it("names a file it cannot read", () => {
+      const root = copy();
+      fs.writeFileSync(path.join(root, "src/i18n/de/waits.json"), "{");
+      const malformed = run(root);
+      expect(malformed.status).toBe(2);
+      expect(malformed.stderr.trim().split("\n")).toEqual([expect.stringContaining("de/waits.json")]);
+    });
+  });
 });
 
 describe("an app's own files", () => {
@@ -451,12 +496,15 @@ describe("the list of files the app loads", () => {
   });
 
   it("differs for a new area or region it does not list", () => {
-    const area = copy();
-    edit(area, "de/extra.json", { off: "Aus" });
-    expect(listed).not.toEqual(onDisk(area));
-    const region = copy();
-    edit(region, "de-AT/waits.json", { off: "Weg" });
-    expect(listed).not.toEqual(onDisk(region));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "familyfi-i18n-"));
+    folders.push(root);
+    fs.cpSync(path.join(repoRoot, "src/i18n"), path.join(root, "src/i18n"), { recursive: true });
+    expect(listed).toEqual(onDisk(root));
+    edit(root, "de/extra.json", { off: "Aus" });
+    expect(listed).not.toEqual(onDisk(root));
+    fs.rmSync(path.join(root, "src/i18n/de/extra.json"));
+    edit(root, "de-AT/waits.json", { off: "Weg" });
+    expect(listed).not.toEqual(onDisk(root));
   });
 });
 

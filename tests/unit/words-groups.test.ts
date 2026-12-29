@@ -278,9 +278,10 @@ describe("the display vectors with every entry marked", () => {
   // daysLabel joins the weekday names JavaScript gives for the locale.
   const vectors = file.vectors.filter((vector) => moved.has(vector.fn) && !["withCustomChoices", "daysLabel"].includes(vector.fn));
 
-  it("says the same English, with nothing outside the marks but what a family typed", () => {
+  // Hundreds of vectors, each drawn twice, so a test for each function they are for.
+  it.each([...new Set(vectors.map(({ fn }) => fn))])("says the same English in %s, with nothing outside the marks but what a family typed", (fn) => {
     const loose = new Set<string>();
-    for (const vector of vectors) {
+    for (const vector of vectors.filter((each) => each.fn === fn)) {
       const run = RUNNERS[vector.fn]!;
       const [marked, english] = [MARKED, ENGLISH].map((words) => strings(JSON.parse(JSON.stringify(run(vector.input, words) ?? null))));
       // A line that starts with a fact gives it a capital, which a mark in front of it takes instead.

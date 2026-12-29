@@ -57,12 +57,22 @@ class ResourceTests(unittest.TestCase):
     def test_cleanup_removes_only_this_runs_labelled_containers(self):
         mine = f"familyfi-test-{self.run_id}-host"
         docker = Docker({mine: self.run_id})
+        owned = self.owned(containers=[{"name": mine, "platform": "host", "ready": True}])
+        with mock.patch.object(resources, "run", docker):
+            owned.cleanup()
+        # Told to stop, and not waited on: a busy disk must not fail a run that passed. `docker kill`
+        # with no signal, or with SIGKILL, waits until the container's files are unmounted.
+        self.assertEqual(docker.commands[-1], ["docker", "kill", "--signal=QUIT", mine])
+        self.assertEqual(json.loads((self.directory / "manifest.json").read_text())["containers"], [])
+
+    def test_cleanup_kills_a_database_that_never_came_up(self):
+        # The image's setup script, which runs first, ignores the signal PostgreSQL stops on.
+        mine = f"familyfi-test-{self.run_id}-host"
+        docker = Docker({mine: self.run_id})
         owned = self.owned(containers=[{"name": mine, "platform": "host"}])
         with mock.patch.object(resources, "run", docker):
             owned.cleanup()
-        # Stopped, and not waited on to be deleted: a busy disk must not fail a run that passed.
         self.assertEqual(docker.commands[-1], ["docker", "kill", mine])
-        self.assertEqual(json.loads((self.directory / "manifest.json").read_text())["containers"], [])
 
     def test_cleanup_refuses_a_container_labelled_for_another_run(self):
         mine = f"familyfi-test-{self.run_id}-host"
@@ -91,6 +101,7 @@ class ResourceTests(unittest.TestCase):
 
     def test_no_job_can_prune_docker_while_the_database_image_may_download(self):
         lock_file, held = self.root / "docker-lock", []
+        name = f"familyfi-test-{self.run_id}-host"
         owned = self.owned()
 
         def docker(command, **kwargs):
@@ -105,6 +116,7 @@ class ResourceTests(unittest.TestCase):
                 mock.patch.object(owned, "command", docker):
             env = owned.database("host", {"POSTGRES_USER": "u", "POSTGRES_DB": "d"})
         self.assertEqual((held, env["POSTGRES_PORT"]), (["run"], "5000"))
+        self.assertEqual(owned.manifest["containers"], [{"name": name, "platform": "host", "ready": True}])
         with lock_file.open() as other:
             fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
 

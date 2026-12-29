@@ -214,6 +214,8 @@ class Resources:
             if time.monotonic() > deadline:
                 raise RuntimeError(f"PostgreSQL for {platform} did not become healthy ({status})")
             time.sleep(1)
+        # PostgreSQL is the container's own process now, so it answers a signal (remove_container).
+        self.manifest["containers"][-1]["ready"] = True; self.save()
         published = self.command(["docker", "port", name, "5432/tcp"], timeout=30, idle=0).split()[0]
         env["POSTGRES_PORT"] = published.rsplit(":", 1)[1]
         # PostgreSQL's own client tools, the server's version, for checks that dump and restore (db-upgrade).
@@ -272,7 +274,7 @@ class Resources:
             if not owner.startswith(m["run_id"] + "/"):
                 raise RuntimeError(f"Foreign port reservation in manifest: {owner}")
 
-    def remove_container(self, name):
+    def remove_container(self, name, ready=False):
         code, output = run(["docker", "inspect", "--format", f'{{{{index .Config.Labels "{LABEL}"}}}}', name],
                            cwd=self.root, env=self.env, timeout=30, idle=0, check=False)
         if code:
@@ -281,9 +283,13 @@ class Resources:
             raise RuntimeError(f"Could not inspect {name}: {output.strip()}")
         if output.strip() != self.directory.name:
             raise RuntimeError(f"Container ownership mismatch: {name} is not labelled for this run")
-        # Stopping it is enough: it was started with `--rm`. Waiting for the deletion made a passing
-        # run fail whenever the machine's disk was busy for two minutes.
-        code, output = run(["docker", "kill", name], cwd=self.root, env=self.env, timeout=120, idle=0, check=False)
+        # Telling it to stop is enough: it was started with `--rm`. A plain `docker kill` waits for the
+        # container to be gone, and unmounting its files first writes out everything the whole disk has
+        # pending, other jobs' builds included: over two minutes on a busy machine, which failed runs that
+        # had passed. Docker only passes on any other signal, and SIGQUIT stops PostgreSQL at once. Until
+        # PostgreSQL is up, the image's setup script runs in its place and ignores SIGQUIT.
+        stop = ["docker", "kill", *(["--signal=QUIT"] if ready else []), name]
+        code, output = run(stop, cwd=self.root, env=self.env, timeout=120, idle=0, check=False)
         if code and "is not running" in output.lower():
             # Created and never started, so nothing will delete it.
             code, output = run(["docker", "rm", "--force", "--volumes", name], cwd=self.root, env=self.env,
@@ -312,7 +318,7 @@ class Resources:
             if platform and container["platform"] != platform:
                 continue
             try:
-                self.remove_container(container["name"])
+                self.remove_container(container["name"], ready=container.get("ready", False))
                 self.manifest["containers"].remove(container); self.save()
             except Exception as error:
                 errors.append(str(error))

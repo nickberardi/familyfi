@@ -151,13 +151,16 @@ describe("one device's sheet", () => {
     expect(lines(groupSheet(named("Abby"), [{ ...gaming, windows: [{ ...gaming.windows![0]!, name: "Gaming" }] }], [], target, TZ, NOW, undefined, undefined, ENGLISH).choices)).toEqual([...choices, "Until I block it again | no end time"]);
   });
 
-  it("gives every choice on every sheet an end, whatever blocks the device", () => {
+  describe("gives every choice on every sheet an end, whatever blocks the device", () => {
     const always = rule("r-always", "No internet", "internet");
     const onBreak: Group = { ...named("Cassie"), suspension: { active: false, until: null, by, resumesAt: THREE }, allowance: { active: true, until: THREE, by } };
-    const targets: GroupPauseSheetTarget[] = [block, unblock, oneRule, longer(block), longer(unblock), longer(oneRule)];
+    const targets: Record<string, GroupPauseSheetTarget> = {
+      block, unblock, "one rule": oneRule, "a longer block": longer(block), "a longer unblock": longer(unblock), "longer for one rule": longer(oneRule),
+    };
     const items = [device("iPad"), device("iPad", row("internet", "block", THREE)), device("iPad", row("internet", "allow", THREE), row("r-adult", "pause", FOUR)), device("iPad", row("r-adult", "allow", FOUR))];
     const lift = (until: string | null): Rule => ({ ...adult, groupPauses: [{ groupId: group.id, pause: { active: true, until, kind: "pause", by } }] });
-    for (const target of targets) {
+    // A hundred sheets each, so a test for each kind.
+    it.each(Object.entries(targets))("%s", (_, target) => {
       for (const of of [named("Cassie"), named("Cassie", "family", null), named("Cassie", "family", FOUR), onBreak, { ...named("Cassie", "things"), blockButtonRuleId: "r-adult" }]) {
         for (const rules of [[adult], [adult, homework], [adult, always], [lift(null)], [lift(SIX)]]) {
           for (const item of items) {
@@ -169,7 +172,7 @@ describe("one device's sheet", () => {
           }
         }
       }
-    }
+    });
   });
 
   it("unblocks first until the group's block ends, sending no time", () => {
