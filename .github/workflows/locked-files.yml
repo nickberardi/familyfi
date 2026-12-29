@@ -5,7 +5,7 @@ name: Locked files
 # pull_request_target runs this from the default branch, so a pull request can't edit its own check.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:
   pull-requests: write
@@ -23,7 +23,7 @@ jobs:
               /(^|\/)\.(agents|claude|codex|githooks)\//,
               /^docs\/agent-rules\.md$/,
               /^\.github\/(?!PULL_REQUEST_TEMPLATE|ISSUE_TEMPLATE)/,
-              /^scripts\/(agent-guard|release|check-|ci\/)/,
+              /^scripts\/(agent-guard|release|check-|ci\/|test\.py|testing\/.*\.py)/,
               /^tests\/.*(agent-guard|agents|release)/,
             ];
             const pull = context.payload.pull_request;
@@ -36,6 +36,7 @@ jobs:
 
             const labels = await github.paginate(github.rest.issues.listLabelsOnIssue, pr);
             const approved = labels.some((label) => label.name === "rules_approved");
-            if (approved && context.payload.action !== "synchronize") return;
+            const pushed = ["synchronize", "reopened"].includes(context.payload.action);
+            if (approved && !pushed) return;
             if (approved) await github.rest.issues.removeLabel({ ...pr, name: "rules_approved" });
             core.setFailed(`Needs the operator's rules_approved label:\n${touched.join("\n")}`);
