@@ -122,7 +122,8 @@ def check_words(words, cwd):
             while sub and sub[0].startswith("-"):
                 sub = sub[2:] if sub[0] in ("-R", "--repo") else sub[1:]
             rest = ["pr", *sub]
-        if any(APPROVAL.fullmatch(word) for before, word in zip(["", *rest], rest) if before != "--remove-label"):
+        labelling = rest[:1] in (["pr"], ["issue"], ["api"]) and rest[1:2] != ["list"]
+        if labelling and any(APPROVAL.fullmatch(word) for before, word in zip(["", *rest], rest) if before != "--remove-label"):
             return "adding a label that records the operator's approval. Tell the operator the pull request needs it."
         if rest[:2] == ["pr", "merge"] and ("--admin" in rest or "--disable-auto" not in rest):
             return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
