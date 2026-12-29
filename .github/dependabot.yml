@@ -1,6 +1,7 @@
 version: 2
-# Every ecosystem's updates, majors included, arrive together as one PR a week, which
-# dependabot-auto-merge.yml merges once main's required checks pass.
+# npm's minor and patch updates arrive as one PR a week, and the actions' and Docker images' updates
+# as another. dependabot-auto-merge.yml merges each once main's required checks pass. Each npm
+# major gets its own PR, since it often needs code changes and would hold back the rest if it failed.
 multi-ecosystem-groups:
   weekly:
     schedule:
@@ -10,9 +11,23 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
-    multi-ecosystem-group: weekly
-    patterns: ["*"]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+        # Both are 0.x, where a minor can break as a major does, so each update gets its own PR.
+        exclude-patterns: ["react-native", "react-native-web"]
+      # react and react-dom must match, so their majors move together. Name the packages in any group
+      # added here: while a group's PR is open, Dependabot opens no other PR for the packages it matches.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+        update-types: [major]
     ignore:
+      # Prisma 8 replaces the generated client this app is built on, and @prisma/client has no
+      # version 8; lift these when the server moves to Prisma 8's ORM.
+      - dependency-name: prisma
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
       # typescript-eslint supports TypeScript below 6.1 only; lift this when it supports 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
