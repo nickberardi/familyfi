@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
 # Turns on auto-merge for every Dependabot PR, majors included, so GitHub squashes it once main's
-# required checks pass, like any other PR. dependabot.yml puts each weekly scan into one PR.
+# required checks pass, like any other PR. dependabot.yml says which updates share a PR.
 # Pull requests do not build the image (container.yml runs only for a release), so a Docker base
 # image update is first built and smoke-tested by the next release.
 # The merge is made with GITHUB_TOKEN, so it starts no workflow on main.
