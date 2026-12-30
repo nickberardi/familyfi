@@ -144,7 +144,7 @@ export type DayItem = {
   title: string;
   detail: string;
   /** The Now block the child can ask from, and what the ask says. */
-  ask?: { withLength: boolean; label: string };
+  ask?: { label: string };
   /** A request's state under the Now block. */
   status?: { text: string; sign: DaySign };
 };
@@ -351,8 +351,8 @@ export type GroupDay = {
   alwaysOn: { ruleId: string; name: string; kind: "internet" | "filter"; allowed: { by: string | null; until: string } | null; button?: true }[];
   /** The group's latest ask for more time (`Group.ask`), with who answered by name. */
   ask?: (Omit<GroupAsk, "by"> & { by: string | null }) | null;
-  /** The household's heads-up lead, also how early the child can ask (`askAheadMinutes`); absent from servers before API 2.1.0. */
-  askAheadMinutes?: number;
+  /** The household's heads-up lead, also how early the child can ask (`askAheadMinutes`). */
+  askAheadMinutes: number;
 };
 
 /** The group `groupDayOf` reads: what `GET /groups/{id}` answers a child's phone. */
@@ -374,7 +374,7 @@ export function groupDayOf(
   rules: Rule[],
   timezone: string,
   now: Date,
-  askAheadMinutes?: number,
+  askAheadMinutes = ASK_AHEAD_MINUTES,
 ): GroupDay {
   const name = (by: Actor) => by?.name ?? null;
   // How long a rule is lifted for this group, for everyone or for it alone: the later end, null when
@@ -412,7 +412,7 @@ export function groupDayOf(
         ...(group.kind === "things" && rule.id === group.blockButtonRuleId ? { button: true as const } : {}),
       })),
     ask: group.ask ? { ...group.ask, by: name(group.ask.by ?? null) } : null,
-    ...(askAheadMinutes !== undefined ? { askAheadMinutes } : {}),
+    askAheadMinutes,
   };
 
   // A Thing whose Block button rule (Video on TV) blocks it now reads Blocked, as its card does, and
@@ -496,7 +496,7 @@ export function meDaySubject(me: GroupDay, now: Date): { subject: DaySubject; no
       ...(pause ? { pause } : {}),
       ...(always.length ? { always } : {}),
       ...(ask ? { ask } : {}),
-      ...(me.askAheadMinutes !== undefined ? { askAhead: me.askAheadMinutes } : {}),
+      askAhead: me.askAheadMinutes,
     },
     now: minutes,
     clock,
@@ -707,9 +707,9 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
   const lift = window?.allowed && now < window.allowed.until ? window.allowed : undefined;
   // The Now block: askable with no request, else the request's state under it.
   // A pause's ask has a length too, but keeps its own words: "Ask to unblock".
-  const withAskFor = (request: DayAsk | undefined, item: DayItem, withLength: boolean, label = withLength ? t("child.askMoreTime") : voice.endAsk): DayItem => {
+  const withAskFor = (request: DayAsk | undefined, item: DayItem, label = t("child.askMoreTime")): DayItem => {
     const ask = request;
-    const askable = { withLength, label };
+    const askable = { label };
     if (!ask) return { ...item, ask: askable };
     // No one answered in time: the child can ask again. Nobody said no, so it is not drawn as one.
     if (ask.state === "timedOut" || ask.state === "ended")
@@ -719,13 +719,12 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
         ...item,
         status: {
           sign: "waiting",
-          text:
-            withLength && ask.minutes
-              ? t("child.askWaiting", { length: lengthText(ask.minutes, words), time: clock(ask.at, words) })
-              : // Unblocked for a time, not more of it: "2 hours".
-                withLength && ask.unblockFor
-                ? t("child.askWaiting", { length: minutesText(ask.unblockFor, words), time: clock(ask.at, words) })
-                : voice.endWaiting(clock(ask.at, words)),
+          text: ask.minutes
+            ? t("child.askWaiting", { length: lengthText(ask.minutes, words), time: clock(ask.at, words) })
+            : // Unblocked for a time, not more of it: "2 hours".
+              ask.unblockFor
+              ? t("child.askWaiting", { length: minutesText(ask.unblockFor, words), time: clock(ask.at, words) })
+              : voice.endWaiting(clock(ask.at, words)),
         },
       };
     if (ask.state === "no") {
@@ -801,7 +800,6 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           title: pause.by ? voice.pausedBy(pause.by) : voice.pauseWord,
           detail: pauseUntil(pause, words),
         },
-        true,
         voice.endAsk,
       ),
       // A window already on when the pause ends carries on; otherwise nothing blocks until the next.
@@ -914,7 +912,6 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
           title: window.label,
           detail: t("child.dayFromUntil", { from: clock(window.from, words), to: clock(windowEnd, words) }),
         },
-        true,
       ),
       ...afterWindow(),
     ];
@@ -937,7 +934,7 @@ export function tellDay(subject: DaySubject, now: Clock, voice: DayVoice, on: Da
     const ahead = next ?? firstWindowFrom(subject.windows, now, now + lead + 1);
     const soon = ahead && !ahead.allowed && ahead.from > now && ahead.from - now <= lead;
     const current = soon && ask?.state !== "yes" && ask?.minutes ? ask : undefined;
-    items = [soon ? withAskFor(current, open, true) : open, ...(next ? [windowItem(next)] : [])];
+    items = [soon ? withAskFor(current, open) : open, ...(next ? [windowItem(next)] : [])];
     day = { kind: "open", next };
     if (soon) story = current;
   }

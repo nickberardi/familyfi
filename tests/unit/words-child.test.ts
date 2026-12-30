@@ -48,7 +48,7 @@ const VOICES = { phone: phoneVoice, internet: internetVoice, thing: thingVoice }
 const table = tableFor("en");
 const wordsWith = (child: Record<string, string>) => createWords("en", { ...table, child: { ...table.child, ...child } });
 
-const me = (patch: Partial<GroupDay> = {}): GroupDay => ({ group: { id: "g1", name: "Emma" }, timezone: NY, pause: null, allowance: null, windows: [], alwaysOn: [], ...patch });
+const me = (patch: Partial<GroupDay> = {}): GroupDay => ({ group: { id: "g1", name: "Emma" }, timezone: NY, pause: null, allowance: null, windows: [], alwaysOn: [], askAheadMinutes: 5, ...patch });
 const bedtime = { ruleId: "r1", ruleName: "Nights", name: "Bedtime", days: [0, 1, 2, 3, 4, 5, 6], start: "21:00", end: "07:00", allowed: null };
 
 /** Emma's routine at EVENING: every rule named is on, but for those lifted. */
