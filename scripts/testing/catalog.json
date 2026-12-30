@@ -989,6 +989,11 @@
         "sync"
       ]
     },
+    "tests/integration/reconcile-interruptions.test.ts": {
+      "categories": [
+        "sync"
+      ]
+    },
     "tests/integration/reconcile-paths.test.ts": {
       "categories": [
         "sync"
