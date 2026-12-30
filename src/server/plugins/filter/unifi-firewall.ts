@@ -244,6 +244,19 @@ export async function keepFirewallPolicies(input: {
     return found;
   };
 
+  const taken = new Set<string>();
+  /** The first of a policy's late records whose create did make a policy. */
+  const takeLate = (key: string): { rowKey: string; object: UnifiPolicyObject; id: string } | undefined => {
+    for (const row of stored) {
+      if (!row.key.startsWith(`${POLICY_PREFIX}${key}${LATE_SUFFIX}`) || !row.value.pending) continue;
+      const id = row.value.externalId ?? lostCreate(row.value)?.id;
+      if (!id || !onGateway.has(id)) continue;
+      taken.add(row.key);
+      return { rowKey: row.key, object: row.value, id };
+    }
+    return undefined;
+  };
+
   const apply = async (planned: PlannedRulePolicy): Promise<void> => {
     stillHeld();
     const body = rulePolicyWrite(planned);
@@ -256,6 +269,20 @@ export async function keepFirewallPolicies(input: {
         const sent = policyFingerprint(existing.pending!.write);
         existing = { ruleId: existing.ruleId, externalId: found.id, fingerprint: sent, observed: sent, error: null, drift: existing.drift, driftSeenAt: existing.driftSeenAt };
         if (write) await save(planned.key, existing);
+      }
+    }
+    if (!existing?.externalId || !onGateway.has(existing.externalId)) {
+      // An earlier create that another one replaced may have made its policy since: it is taken back
+      // rather than deleted, since the gateway may refuse the create that would replace it.
+      const late = takeLate(planned.key);
+      if (late) {
+        if (write && existing?.pending) await keepLate(planned.key, existing);
+        const sent = policyFingerprint(late.object.pending!.write);
+        existing = { ruleId: planned.ruleId, externalId: late.id, fingerprint: sent, observed: sent, error: null, drift: null, driftSeenAt: null };
+        if (write) {
+          await save(planned.key, existing);
+          await store.remove(late.rowKey);
+        }
       }
     }
     const id = existing?.externalId ?? null;
@@ -303,7 +330,11 @@ export async function keepFirewallPolicies(input: {
       // Written first, so a create whose answer is lost can still be found, and only among
       // policies that were not there before it.
       // An earlier create still unanswered may yet make a policy: it keeps a record of its own.
-      if (existing?.pending && !existing.externalId) await keepLate(planned.key, existing);
+      if (existing?.pending && !existing.externalId) {
+        // Still on this record until the other is saved, so a failure there loses neither.
+        base.pending = existing.pending;
+        await keepLate(planned.key, existing);
+      }
       base.pending = { before: [...onGateway], write: body };
       base.externalId = null;
       await save(planned.key, base);
@@ -330,9 +361,15 @@ export async function keepFirewallPolicies(input: {
   for (const row of stored) {
     if (write) stillHeld();
     const key = row.key.slice(POLICY_PREFIX.length);
-    if (wanted.has(key)) continue;
+    if (wanted.has(key) || taken.has(row.key)) continue;
     let object = row.value;
     const id = object.externalId ?? lostCreate(object)?.id ?? null;
+    const late = key.includes(LATE_SUFFIX);
+    // Waited for long enough, whatever its rule's state: that create made nothing.
+    if (late && !id && Date.now() - row.updatedAt.getTime() >= LOST_CREATE_GRACE_MS) {
+      if (write) await store.remove(row.key);
+      continue;
+    }
     const kept = retainRuleIds.has(object.ruleId) || input.refusedRuleIds.has(object.ruleId);
     // Kept while its devices are out of view or its rule is refused, unless the console already
     // removed it. Never one that still names the computer FamilyFi runs on.
@@ -340,11 +377,8 @@ export async function keepFirewallPolicies(input: {
     if (!id) {
       // Nothing on the gateway is its policy, not even one a create with no answer made. That one
       // may still turn up for a while.
-      if (object.pending) {
-        if (key.includes(LATE_SUFFIX)) {
-          if (Date.now() - row.updatedAt.getTime() < LOST_CREATE_GRACE_MS) continue;
-        } else if (write) await keepLate(key, object);
-      }
+      if (late) continue;
+      if (write && object.pending) await keepLate(key, object);
       if (write) await store.remove(row.key);
       continue;
     }

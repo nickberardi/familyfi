@@ -344,12 +344,15 @@ describe("household export", () => {
     await seedDevice({ mac: "02:00:00:00:00:01", groupId: child.id });
     const client = fixtureUnifiClient();
     setReconcileClientForTests(client);
+    const auth = await recoveryAuth();
+    const archive = await exportArchive();
+    // Changed since the export, so none of these is what the imported rules ask for.
+    await prisma().rule.updateMany({ where: { groups: { some: { groupId: child.id } } }, data: { name: "Changed since" } });
     expect(await runReconcileOnce()).toBe(true);
     const ours = (await prisma().rulePolicy.findMany()).map((row) => row.unifiPolicyId!);
     expect(ours.length).toBeGreaterThan(0);
 
-    const auth = await recoveryAuth();
-    await imported(auth, await exportArchive());
+    await imported(auth, archive);
     expect(await runReconcileOnce()).toBe(true);
     const onGateway = new Set(client.state.policies.map((policy) => policy.id));
     for (const id of ours) expect(onGateway.has(id)).toBe(false);
@@ -358,6 +361,25 @@ describe("household export", () => {
     expect(client.calls.some((call) => (call.method === "PUT" || call.method === "DELETE") && call.path.includes(ADMIN_POLICY_ID))).toBe(false);
     const device = await prisma().device.findUniqueOrThrow({ where: { mac: "02:00:00:00:00:01" } });
     expect(device).toMatchObject({ groupId: child.id, assignment: AssignmentState.assigned });
+  });
+
+  it("takes this install's own policies back when the imported rules ask for the same ones", async () => {
+    await configureConnectedHousehold();
+    const child = await createFamilyGroup("Betsy");
+    await seedDevice({ mac: "02:00:00:00:00:01", groupId: child.id });
+    const client = fixtureUnifiClient();
+    setReconcileClientForTests(client);
+    const auth = await recoveryAuth();
+    await runReconcileOnce();
+    const policies = () => client.state.policies.map((policy) => policy.id).sort();
+    const recorded = async () => (await prisma().rulePolicy.findMany()).map((row) => row.unifiPolicyId).sort();
+    const [before, ours] = [policies(), await recorded()];
+    expect(ours.length).toBeGreaterThan(0);
+
+    await imported(auth, await exportArchive());
+    await runReconcileOnce();
+    expect(policies()).toEqual(before);
+    expect(await recorded()).toEqual(ours);
   });
 
   it("still exports the configuration when pg_dump cannot run, and says why", async () => {

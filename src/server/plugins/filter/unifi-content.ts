@@ -71,7 +71,7 @@ export type UnifiFilterObject = {
   before?: string[];
 };
 
-/** Ends the key of a record kept for an unanswered create that another create has replaced. */
+/** In the key of a record kept only for a create still unanswered, once another has replaced it. */
 const LATE_SUFFIX = ":late-";
 
 export const FAMILY = "FAMILY"; // not shown: an id of the gateway
@@ -196,6 +196,8 @@ type Step =
       /** The gateway's policy ids when the step was decided. */
       before: string[];
       fingerprint: string;
+      /** The late record `object` came from, and the main record it takes the place of. */
+      late?: { key: string; replaced: UnifiFilterObject | null };
     }
   | { kind: "removed"; key: string; object: UnifiFilterObject; policy: ContentFilterPolicy | undefined };
 
@@ -311,6 +313,12 @@ export class GatewayFilterPlugin implements FilterPlugin {
     };
     for (const step of await this.steps(rules)) {
       this.stillHeld();
+      if ("late" in step && step.late) {
+        const { key, replaced } = step.late;
+        if (replaced?.before && !replaced.externalId) await this.keepLate(step.key, replaced);
+        await this.store.set(step.key, { ruleId: step.rule.ruleId, externalId: step.id, fingerprint: step.object!.fingerprint, error: null });
+        await this.store.remove(key);
+      }
       if (step.kind === "refused") {
         fail(step.rule, step.problem.message);
         for (const object of step.objects) await this.store.set(object.key, { ...object.value, error: saveMessage(step.problem.message) });
@@ -319,7 +327,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
         // Written first, so a create whose answer is lost can still be found, and only among
         // policies that were not there before it.
         // An earlier create still unanswered may yet make a policy: it keeps a record of its own.
-        if (step.object?.before && !step.object.externalId) await this.store.set(`${step.key}${LATE_SUFFIX}${randomToken(4)}`, { ...step.object, error: null });
+        if (step.object?.before && !step.object.externalId) await this.keepLate(step.key, step.object);
         await this.store.set(step.key, { ...object, before: step.before });
         try {
           const created = await this.client.createContentFilter(this.siteId, step.body);
@@ -388,6 +396,11 @@ export class GatewayFilterPlugin implements FilterPlugin {
     return rules.map((rule) => ({ key: rule.key, ruleId: rule.ruleId, error: errors.get(rule.key) ?? null }));
   }
 
+  /** Keeps an unanswered create under a key of its own, so its policy is found if it turns up yet. */
+  private keepLate(key: string, object: UnifiFilterObject) {
+    return this.store.set(`${key}${LATE_SUFFIX}${randomToken(4)}`, { ...object, error: null });
+  }
+
   /** Decides everything: `plan` reports it and `sync` carries it out. */
   private async steps(rules: Rule[]): Promise<Step[]> {
     const objects: Stored[] = (await this.store.list<UnifiFilterObject>("object:")).map((row) => ({ key: row.key, value: row.value, updatedAt: row.updatedAt }));
@@ -413,11 +426,13 @@ export class GatewayFilterPlugin implements FilterPlugin {
       if (found) adopted.add(found._id);
       return found?._id ?? null;
     };
+    const refusedPrefixes: string[] = [];
     for (const rule of rules) {
       const prefix = `object:${rule.key}:`;
-      const own = objects.filter((object) => object.key.startsWith(prefix));
+      const own = objects.filter((object) => object.key.startsWith(prefix) && !object.key.includes(LATE_SUFFIX));
       const refuse = (problem: RulePolicyProblem) => {
         for (const object of own) used.add(object.key);
+        refusedPrefixes.push(prefix);
         steps.push({ kind: "refused", rule, problem, objects: own });
       };
       const problem = problems.get(rule);
@@ -434,13 +449,27 @@ export class GatewayFilterPlugin implements FilterPlugin {
       collapseSchedule(rule.schedule).forEach((_entry, index) => {
         const key = `${prefix}${index}`;
         used.add(key);
-        const object = objects.find((candidate) => candidate.key === key)?.value ?? null;
+        let object = objects.find((candidate) => candidate.key === key)?.value ?? null;
         const body = gatewayFilterBody(this.spec, rule, index, devices);
         const print = fingerprint(body);
-        const id = object ? idOf(object) : null;
-        const policy = id ? policies.find((candidate) => candidate._id === id) : undefined;
+        let id = object ? idOf(object) : null;
+        let policy = id ? policies.find((candidate) => candidate._id === id) : undefined;
+        let late: { key: string; replaced: UnifiFilterObject | null } | undefined;
+        if (!policy) {
+          // An earlier create that another one replaced may have made its policy since: it is taken
+          // back rather than deleted, since the gateway may refuse the create that would replace it.
+          for (const candidate of objects.filter((each) => each.key.startsWith(`${key}${LATE_SUFFIX}`))) {
+            const made = idOf(candidate.value);
+            const found = made ? policies.find((each) => each._id === made) : undefined;
+            if (!found) continue;
+            used.add(candidate.key);
+            late = { key: candidate.key, replaced: object };
+            [object, id, policy] = [candidate.value, found._id, found];
+            break;
+          }
+        }
         const kind = !object || !id || !policy ? "new" : fingerprint(policy) === print ? "same" : "changed";
-        steps.push({ kind, rule, key, object, id, body, fingerprint: print, before });
+        steps.push({ kind, rule, key, object, id, body, fingerprint: print, before, late });
       });
     }
     for (const object of objects) {
@@ -450,6 +479,8 @@ export class GatewayFilterPlugin implements FilterPlugin {
       const policy = id ? policies.find((candidate) => candidate._id === id) : undefined;
       // One still unanswered may yet turn up on the gateway, so its record stays for a while.
       if (!policy && !object.value.externalId && object.value.before && Date.now() - object.updatedAt.getTime() < LOST_CREATE_GRACE_MS) continue;
+      // What a refused rule's late create made stays as its other policies do.
+      if (policy && refusedPrefixes.some((prefix) => object.key.startsWith(prefix))) continue;
       steps.push({ kind: "removed", key: object.key, object: object.value, policy });
     }
     return steps;

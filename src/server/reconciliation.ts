@@ -647,7 +647,8 @@ async function tick(owner: string): Promise<boolean> {
         failed += 1;
         noteFailure(error);
         if (existing) {
-          await prisma().rulePolicy.update({
+          // Its group may be going, whose records go just before its rules.
+          await prisma().rulePolicy.updateMany({
             where: { id: existing.id },
             data: { lastError: lastError(), desiredFingerprint: fingerprint, desiredRevision: revision, ...driftCleared(existing, fingerprint) },
           });

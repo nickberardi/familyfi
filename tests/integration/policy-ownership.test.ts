@@ -368,6 +368,29 @@ describe("switching to another gateway", () => {
     expect(await store.list("object:")).toEqual([]);
   });
 
+  it("removes what the filter plugin's creates made on the old one, even when their answers were lost", async () => {
+    const scope = ownershipScope(await household());
+    const siteId = (await household()).unifiSiteId!;
+    const gateway = getSharedDevMockClient();
+    const store = pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, siteId) });
+    const before = (await gateway.listPolicies(siteId)).map((policy) => policy.id);
+    const write = blockPolicy("Video");
+    const made = await gateway.createPolicy(siteId, write);
+    const record = { ruleId: "r1", externalId: null, fingerprint: "test", observed: null, error: null, drift: null, driftSeenAt: null, pending: { before, write } };
+    await store.set("policy:rule:r1:always|zone|late-test", record);
+    // The one that replaced it, which the gateway answered.
+    const answered = await gateway.createPolicy(siteId, write);
+    await store.set("policy:rule:r1:always|zone", { ...record, externalId: answered.id, pending: undefined });
+
+    await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: "https://10.0.0.2/proxy/network/integration" });
+
+    const ids = (await gateway.listPolicies(siteId)).map((policy) => policy.id);
+    expect(ids).not.toContain(made.id);
+    expect(ids).not.toContain(answered.id);
+    expect(ids).toContain(DEV_MOCK_ADMIN_POLICY_ID);
+    expect(await store.list("policy:")).toEqual([]);
+  });
+
   it("forgets the old console's map location when the gateway changes, and keeps it when the same one is saved again", async () => {
     const place = { consoleLatitude: 38.9, consoleLongitude: -77.04, consoleRadiusMeters: 200, consoleTimezone: "America/Chicago" };
     await prisma().household.update({ where: { id: "default" }, data: place });

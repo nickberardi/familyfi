@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentState, ChangeStatus, RuleKind, RuleMode } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { runReconcileOnce, setReconcileClientForTests, setReconcileLockForTests } from "@/server/reconciliation";
+import { deleteGroup } from "@/server/groups";
 import { deleteRule } from "@/server/rule-lifts";
 import { UnifiHttpError } from "@/server/unifi/errors";
 import type { MockUnifiClient } from "@/server/unifi/mock";
@@ -250,6 +251,26 @@ describe("a pass that stops part-way, or whose answer is lost", () => {
       await runReconcileOnce();
       expect(blocking(MAC)).toHaveLength(0);
     });
+  });
+
+  it("finishes the pass when a deleted group's policy records go just before its rules", async () => {
+    const { group, block } = await newlyPausedGroup();
+    await runReconcileOnce();
+    await join(OTHER_MAC, group.id);
+    const real = client.updatePolicy.bind(client);
+    vi.spyOn(client, "updatePolicy").mockImplementationOnce(async (...args) => {
+      const answer = await real(...args);
+      // What `deleteGroup` does first: the records go in a statement of their own.
+      await prisma().rulePolicy.deleteMany({ where: { ruleId: block.id } });
+      return answer;
+    });
+    await runReconcileOnce();
+    const household = await prisma().household.findUniqueOrThrow({ where: { id: "default" } });
+    expect(household.connectionStatus).not.toBe("error");
+    await deleteGroup(group.id);
+    await runReconcileOnce();
+    expect(blocking(MAC)).toHaveLength(0);
+    expect((await prisma().syncRun.findFirstOrThrow({ orderBy: { startedAt: "desc" } })).status).toBe(ChangeStatus.applied);
   });
 
   /** A synced household whose first device's group has a category rule, live on the gateway unless `sync` is false. */
