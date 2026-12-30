@@ -18,6 +18,7 @@ describe("changed-line coverage gate", () => {
     expect(isGated("src/server/guard.ts")).toBe(true);
     expect(isGated("src/server/quarantine.ts")).toBe(true);
     expect(isGated("src/server/reconciliation.ts")).toBe(true);
+    expect(isGated("src/server/reconcile/lock.ts")).toBe(true);
 
     expect(isGated("src/server/unifi-settings.ts")).toBe(false);
     expect(isGated("src/server/auth-extra.ts")).toBe(false);

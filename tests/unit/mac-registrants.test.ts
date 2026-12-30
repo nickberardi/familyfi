@@ -73,9 +73,9 @@ describe("MAC registrant database", () => {
 
   it("is imported only by sync, not directly by a route or page, and ships in the image", () => {
     const importers = sourceFiles(path.join(root, "src")).filter((file) =>
-      /from\s+["'](?:\.\/|@\/server\/)mac-vendor["']/.test(readFileSync(path.join(root, file), "utf8")),
+      /from\s+["'](?:\.{1,2}\/|@\/server\/)mac-vendor["']/.test(readFileSync(path.join(root, file), "utf8")),
     );
-    expect(importers).toEqual(["src/server/reconciliation.ts"]);
+    expect(importers).toEqual(["src/server/reconcile/devices.ts"]);
     expect(readFileSync(path.join(root, "docker/Dockerfile"), "utf8")).toContain(
       "COPY --from=build --chown=familyfi:familyfi /app/src/server/mac-registrants.sqlite ./src/server/mac-registrants.sqlite",
     );
