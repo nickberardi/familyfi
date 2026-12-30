@@ -1,4 +1,3 @@
-import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import { messageText } from "@/i18n/message";
@@ -98,10 +97,10 @@ describe("explainSyncFailure", () => {
   it("says what a parent can do about UniFi's own failures, never the raw request", () => {
     expect(syncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""))).toMatch(/^UniFi stopped accepting FamilyFi’s API key\./);
     expect(syncFailure(networkFailure("EHOSTUNREACH"))).toMatch(/^FamilyFi can’t reach your gateway\./);
-    expect(syncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toBe(SYNC_FAILURE.timedOut);
+    expect(syncFailure(new UnifiTimeoutError("GET", "/v1/sites"))).toBe(ENGLISH.t("errors.gatewayTimedOut"));
     expect(syncFailure(networkFailure("SELF_SIGNED_CERT_IN_CHAIN"))).toMatch(/Allow self-signed TLS/);
     const other = syncFailure(new UnifiHttpError(500, "PUT", "/v1/sites/s/firewall/policies/p", "boom"));
-    expect(other).toBe(SYNC_FAILURE.gatewayError);
+    expect(other).toBe(ENGLISH.t("errors.gatewayProblem"));
   });
 
   it("keeps the raw words for a connection failure whose cause it can't name", () => {
@@ -122,11 +121,11 @@ describe("explainSyncFailure", () => {
 
   it("words a console reached through UniFi's cloud for the cloud, never the home network or its certificate", () => {
     for (const error of [networkFailure("EHOSTUNREACH"), new UnifiTimeoutError("GET", "/v1/sites")]) {
-      expect(syncFailure(error, true)).toBe(SYNC_FAILURE.cloudUnreachable);
+      expect(syncFailure(error, true)).toBe(ENGLISH.t("errors.gatewayCloudUnreachable"));
     }
     const certificate = networkFailure("SELF_SIGNED_CERT_IN_CHAIN");
     expect(syncFailure(certificate, true)).toBe(certificate.message);
-    expect(syncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""), true)).toBe(SYNC_FAILURE.keyRejected);
+    expect(syncFailure(new UnifiHttpError(401, "GET", "/v1/sites", ""), true)).toBe(ENGLISH.t("errors.gatewayKeyRejected"));
     const connector = new UnifiHttpError(502, "GET", "/v1/sites", "console offline");
     expect(syncFailure(connector, true)).toBe(connector.message);
   });

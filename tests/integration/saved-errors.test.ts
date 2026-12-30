@@ -18,7 +18,7 @@ import { GET as listChecks } from "@/app/api/v1/upstream/checks/route";
 import { ENGLISH } from "@/i18n/english";
 import { say, type Message } from "@/i18n/message";
 import { FILES } from "@/i18n/tables";
-import { SYNC_FAILURE, syncProblem } from "@/lib/sync-copy";
+import { syncProblem } from "@/lib/sync-copy";
 import type { SyncStatus } from "@/lib/types";
 import { APP_VERSION } from "@/lib/version";
 import { runCheckup } from "@/server/checkup";
@@ -107,7 +107,7 @@ describe("saved errors", () => {
       expect((await prisma().changeResult.findUniqueOrThrow({ where: { id: changeId } })).error).toBe(saved);
       expect((await household()).connectionError).toBe(saved);
       for (const [field, read] of Object.entries(syncReaders(changeId))) {
-        expect(await readers(read), field).toEqual({ german: `DE ${SYNC_FAILURE.keyRejected}`, english: SYNC_FAILURE.keyRejected });
+        expect(await readers(read), field).toEqual({ german: `DE ${ENGLISH.t("errors.gatewayKeyRejected")}`, english: ENGLISH.t("errors.gatewayKeyRejected") });
       }
     });
 
@@ -119,7 +119,7 @@ describe("saved errors", () => {
       expect(lastRun).toMatchObject({ status: "failed", error: refused.message });
       expect(lastRun).not.toHaveProperty("failure");
       // English saved by an earlier version, one that starts like a saved error, and one of a later version's.
-      for (const old of [SYNC_FAILURE.unreachable, "{not JSON", '{"key":"errors.noSuchError"}']) {
+      for (const old of [ENGLISH.t("errors.gatewayUnreachable"), "{not JSON", '{"key":"errors.noSuchError"}']) {
         await prisma().syncRun.updateMany({ data: { error: old } });
         await prisma().changeResult.updateMany({ data: { error: old } });
         await prisma().household.update({ where: { id: "default" }, data: { connectionError: old } });
@@ -159,7 +159,7 @@ describe("saved errors", () => {
       await runReconcileOnce();
       const policy = await prisma().appPolicy.findFirstOrThrow();
       expect(policy.lastError).toBe("UniFi POST /v1/sites/x/firewall/policies failed with HTTP 500: zone down");
-      expect((await lastSync("de")).lastRun).toMatchObject({ status: "partial", failure: "gateway_error", error: `DE ${SYNC_FAILURE.gatewayError}` });
+      expect((await lastSync("de")).lastRun).toMatchObject({ status: "partial", failure: "gateway_error", error: `DE ${ENGLISH.t("errors.gatewayProblem")}` });
     });
 
     const network = (code: string) => new UnifiNetworkError(`UniFi request failed: ${code}`, { cause: Object.assign(new Error(code), { code }) });
@@ -184,12 +184,12 @@ describe("saved errors", () => {
     it("names the failure of a lost connection too, and none where it doesn't know it", async () => {
       await prisma().syncRun.create({ data: { requestedRevision: 1, status: "pending" } });
       await prisma().household.update({ where: { id: "default" }, data: { connectionStatus: "error", connectionError: JSON.stringify(say("errors.gatewayTimedOut")) } });
-      expect((await lastSync()).lastRun).toMatchObject({ failure: "timed_out", error: SYNC_FAILURE.timedOut });
-      // Saved before the update: the client knows it by its sentence, as it did.
-      await prisma().household.update({ where: { id: "default" }, data: { connectionError: SYNC_FAILURE.timedOut } });
+      expect((await lastSync()).lastRun).toMatchObject({ failure: "timed_out", error: ENGLISH.t("errors.gatewayTimedOut") });
+      // Saved as a sentence by an earlier version: the general card, with that sentence, until the next sync.
+      await prisma().household.update({ where: { id: "default" }, data: { connectionError: ENGLISH.t("errors.gatewayTimedOut") } });
       const old = await lastSync();
       expect(old.lastRun).not.toHaveProperty("failure");
-      expect(syncProblem(old, ENGLISH)).toMatchObject({ title: "UniFi isn't answering", detail: null });
+      expect(syncProblem(old, ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: ENGLISH.t("errors.gatewayTimedOut") });
     });
   });
 
@@ -404,6 +404,6 @@ describe("saved errors", () => {
     const key = Buffer.from([1]);
     await prisma().household.update({ where: { id: "default" }, data: { unifiKeyLastFour: "abcd", unifiKeyCiphertext: key, unifiKeyIv: key, unifiKeyAuthTag: key, connectionStatus: "error", connectionError: JSON.stringify(say("errors.gatewayTimedOut")) } });
     const response = await saveUnifi(ask("/api/v1/settings/unifi", "de", { method: "PUT", body: JSON.stringify({ manageAllNetworks: true }) }));
-    expect((await body<{ unifi: { connectionError: string } }>(response, "de")).unifi.connectionError).toBe(`DE ${SYNC_FAILURE.timedOut}`);
+    expect((await body<{ unifi: { connectionError: string } }>(response, "de")).unifi.connectionError).toBe(`DE ${ENGLISH.t("errors.gatewayTimedOut")}`);
   });
 });

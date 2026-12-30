@@ -1,5 +1,4 @@
 import { ENGLISH } from "@/i18n/english";
-import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { savedText } from "@/server/message-error";
 /**
  * Named reconciler scenarios for the paths the other suites do not reach: a gateway that
@@ -311,7 +310,7 @@ describe("reconciler paths", () => {
       const partial = await lastRun();
       expect(partial.status).toBe(ChangeStatus.partial);
       // Sync says it in plain words; the policy keeps the raw error for diagnosis.
-      expect(savedText(partial.error, ENGLISH)).toBe(SYNC_FAILURE.gatewayError);
+      expect(savedText(partial.error, ENGLISH)).toBe(ENGLISH.t("errors.gatewayProblem"));
       const failed = await prisma().rulePolicy.findUniqueOrThrow({ where: { id: policy.id } });
       expect(failed.lastError).toMatch(/500/);
       expect(failed.unifiPolicyId).toBe(policy.unifiPolicyId);
