@@ -34,6 +34,7 @@ export const GATED_PATHS = [
   "src/server/quarantine.ts",
   "src/server/tunnel/**",
   "src/server/reconciliation.ts",
+  "src/server/reconcile/**",
 ];
 
 const EXEMPT_MARKER = /\/\/\s*coverage-exempt:\s*(\S.*?)\s*$/;
