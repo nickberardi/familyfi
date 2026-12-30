@@ -224,7 +224,6 @@
   "tilesAlreadyAdded": "This tile is already in Quick Settings.",
   "tilesAddYourself": "Open Quick Settings, open its edit view, then drag {{tile}} into your tiles.",
   "tilesNoGroups": "No groups yet.",
-  "tilesNeedsUpdate": "To use Quick Settings tiles, update your FamilyFi server from Settings on your computer.",
   "tilesSettingUp": "Setting up Quick Settings tiles…",
   "controlName": "Block",
   "controlDescription": "Block or unblock a group from Control Center.",

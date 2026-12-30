@@ -364,8 +364,6 @@ export function quickSettingsCopy(words: Words) {
     addYourself: (number: number) => t("groups.tilesAddYourself", { tile: `${quickSettingsTileCopy(words).names[number - 1]}` }),
     /** The household has no groups to choose from. */
     noGroups: t("groups.tilesNoGroups"),
-    /** The server is older than the first contract with a sign-in for tiles. */
-    needsUpdate: t("groups.tilesNeedsUpdate"),
     /** The tiles are not signed in yet: the app does that once it has read the household. */
     settingUp: t("groups.tilesSettingUp"),
   } as const;

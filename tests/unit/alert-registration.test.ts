@@ -2,17 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import type { ApiRequest } from "@/lib/api-client";
 import { APP_ALERT_KINDS, ME_ALERT_KINDS } from "@/lib/alert-kinds";
-import { alertsScreenCopy, alertChoiceRows, alertDestination, readAlertChoices, registerAlerts, setAlertChoice, supportsAlerts, unregisterAlerts } from "@/lib/alert-registration";
+import { alertsScreenCopy, alertChoiceRows, alertDestination, readAlertChoices, registerAlerts, setAlertChoice, unregisterAlerts } from "@/lib/alert-registration";
 
 describe("alert registration", () => {
-  it("is offered only by a server whose contract has alerts", () => {
-    expect(supportsAlerts("1.4.0")).toBe(true);
-    expect(supportsAlerts("1.10.2")).toBe(true);
-    expect(supportsAlerts("1.3.9")).toBe(false);
-    expect(supportsAlerts(null)).toBe(false);
-    expect(supportsAlerts("not a version")).toBe(false);
-  });
-
   it("registers this app's own device with the kinds this build can show", async () => {
     // The server answers each with its choices under `alerts`, as the OpenAPI document says.
     const choices = { kinds: { "device.new": true } };

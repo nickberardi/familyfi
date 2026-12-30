@@ -237,7 +237,6 @@
   "tilesAlreadyAdded": "Esta tarjeta ya está en Configuración rápida.",
   "tilesAddYourself": "Abre Configuración rápida, abre la vista de edición y arrastra “{{tile}}” a tus tarjetas.",
   "tilesNoGroups": "Todavía no hay grupos.",
-  "tilesNeedsUpdate": "Para usar las tarjetas de Configuración rápida, actualiza tu servidor FamilyFi desde “Ajustes” en tu computadora.",
   "tilesSettingUp": "Configurando las tarjetas de Configuración rápida…",
   "controlName": "Bloqueo",
   "controlDescription": "Bloquea o desbloquea un grupo desde el centro de control.",

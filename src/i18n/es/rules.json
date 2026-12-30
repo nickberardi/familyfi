@@ -370,7 +370,6 @@
   "siriIsBlocked": "“¿Está bloqueado internet para {{name}} en FamilyFi?”",
   "siriAnyGroup": "un grupo",
   "siriOpen": "Abrir Atajos",
-  "siriNeedsUpdate": "Para usar Siri y Atajos, actualiza tu servidor FamilyFi desde “Ajustes” en tu computadora.",
   "siriSettingUp": "Configurando Siri y Atajos…",
   "shortcutBlock": "Bloquear para {{name}}",
   "shortcutsTitle": "Accesos directos",

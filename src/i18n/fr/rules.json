@@ -370,7 +370,6 @@
   "siriIsBlocked": "« Est-ce qu’Internet est bloqué pour {{name}} dans FamilyFi ? »",
   "siriAnyGroup": "un groupe",
   "siriOpen": "Ouvrir Raccourcis",
-  "siriNeedsUpdate": "Pour utiliser Siri et Raccourcis, installe la mise à jour de ton serveur FamilyFi depuis « Réglages » sur ton ordinateur.",
   "siriSettingUp": "Configuration de Siri et de Raccourcis…",
   "shortcutBlock": "Bloquer pour {{name}}",
   "shortcutsTitle": "Raccourcis sur l’écran d’accueil",

@@ -2,7 +2,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import { ApiError } from "@/lib/api-client";
-import { appControlsName, enrollAppControls, findAppControls, GROUP_SHORTCUTS_MAX, groupShortcuts, homeShortcutsCopy, setUpAppControls, siriShortcutsCopy, supportsAppControls } from "@/lib/app-controls";
+import { appControlsName, enrollAppControls, findAppControls, GROUP_SHORTCUTS_MAX, groupShortcuts, homeShortcutsCopy, setUpAppControls, siriShortcutsCopy } from "@/lib/app-controls";
 import type { PairedPhone } from "@/lib/types";
 
 describe("app controls", () => {
@@ -12,14 +12,6 @@ describe("app controls", () => {
     expect(appControlsName("apple", "  ")).toBe("Siri and Shortcuts");
     expect(appControlsName("android", null)).toBe("Quick Settings and shortcuts");
     expect(appControlsName("apple", "x".repeat(100))).toHaveLength(80);
-  });
-
-  it("are offered only by a server whose contract has them", () => {
-    expect(supportsAppControls("1.1.0")).toBe(true);
-    expect(supportsAppControls("2.0.0")).toBe(true);
-    expect(supportsAppControls("1.0.0")).toBe(false);
-    expect(supportsAppControls(undefined)).toBe(false);
-    expect(supportsAppControls("soon")).toBe(false);
   });
 
   it("enroll with the claim call, as the app-controls client type with a lowercased id", async () => {
@@ -64,52 +56,35 @@ describe("app controls", () => {
       const stored: string[] = [];
       return { stored, clientId: async () => "ABCDEF12-0000-4000-8000-000000000000", isProvisioned: async () => provisioned, provision: async (json: string) => void stored.push(json) };
     };
-    const server = (apiVersion: string | undefined, claim: () => unknown) => {
+    const server = (claim: () => unknown) => {
       const paths: string[] = [];
       const request = (async (path: string) => {
         paths.push(path);
-        return path === "/api/v1/health" ? { apiVersion } : claim();
+        return claim();
       }) as never;
       return { paths, request };
     };
 
     it("asks nothing of the server while the controls hold a sign-in", async () => {
-      const { paths, request } = server("1.1.0", () => enrollment);
-      expect(await setUpAppControls({ bridge: bridge(true), request, profile, platform: "apple" })).toBe("ready");
+      const { paths, request } = server(() => enrollment);
+      await setUpAppControls({ bridge: bridge(true), request, profile, platform: "apple" });
       expect(paths).toEqual([]);
     });
 
     it("claims a sign-in under the controls' id and hands it to the native side", async () => {
       const native = bridge(false);
-      const { paths, request } = server("1.1.0", () => enrollment);
-      expect(await setUpAppControls({ bridge: native, request, profile, platform: "apple", deviceName: "Kitchen iPad" })).toBe("ready");
-      expect(paths).toEqual(["/api/v1/health", "/api/v1/paired/invites?claim=true"]);
+      const { paths, request } = server(() => enrollment);
+      await setUpAppControls({ bridge: native, request, profile, platform: "apple", deviceName: "Kitchen iPad" });
+      expect(paths).toEqual(["/api/v1/paired/invites?claim=true"]);
       expect(native.stored).toHaveLength(1);
       expect(JSON.parse(native.stored[0]!)).toMatchObject({ watchId: "abcdef12-0000-4000-8000-000000000000", deviceId: "device-1", token: "bearer", refreshToken: "refresh", trust: profile, manifest });
     });
 
-    it("reads an older server, or one that refuses the claim as invalid, as unsupported, and claims nothing from the first", async () => {
-      const old = server("1.0.0", () => enrollment);
-      expect(await setUpAppControls({ bridge: bridge(false), request: old.request, profile, platform: "android" })).toBe("unsupported");
-      expect(old.paths).toEqual(["/api/v1/health"]);
-      const early = server("1.1.0", () => {
-        throw new ApiError("Invalid request.", 400, "invalid_request");
-      });
-      const native = bridge(false);
-      expect(await setUpAppControls({ bridge: native, request: early.request, profile, platform: "android" })).toBe("unsupported");
-      expect(native.stored).toEqual([]);
-    });
-
-    it("leaves any other failure to the next try", async () => {
-      const refused = server("1.1.0", () => {
+    it("leaves a failure to the next try", async () => {
+      const refused = server(() => {
         throw new ApiError("That id belongs to another device.", 409, "client_id_in_use");
       });
       await expect(setUpAppControls({ bridge: bridge(false), request: refused.request, profile, platform: "apple" })).rejects.toThrow("another device");
-      // Only the schema's own refusal means an older server: another 400 is a failure like any other.
-      const other = server("1.1.0", () => {
-        throw new ApiError("Not allowed here.", 400, "demo_locked");
-      });
-      await expect(setUpAppControls({ bridge: bridge(false), request: other.request, profile, platform: "apple" })).rejects.toThrow("Not allowed here");
     });
   });
 

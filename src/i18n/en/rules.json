@@ -354,7 +354,6 @@
   "siriIsBlocked": "“Is {{name}} blocked in FamilyFi?”",
   "siriAnyGroup": "a group",
   "siriOpen": "Open Shortcuts",
-  "siriNeedsUpdate": "To use Siri and Shortcuts, update your FamilyFi server from Settings on your computer.",
   "siriSettingUp": "Setting up Siri and Shortcuts…",
   "shortcutBlock": "Block {{name}}",
   "shortcutsTitle": "Home screen shortcuts",

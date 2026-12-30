@@ -237,7 +237,6 @@
   "tilesAlreadyAdded": "Ce bloc est déjà dans les Réglages rapides.",
   "tilesAddYourself": "Ouvre les Réglages rapides, passe en mode modification, puis fais glisser {{tile}} parmi tes blocs.",
   "tilesNoGroups": "Aucun groupe pour l’instant.",
-  "tilesNeedsUpdate": "Pour utiliser les blocs des Réglages rapides, installe la mise à jour de ton serveur FamilyFi depuis « Réglages » sur ton ordinateur.",
   "tilesSettingUp": "Configuration des blocs…",
   "controlName": "Bloquer",
   "controlDescription": "Bloque ou débloque Internet pour un groupe depuis le Centre de contrôle.",

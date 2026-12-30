@@ -483,7 +483,6 @@
   "alertsBlocked": "Mitteilungen sind für FamilyFi ausgeschaltet. Schalte sie in den Einstellungen dieses Geräts ein.",
   "alertsHouseholdOff": "Mitteilungen sind für deinen Haushalt ausgeschaltet. Schalte in den Einstellungen von FamilyFi „Mitteilungen an die FamilyFi-App senden“ ein.",
   "alertsHouseholdSettings": "Einstellungen des Haushalts öffnen",
-  "alertsUnsupported": "Dein FamilyFi-Server ist zu alt, um Mitteilungen zu senden. Aktualisiere ihn, um sie zu bekommen.",
   "alertsKinds": "Mitteilungen senden über",
   "alertsFailed": "Die Mitteilungen konnten nicht geändert werden. Versuche es erneut.",
   "alertsUnreadable": "Die Mitteilungen dieses Geräts konnten nicht gelesen werden.",
