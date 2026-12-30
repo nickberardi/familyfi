@@ -80,9 +80,10 @@ The companion app, [`nickberardi/familyfi-mobile`](https://github.com/nickberard
 
 Coverage shows which lines ran; it does not show whether a test would notice if one of them were wrong. `make test-mutation` checks that. Stryker makes small deliberate bugs, one at a time: `<` becomes `<=`, a condition becomes `true`, `enabled: false` becomes `enabled: true`. It runs the tests that cover each one. A bug no test notices **survives**, and names a behaviour nothing checks.
 
-- **Scope.** It covers the code that decides what a gateway enforces: reconciliation, policy planning, policy ownership, quarantine and schedules. The list is `mutate` in `tests/stryker.config.mjs`.
-- **When it runs.** In CI it runs weekly, when `src/` or `tests/` changed that week. You can also run it by hand from the Actions tab or with `make test-mutation`.
-- **Not a gate.** It never fails a build. Read the survivors in the HTML report, `reports/mutation/index.html`, or the `mutation-report` artifact in CI. Fix a survivor with a test when it hides a real gap. Leave it when the change makes no observable difference, such as a log message.
+- **Scope.** It covers the code that decides what a gateway enforces: reconciliation, policy planning, policy ownership, quarantine and schedules. The list is `PARTS` in `tests/stryker.config.mjs`.
+- **Tests.** Each bug meets the unit tests and the integration tests written for this code, listed in `tests/vitest.mutation.config.ts`; with the whole integration suite the run passed four hours without finishing. A new integration test file for this code goes in that list.
+- **When it runs.** In CI it runs weekly, when `src/` or `tests/` changed that week, as one job per part of the list. You can also run it by hand from the Actions tab or one part at a time with `MUTATION_PART=policies make test-mutation`; the whole list can outlast the five hours the harness allows.
+- **Not a gate.** It never fails a build. Read the survivors in the HTML report, `reports/mutation/index.html`, or the `mutation-report-<part>` artifacts in CI. Fix a survivor with a test when it hides a real gap. Leave it when the change makes no observable difference, such as a log message.
 
 ## What CI runs
 
@@ -97,7 +98,7 @@ The workflows that run tests call `scripts/test.py`, so a local run is the CI ru
 | `cloudflared.yml` | The 1st and 15th of each month, or by hand | `scripts/update-cloudflared.sh` pins the latest cloudflared release (both Linux hashes, checked against its release notes) and opens a PR when the pin changes. Runs no tests |
 | `dependabot-auto-merge.yml` | Dependabot pull requests | Runs no tests. Turns on auto-merge for every Dependabot PR, majors and Docker image updates included, so GitHub squashes it once `main`'s required checks pass. `.github/dependabot.yml` opens one PR a week for npm's minor and patch updates and one for the actions and Docker images; each npm major, which often needs code changes, gets its own PR so it doesn't hold the others back. Pull requests do not build the image, so a Docker base image update is first built and smoke-tested by the next release |
 | `locked-files.yml` | Every pull request | Runs no tests. Fails one that touches the agent rules, the checks or the release scripts until the operator adds `rules_approved` ([the rule](agent-rules.md#changing-the-rules)) |
-| `mutation.yml` | Mondays, when `src/` or `tests/` changed that week, or by hand | `check mutation`. Reports only; the score and survivors are in the job summary and the `mutation-report` artifact |
+| `mutation.yml` | Mondays, when `src/` or `tests/` changed that week, or by hand | `check mutation`. Reports only; each part's score is in its job summary and its survivors in the `mutation-report-<part>` artifact |
 
 ### Running CI's jobs locally
 
