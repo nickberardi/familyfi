@@ -17,6 +17,7 @@ const me = (patch: Partial<GroupDay> = {}): GroupDay => ({
   allowance: null,
   windows: [],
   alwaysOn: [],
+  askAheadMinutes: 5,
   ...patch,
 });
 const bedtime = (allowed: { by: string | null; until: string } | null = null) => ({

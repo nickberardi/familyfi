@@ -61,7 +61,7 @@ describe("a child's day", () => {
   it("lets the child ask for more time in the last five minutes before a window starts", () => {
     const soon = tellDay({ windows: [BEDTIME] }, 21 * 60 - 3, PHONE_VOICE, undefined, ENGLISH);
     expect(soon.day.kind).toBe("open");
-    expect(soon.items[0]).toMatchObject({ now: true, title: "Not blocked", ask: { withLength: true, label: "Ask for more time" } });
+    expect(soon.items[0]).toMatchObject({ now: true, title: "Not blocked", ask: { label: "Ask for more time" } });
     expect(tellDay({ windows: [BEDTIME] }, 21 * 60 - 10, PHONE_VOICE, undefined, ENGLISH).items[0]!.ask).toBeUndefined();
     const waiting = tellDay({ windows: [BEDTIME], ask: { state: "waiting", at: 21 * 60 - 4, minutes: 30 } }, 21 * 60 - 3, PHONE_VOICE, undefined, ENGLISH);
     // A window starting at midnight is tomorrow's, and still askable at 11:57 PM.
@@ -79,7 +79,7 @@ describe("a child's day", () => {
     expect(story.items[0]).toMatchObject({
       now: true,
       title: "Blocked by Dad",
-      ask: { withLength: true, label: "Ask to unblock" },
+      ask: { label: "Ask to unblock" },
     });
     expect(topAnswer(story, ENGLISH)).toMatchObject({
       title: "Blocked until 5 PM",
@@ -124,7 +124,6 @@ describe("a child's day", () => {
   it("asks for a length during a window, and allows that long before the window carries on", () => {
     const window = tellDay({ windows: [BEDTIME] }, 21 * 60, PHONE_VOICE, undefined, ENGLISH);
     expect(window.items[0]?.ask).toEqual({
-      withLength: true,
       label: "Ask for more time",
     });
     const yes = tellDay(
@@ -206,7 +205,7 @@ describe("a child's day", () => {
     );
     expect(short.day.kind).toBe("window");
     expect(short.ask).toBeUndefined();
-    expect(short.items[0]?.ask).toMatchObject({ withLength: true });
+    expect(short.items[0]?.ask).toBeDefined();
   });
 
   it("says when a child can ask again after a no", () => {
@@ -228,7 +227,7 @@ describe("a child's day", () => {
     expect(declined.items[0]?.ask).toBeUndefined();
     const lapsed = tellDay({ ...paused, ask: { state: "timedOut", at: NOW - 60 } }, NOW, PHONE_VOICE, undefined, ENGLISH);
     expect(lapsed.items[0]?.status?.text).toBe("No one answered in time. You can ask again.");
-    expect(lapsed.items[0]?.ask).toMatchObject({ withLength: true, label: "Ask to unblock" });
+    expect(lapsed.items[0]?.ask).toMatchObject({ label: "Ask to unblock" });
     const ended = tellDay({ ...paused, ask: { state: "ended", at: NOW - 60 } }, NOW, PHONE_VOICE, undefined, ENGLISH);
     expect(ended.ask).toBeUndefined();
     expect(ended.items[0]?.status).toBeUndefined();
@@ -302,7 +301,7 @@ describe("a child's day", () => {
     const later = tellDay(subject, NOW + 30, PHONE_VOICE, undefined, ENGLISH);
     expect(later.ask).toBeUndefined();
     expect(later.items[0]).toMatchObject({
-      ask: { withLength: true, label: "Ask to unblock" },
+      ask: { label: "Ask to unblock" },
     });
   });
 
@@ -335,7 +334,7 @@ describe("a child's day", () => {
       PHONE_VOICE, undefined, ENGLISH,
     );
     expect(story.day.kind).toBe("window");
-    expect(story.items[0]?.ask).toMatchObject({ withLength: true });
+    expect(story.items[0]?.ask).toBeDefined();
     expect(story.bands.find((band) => band.kind === "pause")).toMatchObject({
       from: 20 * 60,
       to: 20 * 60 + 5,
@@ -369,7 +368,7 @@ describe("a child's day", () => {
     };
     const paused = tellDay(pauseInWindow, 21 * 60 + 30, PHONE_VOICE, undefined, ENGLISH);
     expect(paused.day.kind).toBe("paused");
-    expect(paused.items[0]?.ask).toMatchObject({ withLength: true, label: "Ask to unblock" });
+    expect(paused.items[0]?.ask).toMatchObject({ label: "Ask to unblock" });
 
     const waitingToUnpause = tellDay(
       {
@@ -381,7 +380,7 @@ describe("a child's day", () => {
       PHONE_VOICE, undefined, ENGLISH,
     );
     expect(waitingToUnpause.day.kind).toBe("window");
-    expect(waitingToUnpause.items[0]?.ask).toMatchObject({ withLength: true });
+    expect(waitingToUnpause.items[0]?.ask).toBeDefined();
   });
 
   it("tells the not-blocked answers in each voice", () => {
@@ -419,7 +418,7 @@ describe("a child's day", () => {
     const bedtime = tellDay(subject, 22 * 60 + 5, PHONE_VOICE, undefined, ENGLISH);
     expect(bedtime.day.kind).toBe("window");
     expect(topAnswer(bedtime, ENGLISH).title).toBe("Bedtime until 7 AM");
-    expect(bedtime.items[0]?.ask).toMatchObject({ withLength: true });
+    expect(bedtime.items[0]?.ask).toBeDefined();
   });
 
   it("follows an overlapping window before saying nothing blocks", () => {
@@ -454,6 +453,7 @@ describe("a child's day on the household's clock", () => {
     allowance: null,
     windows: [],
     alwaysOn: [],
+    askAheadMinutes: 5,
     ...patch,
   });
   const bedtime = (days: number[]) => ({ ruleId: "r1", ruleName: "Bedtime", name: "", days, start: "21:00", end: "07:00", allowed: null });
