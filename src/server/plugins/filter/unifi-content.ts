@@ -11,9 +11,11 @@ import { createHash } from "node:crypto";
 import { BLOCKED_WEBSITES, dpiCategoryItem, dpiAppItem, dpiItemId, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { ADULT_CATALOG_NAME } from "@/lib/rules";
 import { say, saveMessage, type Message } from "@/i18n/message";
+import { randomToken } from "../../crypto";
 import { errorText, MessageError } from "../../message-error";
 import type { UnifiClient } from "../../unifi/client";
 import { UnifiHttpError } from "../../unifi/errors";
+import { LOST_CREATE_GRACE_MS } from "../../unifi/lost-creates";
 import type { ContentFilterPolicy, ContentFilterWrite, DpiCatalogItem } from "../../unifi/types";
 import {
   checkAgainstOffer,
@@ -68,6 +70,9 @@ export type UnifiFilterObject = {
    *  among them can be the one that create made. Absent when no create is unanswered. */
   before?: string[];
 };
+
+/** Ends the key of a record kept for an unanswered create that another create has replaced. */
+const LATE_SUFFIX = ":late-";
 
 export const FAMILY = "FAMILY"; // not shown: an id of the gateway
 export const ADVERTISEMENT = "ADVERTISEMENT"; // not shown: an id of the gateway
@@ -157,7 +162,7 @@ export type UnifiFilterClient = Pick<UnifiClient, "listContentFilters" | "create
 /** The gateway's categories and apps, by name. */
 export type UnifiCatalog = () => Promise<{ categories: DpiCatalogItem[]; applications: DpiCatalogItem[] }>;
 
-export type GatewayPluginDeps = { client: UnifiFilterClient; siteId: string; store: PluginStore; site?: UnifiSite; catalog?: UnifiCatalog; explain?: (error: unknown) => Message | string };
+export type GatewayPluginDeps = { client: UnifiFilterClient; siteId: string; store: PluginStore; site?: UnifiSite; catalog?: UnifiCatalog; explain?: (error: unknown) => Message | string; stillHeld?: () => void };
 
 /** The same policy gives the same fingerprint, whether it was sent or read from the gateway. */
 function fingerprint(body: ContentFilterWrite): string {
@@ -177,7 +182,7 @@ function fingerprint(body: ContentFilterWrite): string {
   return createHash("sha256").update(JSON.stringify(shape)).digest("hex");
 }
 
-type Stored = { key: string; value: UnifiFilterObject };
+type Stored = { key: string; value: UnifiFilterObject; updatedAt: Date };
 
 type Step =
   | { kind: "refused"; rule: Rule; problem: RulePolicyProblem; objects: Stored[] }
@@ -204,6 +209,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
   private readonly site: UnifiSite | undefined;
   private readonly catalog: UnifiCatalog | undefined;
   private readonly explain: (error: unknown) => Message | string;
+  private readonly stillHeld: () => void;
 
   constructor(spec: GatewaySpec, deps: GatewayPluginDeps) {
     this.spec = spec;
@@ -215,6 +221,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
     this.catalog = deps.catalog;
     // How a failed firewall write reads in a rule's outcome. The record keeps the gateway's own words.
     this.explain = deps.explain ?? errorText;
+    this.stillHeld = deps.stillHeld ?? (() => {});
   }
 
   /** The fixed items, then every category and app the gateway knows. Only the fixed items when the gateway's list can't be read. */
@@ -281,6 +288,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
       store: this.store,
       site,
       explain: this.explain,
+      stillHeld: this.stillHeld,
       rules: rules.filter((rule) => !refused.includes(rule) && hasFirewallPicks(rule)),
       refusedRuleIds: new Set([...refused.map((rule) => rule.ruleId), ...held]),
     };
@@ -302,6 +310,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
       if (contentWebsites(rule).length > 0) held.add(rule.ruleId);
     };
     for (const step of await this.steps(rules)) {
+      this.stillHeld();
       if (step.kind === "refused") {
         fail(step.rule, step.problem.message);
         for (const object of step.objects) await this.store.set(object.key, { ...object.value, error: saveMessage(step.problem.message) });
@@ -309,6 +318,8 @@ export class GatewayFilterPlugin implements FilterPlugin {
         const object: UnifiFilterObject = { ruleId: step.rule.ruleId, externalId: null, fingerprint: step.fingerprint, error: null };
         // Written first, so a create whose answer is lost can still be found, and only among
         // policies that were not there before it.
+        // An earlier create still unanswered may yet make a policy: it keeps a record of its own.
+        if (step.object?.before && !step.object.externalId) await this.store.set(`${step.key}${LATE_SUFFIX}${randomToken(4)}`, { ...step.object, error: null });
         await this.store.set(step.key, { ...object, before: step.before });
         try {
           const created = await this.client.createContentFilter(this.siteId, step.body);
@@ -379,7 +390,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
 
   /** Decides everything: `plan` reports it and `sync` carries it out. */
   private async steps(rules: Rule[]): Promise<Step[]> {
-    const objects: Stored[] = (await this.store.list<UnifiFilterObject>("object:")).map((row) => ({ key: row.key, value: row.value }));
+    const objects: Stored[] = (await this.store.list<UnifiFilterObject>("object:")).map((row) => ({ key: row.key, value: row.value, updatedAt: row.updatedAt }));
     const problems = new Map(rules.map((rule) => [rule, this.problem(rule)]));
     // Content filtering is read only when a rule asks for it or the plugin made a policy there.
     const asked = rules.some((rule) => hasContent(this.spec, rule) && !problems.get(rule));
@@ -437,6 +448,8 @@ export class GatewayFilterPlugin implements FilterPlugin {
       // An unanswered create is looked for here too, so its policy is deleted with its record.
       const id = idOf(object.value);
       const policy = id ? policies.find((candidate) => candidate._id === id) : undefined;
+      // One still unanswered may yet turn up on the gateway, so its record stays for a while.
+      if (!policy && !object.value.externalId && object.value.before && Date.now() - object.updatedAt.getTime() < LOST_CREATE_GRACE_MS) continue;
       steps.push({ kind: "removed", key: object.key, object: object.value, policy });
     }
     return steps;

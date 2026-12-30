@@ -12,10 +12,11 @@ import type { CategoryWebsites } from "@/lib/rules";
 import type { UnifiClient } from "../../unifi/client";
 import { gatewayDrift } from "../../unifi/drift";
 import { saveMessage, type Message } from "@/i18n/message";
+import { randomToken } from "../../crypto";
 import { errorText } from "../../message-error";
 import { UnifiHttpError } from "../../unifi/errors";
 import { policyFingerprint } from "../../unifi/fingerprint";
-import { reclaims } from "../../unifi/lost-creates";
+import { LOST_CREATE_GRACE_MS, reclaims } from "../../unifi/lost-creates";
 import { toPolicyUpdate } from "../../unifi/payloads";
 import {
   planRulePolicies,
@@ -65,6 +66,8 @@ export type UnifiFirewallClient = Pick<UnifiClient, "listPolicies" | "getPolicy"
 /** A category and app policy sit side by side when a rule blocks both, keyed by the window with this. */
 export const APPS_WINDOW_SUFFIX = "+apps";
 export const POLICY_PREFIX = "policy:";
+/** In the key of a record kept only for a create still unanswered, once its policy is replaced or no longer wanted. */
+const LATE_SUFFIX = "|late-";
 
 /** How soon the same console change seen again counts as the gateway's own doing, not a person's. */
 const DRIFT_REPEAT_MS = 10 * 60_000;
@@ -208,12 +211,15 @@ export async function keepFirewallPolicies(input: {
   write: boolean;
   /** How a failure reads in what is returned. The record keeps the error's own message. */
   explain?: (error: unknown) => Message | string;
+  /** Throws once another pass holds the reconcile lock: asked before each write. */
+  stillHeld?: () => void;
 }): Promise<{
   failures: { key: string; ruleId: string; error: Message | string }[];
   changes: { key: string; ruleId: string; name: string; change: "new" | "changed" | "removed" }[];
 }> {
   const { client, siteId, store, site, write } = input;
   const explain = input.explain ?? errorText;
+  const stillHeld = input.stillHeld ?? (() => {});
   const failures: { key: string; ruleId: string; error: Message | string }[] = [];
   const changes: { key: string; ruleId: string; name: string; change: "new" | "changed" | "removed" }[] = [];
   const { policies, retainRuleIds } = await firewallPolicies(input.rules, site);
@@ -226,6 +232,8 @@ export async function keepFirewallPolicies(input: {
   const records = new Map(stored.map((row) => [row.key.slice(POLICY_PREFIX.length), row.value]));
   const claimed = new Set(stored.map((row) => row.value.externalId).filter((id): id is string => id !== null));
   const save = (key: string, object: UnifiPolicyObject) => store.set(POLICY_PREFIX + key, object);
+  /** Keeps an unanswered create under a key of its own, so its policy is found if it turns up yet. */
+  const keepLate = (key: string, object: UnifiPolicyObject) => save(`${key}${LATE_SUFFIX}${randomToken(4)}`, { ...object, error: null, drift: null, driftSeenAt: null });
 
   /** The policy a create with no answer made: nobody's, not there before it, and carrying what was sent. */
   const lostCreate = (object: UnifiPolicyObject): FirewallPolicy | undefined => {
@@ -237,6 +245,7 @@ export async function keepFirewallPolicies(input: {
   };
 
   const apply = async (planned: PlannedRulePolicy): Promise<void> => {
+    stillHeld();
     const body = rulePolicyWrite(planned);
     const fingerprint = policyFingerprint(body);
     let existing = records.get(planned.key);
@@ -258,14 +267,19 @@ export async function keepFirewallPolicies(input: {
       // falls through and is created again below.
       if (existing && id && onGateway.has(id) && existing.fingerprint === fingerprint && !existing.error) {
         const changed = consoleDrift(existing, copies.get(id), body, fingerprint);
-        if (!changed) {
-          if (existing.observed !== fingerprint && write) await save(planned.key, { ...existing, observed: fingerprint });
+        // A pass may have stopped before this write reached the gateway: only the gateway's copy says.
+        const unconfirmed = existing.observed !== fingerprint;
+        const copy = copies.get(id);
+        if (!changed && !(unconfirmed && copy && gatewayDrift(copy, body).length > 0)) {
+          if (unconfirmed && write) await save(planned.key, { ...existing, observed: fingerprint });
           return;
         }
-        // Changed on the console: say what changed, then put FamilyFi's version back below.
-        base.drift = changed.drift;
-        base.driftSeenAt = changed.driftSeenAt;
-        if (write) await save(planned.key, { ...existing, ...changed });
+        if (changed) {
+          // Changed on the console: say what changed, then put FamilyFi's version back below.
+          base.drift = changed.drift;
+          base.driftSeenAt = changed.driftSeenAt;
+          if (write) await save(planned.key, { ...existing, ...changed });
+        }
       }
       if (id && onGateway.has(id)) {
         change("changed");
@@ -273,6 +287,9 @@ export async function keepFirewallPolicies(input: {
         try {
           // Only the recorded id is updated. A policy is never found by its name.
           const current = await client.getPolicy(siteId, id);
+          // What the gateway holds is unknown until the answer comes, so a pass that stops in
+          // between never takes FamilyFi's own write for the console's.
+          await save(planned.key, { ...base, observed: null });
           const updated = await client.updatePolicy(siteId, id, toPolicyUpdate(current, { ...body, schedule: body.schedule ?? null }));
           await save(planned.key, { ...base, externalId: updated.id, observed: fingerprint });
           return;
@@ -285,21 +302,22 @@ export async function keepFirewallPolicies(input: {
       if (!write) return;
       // Written first, so a create whose answer is lost can still be found, and only among
       // policies that were not there before it.
-      const pending = { before: [...onGateway], write: body };
+      // An earlier create still unanswered may yet make a policy: it keeps a record of its own.
+      if (existing?.pending && !existing.externalId) await keepLate(planned.key, existing);
+      base.pending = { before: [...onGateway], write: body };
       base.externalId = null;
-      await save(planned.key, { ...base, pending });
+      await save(planned.key, base);
       let created: FirewallPolicy;
       try {
         created = await client.createPolicy(siteId, body);
       } catch (error) {
         // Only a refusal is known to have made nothing.
-        const refused = error instanceof UnifiHttpError && error.status >= 400 && error.status < 500;
-        if (!refused) base.pending = pending;
+        if (error instanceof UnifiHttpError && error.status >= 400 && error.status < 500) delete base.pending;
         throw error;
       }
       onGateway.add(created.id);
       claimed.add(created.id);
-      await save(planned.key, { ...base, externalId: created.id, observed: fingerprint });
+      await save(planned.key, { ...base, pending: undefined, externalId: created.id, observed: fingerprint });
     } catch (error) {
       failures.push({ key: planned.key, ruleId: planned.ruleId, error: explain(error) });
       if (write) await save(planned.key, { ...base, error: saveMessage(errorText(error)) });
@@ -310,16 +328,23 @@ export async function keepFirewallPolicies(input: {
   for (const planned of policies) await apply(planned);
 
   for (const row of stored) {
+    if (write) stillHeld();
     const key = row.key.slice(POLICY_PREFIX.length);
     if (wanted.has(key)) continue;
-    const object = row.value;
+    let object = row.value;
     const id = object.externalId ?? lostCreate(object)?.id ?? null;
     const kept = retainRuleIds.has(object.ruleId) || input.refusedRuleIds.has(object.ruleId);
     // Kept while its devices are out of view or its rule is refused, unless the console already
     // removed it. Never one that still names the computer FamilyFi runs on.
     if (kept && !(id && !onGateway.has(id)) && !namesMac(copies.get(id ?? ""), site.familyfiMac)) continue;
     if (!id) {
-      // Nothing on the gateway is its policy, not even one a create with no answer made.
+      // Nothing on the gateway is its policy, not even one a create with no answer made. That one
+      // may still turn up for a while.
+      if (object.pending) {
+        if (key.includes(LATE_SUFFIX)) {
+          if (Date.now() - row.updatedAt.getTime() < LOST_CREATE_GRACE_MS) continue;
+        } else if (write) await keepLate(key, object);
+      }
       if (write) await store.remove(row.key);
       continue;
     }
@@ -327,6 +352,11 @@ export async function keepFirewallPolicies(input: {
     if (!write) continue;
     try {
       if (onGateway.has(id)) {
+        // A lost create found by what was sent is recorded first: the guarded client deletes only a policy on record.
+        if (object.externalId !== id) {
+          object = { ...object, externalId: id };
+          await save(key, object);
+        }
         await client.deletePolicy(siteId, id).catch((error: unknown) => {
           if (!isNotFound(error)) throw error;
         });

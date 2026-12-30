@@ -93,6 +93,8 @@ export function filterPlugin(input: {
   site?: UnifiSite;
   catalog?: UnifiCatalog;
   explain?: (error: unknown) => Message | string;
+  /** Throws once another pass holds the reconcile lock: asked before each write. */
+  stillHeld?: () => void;
   /** The plugin whose records it reads, when they aren't its own yet: a switch's preview. Writes nothing then. */
   recordsOf?: FilterPluginName;
 }): FilterPlugin {
@@ -102,6 +104,7 @@ export function filterPlugin(input: {
     site: input.site,
     catalog: input.catalog,
     explain: input.explain,
+    stillHeld: input.stillHeld,
     store: pluginStore({ plugin: input.recordsOf ?? input.name, scope: gatewayScope(input.connectionIdentity, input.siteId) }),
   });
 }
