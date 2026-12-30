@@ -1,5 +1,5 @@
 import { currentWords } from "./language";
-import { filterObjects, filterPolicyClaims, forgetFilterObjects } from "./plugins/filter/active";
+import { forgetFilterObjects, removeFilterObjects } from "./plugins/filter/active";
 import { z } from "zod";
 import { say } from "@/i18n/message";
 import { encryptSecret } from "./crypto";
@@ -129,8 +129,6 @@ async function removePreviousTargetPolicies(household: Household, identity: stri
     prisma().policyOperation.findMany({ where: applied, select: { unifiPolicyId: true } }),
   ]);
   const owned = new Set([...appPolicies, ...rulePolicies, ...creations].flatMap((row) => row.unifiPolicyId ?? []));
-  // The filter plugin's firewall policies there go too.
-  for (const id of (await filterPolicyClaims(identity, siteId)).ids) owned.add(id);
   for (const policyId of owned) {
     stillHeld();
     try {
@@ -139,16 +137,8 @@ async function removePreviousTargetPolicies(household: Household, identity: stri
       if (!(error instanceof UnifiHttpError && error.status === 404)) throw error;
     }
   }
-  // And its content filtering policies: Basic filtering, Block ads and Safe Search keep filtering otherwise.
-  for (const object of await filterObjects(identity, siteId)) {
-    if (object.firewall || !object.externalId) continue;
-    stillHeld();
-    try {
-      await client.deleteContentFilter(siteId, object.externalId);
-    } catch (error) {
-      if (!(error instanceof UnifiHttpError && error.status === 404)) throw error;
-    }
-  }
+  // The filter plugin's firewall and content filtering policies there go too, or they keep filtering.
+  await removeFilterObjects({ client, connectionIdentity: identity, siteId, stillHeld });
   stillHeld();
   await forgetPreviousTarget(identity, siteId);
 }

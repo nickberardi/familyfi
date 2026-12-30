@@ -1,6 +1,6 @@
 /** The firewall half of the UniFi plugin: how it keeps the policies it made, in its own store. */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BLOCKED_WEBSITES, dpiAppItem, dpiCategoryItem, WEBSITES_CONTENT_FILTER } from "@/lib/filter-items";
 import { memoryPluginStore } from "@/server/plugin-values";
 import type { FilterItem, FilterValue, Rule } from "@/server/plugins/filter/plugin";
@@ -110,6 +110,89 @@ describe("UniFi plugin firewall policies", () => {
     await plugin.sync([video()]);
     expect(client.state.policies).toHaveLength(1);
     expect((await records())[KEY]).toMatchObject({ externalId: client.state.policies[0].id, error: null });
+  });
+
+  describe("a create the gateway finishes late", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    const refused = () => new UnifiHttpError(400, "POST", "/policies", "The gateway refused it.");
+
+    /** The next create gets no answer, and makes its policy only when told to finish. */
+    function slowCreate(client: MockUnifiClient) {
+      const real = client.createPolicy.bind(client);
+      let finish!: () => Promise<unknown>;
+      vi.spyOn(client, "createPolicy").mockImplementationOnce(async (siteId, body) => {
+        finish = () => real(siteId, body);
+        throw new Error("timed out");
+      });
+      return () => finish();
+    }
+
+    it("is taken back for the rule that still wants it while the gateway refuses another", async () => {
+      const { plugin, client, records } = setup();
+      const finish = slowCreate(client);
+      await plugin.sync([video()]);
+      client.createError = refused();
+      await plugin.sync([video()]);
+      client.createError = undefined;
+      await finish();
+      const [late] = client.state.policies;
+      client.createError = refused();
+      expect((await plugin.sync([video()]))[0].error).toBeNull();
+      expect(client.state.policies.map((policy) => policy.id)).toEqual([late.id]);
+      expect(Object.keys(await records())).toEqual([KEY]);
+      expect((await records())[KEY]).toMatchObject({ externalId: late.id, error: null });
+    });
+
+    it("is taken back when its rule was removed and came back meanwhile", async () => {
+      const { plugin, client, records } = setup();
+      const finish = slowCreate(client);
+      await plugin.sync([video()]);
+      await plugin.sync([]);
+      await finish();
+      client.createError = refused();
+      expect((await plugin.sync([video()]))[0].error).toBeNull();
+      expect(client.state.policies).toHaveLength(1);
+      expect(Object.keys(await records())).toEqual([KEY]);
+    });
+
+    it("is still looked for when keeping its record fails", async () => {
+      const { plugin, client, store } = setup();
+      const finish = slowCreate(client);
+      await plugin.sync([video()]);
+      const set = store.set.bind(store);
+      let failed = false;
+      vi.spyOn(store, "set").mockImplementation(async (key, value) => {
+        if (!failed && key.includes("|late-")) {
+          failed = true;
+          throw new Error("connection terminated");
+        }
+        return set(key, value);
+      });
+      await plugin.sync([video()]);
+      expect(failed).toBe(true);
+      await finish();
+      await plugin.sync([]);
+      expect(client.state.policies).toHaveLength(0);
+    });
+
+    it("is waited for ten minutes, then its record goes", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-01T00:00:00Z") });
+      const { plugin, client, records } = setup();
+      slowCreate(client);
+      await plugin.sync([video()]);
+      await plugin.sync([video()]);
+      expect(Object.keys(await records())).toHaveLength(2);
+      vi.setSystemTime(new Date("2026-01-01T00:09:59Z"));
+      await plugin.sync([video()]);
+      expect(Object.keys(await records())).toHaveLength(2);
+      vi.setSystemTime(new Date("2026-01-01T00:10:01Z"));
+      await plugin.sync([video()]);
+      expect(Object.keys(await records())).toEqual([KEY]);
+    });
   });
 
   it("an administrator’s matching policy that was there before the create is never taken", async () => {

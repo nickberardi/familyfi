@@ -153,6 +153,16 @@ export async function contentFilterClaims(connectionIdentity: string, siteId: st
   };
 }
 
+/**
+ * Deletes everything the household's plugin made on a console and site it is leaving, a policy made
+ * by a create whose answer never came included. Throws when the gateway refuses.
+ */
+export async function removeFilterObjects(input: { client: UnifiFilterClient; connectionIdentity: string; siteId: string; stillHeld: () => void }): Promise<void> {
+  // With no rules nothing is planned, so the site's facts are never read.
+  const site: UnifiSite = { destinationZoneId: "", zoneNames: {}, devices: [], networks: [], networkScope: { manageAllNetworks: true, managedNetworkIds: [] }, categoryWebsites: {}, familyfiMac: null };
+  await filterPlugin({ ...input, name: await activeFilterPluginName(), site }).sync([]);
+}
+
 /** Removes every row the household's plugin keeps for a console, in every site, and returns the firewall policy ids they recorded. */
 export async function forgetFilterObjects(connectionIdentity: string): Promise<string[]> {
   const plugin = await activeFilterPluginName();

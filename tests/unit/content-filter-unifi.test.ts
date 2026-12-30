@@ -4,7 +4,7 @@
  * of a rule, and CyberSecure's categories on the same engine.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryPluginStore } from "@/server/plugin-values";
 import { CONTENT_FILTER_CONFORMANCE, type ConformanceFixture } from "@/server/plugins/filter/conformance-cases";
 import type { FilterValue, PluginStore, Rule, RulePolicyProblem, RuleSchedule } from "@/server/plugins/filter/plugin";
@@ -213,6 +213,74 @@ describe("UniFi filter plugin", () => {
     const object = (await fixture.store.get<UnifiFilterObject>("object:a:0"))!;
     expect(object.externalId).toBe(fixture.client.state.contentFilters[0]._id);
     expect(object.before).toBeUndefined();
+  });
+
+  describe("a create the gateway finishes late", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    const set = [rule("a", { FAMILY: true })];
+    const ids = (fixture: ReturnType<typeof makeFixture>) => fixture.client.state.contentFilters.map((policy) => policy._id);
+    const keys = async (fixture: ReturnType<typeof makeFixture>) => (await fixture.store.list("object:")).map((row) => row.key);
+
+    /** The next create gets no answer and makes its policy only when told to finish; every other one is refused. */
+    function slowThenRefused(client: MockUnifiClient) {
+      const real = client.createContentFilter.bind(client);
+      let finish!: () => Promise<unknown>;
+      vi.spyOn(client, "createContentFilter")
+        .mockImplementation(async () => {
+          throw new UnifiHttpError(400, "POST", "/content-filtering/create", "Refused");
+        })
+        .mockImplementationOnce(async (siteId, body) => {
+          finish = () => real(siteId, body);
+          throw new Error("timed out");
+        });
+      return () => finish();
+    }
+
+    it("is taken back for the rule that still wants it while the gateway refuses another", async () => {
+      const fixture = makeFixture();
+      const finish = slowThenRefused(fixture.client);
+      await fixture.plugin.sync(set);
+      await fixture.plugin.sync(set);
+      await finish();
+      const [late] = ids(fixture);
+      expect((await fixture.plugin.sync(set))[0].error).toBeNull();
+      expect(ids(fixture)).toEqual([late]);
+      expect(await keys(fixture)).toEqual(["object:a:0"]);
+      expect(await fixture.store.get("object:a:0")).toMatchObject({ externalId: late, error: null });
+    });
+
+    it("stays while its rule is refused, and never carries the refusal", async () => {
+      const fixture = makeFixture();
+      const finish = slowThenRefused(fixture.client);
+      await fixture.plugin.sync(set);
+      await fixture.plugin.sync(set);
+      await finish();
+      fixture.refuse("a", { field: "FAMILY", message: "No." });
+      await fixture.plugin.sync(set);
+      expect(ids(fixture)).toHaveLength(1);
+      const rows = await fixture.store.list<UnifiFilterObject>("object:");
+      expect(rows.filter((row) => row.value.error !== null).map((row) => row.key)).toEqual(["object:a:0"]);
+    });
+
+    it("is waited for ten minutes, refused rule or not, then its record goes", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-01T00:00:00Z") });
+      const fixture = makeFixture();
+      slowThenRefused(fixture.client);
+      await fixture.plugin.sync(set);
+      await fixture.plugin.sync(set);
+      expect(await keys(fixture)).toHaveLength(2);
+      fixture.refuse("a", { field: "FAMILY", message: "No." });
+      vi.setSystemTime(new Date("2026-01-01T00:09:59Z"));
+      await fixture.plugin.sync(set);
+      expect(await keys(fixture)).toHaveLength(2);
+      vi.setSystemTime(new Date("2026-01-01T00:10:01Z"));
+      await fixture.plugin.sync(set);
+      expect(await keys(fixture)).toEqual(["object:a:0"]);
+    });
   });
 
   it("an administrator's policy that matches a failed create is never taken or deleted", async () => {
