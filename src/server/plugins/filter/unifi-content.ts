@@ -427,6 +427,10 @@ export class GatewayFilterPlugin implements FilterPlugin {
       return found?._id ?? null;
     };
     const refusedPrefixes: string[] = [];
+    // A pass that stopped while taking a policy back leaves its id on the late record too: the other
+    // record is the one that counts.
+    const heldElsewhere = (object: Stored) =>
+      object.key.includes(LATE_SUFFIX) && object.value.externalId !== null && objects.some((other) => other !== object && other.value.externalId === object.value.externalId);
     for (const rule of rules) {
       const prefix = `object:${rule.key}:`;
       const own = objects.filter((object) => object.key.startsWith(prefix) && !object.key.includes(LATE_SUFFIX));
@@ -461,7 +465,7 @@ export class GatewayFilterPlugin implements FilterPlugin {
           for (const candidate of objects.filter((each) => each.key.startsWith(`${key}${LATE_SUFFIX}`))) {
             const made = idOf(candidate.value);
             const found = made ? policies.find((each) => each._id === made) : undefined;
-            if (!found) continue;
+            if (!found || heldElsewhere(candidate)) continue;
             used.add(candidate.key);
             late = { key: candidate.key, replaced: object };
             [object, id, policy] = [candidate.value, found._id, found];
@@ -474,6 +478,10 @@ export class GatewayFilterPlugin implements FilterPlugin {
     }
     for (const object of objects) {
       if (used.has(object.key)) continue;
+      if (heldElsewhere(object)) {
+        steps.push({ kind: "removed", key: object.key, object: object.value, policy: undefined });
+        continue;
+      }
       // An unanswered create is looked for here too, so its policy is deleted with its record.
       const id = idOf(object.value);
       const policy = id ? policies.find((candidate) => candidate._id === id) : undefined;

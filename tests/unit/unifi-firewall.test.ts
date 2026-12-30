@@ -159,6 +159,23 @@ describe("UniFi plugin firewall policies", () => {
       expect(Object.keys(await records())).toEqual([KEY]);
     });
 
+    it("is never deleted by its old record when the pass that took it back stopped before removing that", async () => {
+      const { plugin, client, store, records } = setup();
+      const finish = slowCreate(client);
+      await plugin.sync([video()]);
+      await plugin.sync([]);
+      await finish();
+      // Its delete was refused, so the late record holds its id.
+      vi.spyOn(client, "deletePolicy").mockRejectedValueOnce(refused());
+      await expect(plugin.sync([])).rejects.toThrow();
+      vi.spyOn(store, "remove").mockRejectedValueOnce(new Error("connection terminated"));
+      await expect(plugin.sync([video()])).rejects.toThrow("connection terminated");
+      expect(Object.keys(await records())).toHaveLength(2);
+      await plugin.sync([video()]);
+      expect(client.state.policies).toHaveLength(1);
+      expect(Object.keys(await records())).toEqual([KEY]);
+    });
+
     it("is still looked for when keeping its record fails", async () => {
       const { plugin, client, store } = setup();
       const finish = slowCreate(client);
