@@ -1,0 +1,42 @@
+name: Locked files
+
+# Fails a pull request that touches the agent rules, the checks or the release scripts until the
+# operator adds the rules_approved label. A new push takes the label off. Agents never add it.
+# pull_request_target runs this from the default branch, so a pull request can't edit its own check.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  locked-files:
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted' || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const locked = [
+              /(^|\/)(AGENTS|CLAUDE)\.md$/,
+              /(^|\/)\.(agents|claude|codex|githooks)\//,
+              /^docs\/agent-rules\.md$/,
+              /^\.github\/(?!PULL_REQUEST_TEMPLATE|ISSUE_TEMPLATE)/,
+              /^scripts\/(agent-guard|release|check-|ci\/|test\.py|testing\/.*\.py)/,
+              /^tests\/.*(agent-guard|agents|release)/,
+            ];
+            const pull = context.payload.pull_request;
+            if (pull.user.login === "dependabot[bot]") return;
+            const pr = { ...context.repo, issue_number: pull.number, pull_number: pull.number };
+            const files = await github.paginate(github.rest.pulls.listFiles, { ...pr, per_page: 100 });
+            const names = files.flatMap((file) => [file.filename, file.previous_filename ?? ""]);
+            const touched = names.filter((name) => locked.some((pattern) => pattern.test(name)));
+            if (touched.length === 0) return;
+
+            const labels = await github.paginate(github.rest.issues.listLabelsOnIssue, pr);
+            const approved = labels.some((label) => label.name === "rules_approved");
+            const pushed = ["synchronize", "reopened"].includes(context.payload.action);
+            if (approved && !pushed) return;
+            if (approved) await github.rest.issues.removeLabel({ ...pr, name: "rules_approved" });
+            core.setFailed(`Needs the operator's rules_approved label:\n${touched.join("\n")}`);

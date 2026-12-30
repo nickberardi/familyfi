@@ -70,7 +70,6 @@ export const NAV: readonly NavGroup[] = [
     items: [
       { href: "/sync", label: "shell.navSync", icon: "arrows-clockwise" },
       { href: "/settings", label: "shell.navSettings", icon: "gear" },
-      { href: "/diagnostics", label: "shell.navDiagnostics", icon: "gauge" },
       { href: "/reference", label: "shell.navApi", icon: "code", webOnly: true },
     ],
   },

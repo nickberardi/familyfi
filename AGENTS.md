@@ -17,6 +17,7 @@ Shared instructions for Codex, Claude Code and contributors. `CLAUDE.md` imports
 The operator owns FamilyFi and set these rules for every FamilyFi repository; [docs/agent-rules.md](docs/agent-rules.md) gives the reasons and the edge cases. They come first because breaking any of them costs the operator a release, a household's setup or a day of cleanup.
 
 - **You never merge, and you never turn on auto-merge.** The operator reviews and merges every pull request. Bring yours to ready (required checks green, nothing blocking from the reviewer, every review thread answered and resolved, no conflicts), then tell the operator. Never push to `main` or a production branch (`release/X.Y`); `scripts/agent-guard.py` blocks all three for Claude and Codex.
+- **You never change a rule to get past it.** When a rule or check blocks you, stop and tell the operator. Their answer covers that one time and never becomes an edit to a rule, skill, script or check. A rule or check is loosened only when the operator asks for that change itself, in a pull request that does nothing else. The `locked-files` check holds a pull request that touches these files until the operator adds the `rules_approved` label; you never add it ([docs/agent-rules.md](docs/agent-rules.md#changing-the-rules)).
 - **Database and API changes wait for the operator.** Before coding one, have `db-reviewer` or `api-reviewer` review the proposal, and settle its findings with it. Bring any conflict the two of you can't settle to the operator for a decision before coding starts. Once it is built and that reviewer has passed the diff, show the operator the exact impact (each column, table, enum, endpoint, field or parameter added or removed) and open the pull request after they say yes. Any other change opens its pull request once its reviewers pass.
 - **Releases follow the minor version.** An odd minor (2.3.x) is a GitHub pre-release on `:next` and is never promoted. An even minor (2.4.x) is promoted to `:latest` only when the operator asks; publishing a release is not promoting it. `main` moves to the next production line (cutting `release/X.Y`), and a fix goes onto `release/X.Y`, only when the operator asks. One session carries out each release request, and no other session publishes, tags or promotes for it ([releases](docs/operations.md#releases)).
 - **Breaking the API is the operator's call.** Deprecate first (`x-removed-in`) and remove in a later odd minor, only after the operator adds the `breaking_api` label, which you never add ([OpenAPI consumer coordination](#openapi-consumer-coordination)).
@@ -69,7 +70,7 @@ pass. Keep these distinctions when naming features and choosing data owners.
 | A group's badge, status line, Block/Unblock button, dropdown, or any Block switch (Control Center, Quick Settings, Siri, Home Assistant) | [Group states](docs/group-states.md), the key rule set for what a group card says and does |
 | Words a household reads, in any language: UI copy, the wiki, README, store listings, release notes | [Write and translate skill](.agents/skills/write-and-translate/SKILL.md) |
 | UI | [Design](docs/design.md) and its reference page for the surface, existing `src/ui` and `src/components/ui` primitives, local `designs/` references when present |
-| HTTP contract or authentication | [API](docs/api.md), `openapi/familyfi.v1.yaml`, authorization matrix in `tests/integration/authorization-matrix.test.ts` |
+| HTTP contract or authentication | [API guide](docs/api.md): Shared behaviour, your resource under Implemented, and Versioning; Companion connection only for pairing, sessions, routes or trust. Search `openapi/familyfi.v1.yaml` for the paths you change, never read it whole. Authorization matrix in `tests/integration/authorization-matrix.test.ts`. |
 | Database, environment or deployment | [Setup](docs/setup.md), [operations](docs/operations.md), [naming and migration rules](docs/development.md#naming) |
 | Tests, CI or scripts | [Testing](docs/testing.md), [scripts](scripts/README.md) |
 
@@ -77,17 +78,11 @@ pass. Keep these distinctions when naming features and choosing data owners.
 
 ## Pull requests
 
-The [pull request skill](.agents/skills/pull-request/SKILL.md) walks through it.
-
-PRs include validation appropriate to the change. Behaviour changes include tests; API contract changes include an OpenAPI update in the same change. An internal refactor with unchanged HTTP behaviour does not require a spec edit or version bump. The PR description explicitly lists every issue or alert it closes; use `Closes #<number>` for GitHub issues and identify security alerts by their Dependabot alert number and advisory.
-
-**Before opening a PR, spawn the `reviewer` subagent** (`.claude/agents/reviewer.md` for Claude, `.codex/agents/reviewer.toml` for Codex) with the plan or issue the change was built from. Check each blocking finding against the code: fix the ones that hold, and answer a wrong one with the evidence. Then have a fresh reviewer check the fixes. Stop after two rounds, and bring anything still disputed or blocking to the operator with your view. The agent that wrote a change never reviews it. When the change touches UI (`src/ui`, `src/components`, a page or layout under `src/app`, `globals.css`, `public/brand`, or user-facing copy in `src/lib`), also spawn the **`design-reviewer`** subagent the same way. When the change touches the schema (`prisma/`), also spawn **`db-reviewer`**, and when it touches the API (`openapi/` or `src/app/api/`), also spawn **`api-reviewer`**, each with the proposal, until it reports none; both also review the proposal before any code is written, against [docs/lean-rules.md](docs/lean-rules.md). Fix their findings or answer them with evidence; a conflict you can't settle with them goes to the operator ([Operator rules](#operator-rules)). A design decision the change makes on purpose goes into `docs/design.md`, or its reference page under `docs/design/`, in the same PR, and into the design system artifact through the design-sync skill. The reviewer is two files only because Claude and Codex define subagents in different formats; `tests/unit/reviewer-agents.test.ts` keeps their instructions identical, so edit both together rather than merging them into a skill.
-
-Screenshots in a PR are never committed here. They are published to the private [familyfi-screens](https://github.com/nickberardi/familyfi-screens) repository only through familyfi-mobile's `scripts/publish-screens.sh` (the web on a desktop as `<screen>-desktop-<mode>.png`, on a phone as `<screen>-web-<mode>.png`), which prints the table for the PR body. That repository's `AGENTS.md` holds its rules: no folders or branches of your own there, and only the latest image of each screen.
+Follow the [pull request skill](.agents/skills/pull-request/SKILL.md) for every pull request: which checks to run, which reviewers to spawn and what the description holds. The agent that wrote a change never reviews it. Screenshots are never committed here.
 
 ## OpenAPI consumer coordination
 
-- Reuse the API before extending it. Before a plan adds an `/api/v1` path, method or verb, read `openapi/familyfi.v1.yaml` and `docs/api.md` for the routes that already act on the same resource (for a group: its rule verbs, pause, allow, unblock, resume and extend), and build the feature on them, with new fields if it needs any. Add a route only when no combination of existing ones can do the job, and say in the plan which routes you considered and why each falls short, so the operator approves the new route knowingly.
+- Reuse the API before extending it. Before a plan adds an `/api/v1` path, method or verb, search `openapi/familyfi.v1.yaml` and `docs/api.md` for the routes that already act on the same resource (for a group: its rule verbs, pause, allow, unblock, resume and extend), and build the feature on them, with new fields if it needs any. Add a route only when no combination of existing ones can do the job, and say in the plan which routes you considered and why each falls short, so the operator approves the new route knowingly.
 - The apps adopt a contract change with their next real change, which re-pins `vendor/familyfi` to familyfi `main` ([re-pin skill](https://github.com/nickberardi/familyfi-mobile/blob/main/.agents/skills/re-pin/SKILL.md)); never open a pull request in an app only to re-pin it. A breaking change the operator approved is the exception: open the pull requests that move each affected app off the old route or field beside it, through the paired-change steps, so no app still needs it when it goes. The familyfi PR names the affected endpoints and schemas, the client work, and any rollout or compatibility considerations, so whoever makes that change finds them. Shared code an app needs now also goes through the [paired-change steps](https://github.com/nickberardi/familyfi-mobile/blob/main/docs/development.md#paired-familyfi-changes). Record app work that must not be forgotten in an existing `familyfi-mobile` issue.
 - Assess every requested contract change for compatibility. If the requested change would be breaking, call that out clearly before making the change. The human operator—not the agent—decides whether the breaking change is warranted or whether a compatible approach is needed; do not make that product decision on the operator's behalf. A break follows [Operator rules](#operator-rules); when it touches a route FamilyFi Me or a Watch reads, raise `x-min-me` or `x-min-app-watch` by hand in the same PR: CI raises only `x-min-app` and `x-min-server`.
 - Do not raise a breaking-change warning for additive or otherwise compatible contract changes. The agent's role is to identify a breaking impact when the requested work would cause one, not to speculate about or independently choose breaking changes.
@@ -102,20 +97,6 @@ Codex's GitHub review reads these; the `reviewer` subagent checks the same. Lint
 - A change in an area an [invariant](docs/invariants.md) covers that drops or weakens the tests it names.
 - A test skipped, disabled or weakened, or a coverage floor or lint rule lowered, to make a change pass.
 - A UI component, token or file removed or renamed while `docs/design.md` or a reference page under `docs/design/` still describes it. `tests/unit/design-docs.test.ts` catches the names and paths; the sentences around them are the reviewer's.
-
-## Plans in pull requests
-
-**A PR built from a plan carries that plan in its description, in full and verbatim.**
-Put it in a collapsed `<details>` block so it does not bury the summary. A plan records
-the decisions the work was approved on, and a reviewer cannot judge a diff against a plan
-they cannot see — so it belongs on the PR, not in a chat log that closes with the session.
-
-Follow it with what shipped differently. Plans are written before the work and the work
-teaches you things; a plan presented as if it all held is worse than no plan at all. Say
-what changed and why — the deviations are usually the most interesting part of the review.
-
-Keep the description current with the branch. A body written for the first commit is
-stale the moment the second one lands, and a stale description is read as the truth.
 
 ## Repository skills
 

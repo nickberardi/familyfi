@@ -21,7 +21,15 @@ Agents act on GitHub as the operator, so GitHub can't tell an agent's merge from
 
 - An agent never merges a pull request, never turns on auto-merge, and never pushes to `main` or a production branch (`release/X.Y`). The operator reviews and merges every pull request, because agents' pull requests once auto-merged faster than anyone could read them. Dependabot's own workflows still merge its updates.
 - Drive each pull request to ready (required checks green, review threads answered and resolved, no conflicts), then tell the operator. Say so when merging it does something by itself: a getfamilyfi.com change deploys, and a change to the release machinery reaches the next release. Say when one should wait, such as website changes held for a production release ([Website](#website)).
-- **A hook backs this up.** `scripts/agent-guard.py`, run by Claude Code (`.claude/settings.json`) and Codex (`.codex/hooks.json`), blocks merges, turning on auto-merge, pushes to `main` or a production branch, and plain force-pushes. It reads the command text, so it catches the usual forms and is not a boundary; Codex runs a repository's hooks only after the person using it trusts them once (`/hooks`). The GitHub rulesets on `main` are the boundary for pushes.
+- **A hook backs this up.** `scripts/agent-guard.py`, run by Claude Code (`.claude/settings.json`) and Codex (`.codex/hooks.json`), blocks merges, turning on auto-merge, pushes to `main` or a production branch, plain force-pushes, and adding a label that records the operator's approval. It reads the command text, so it catches the usual forms and is not a boundary; Codex runs a repository's hooks only after the person using it trusts them once (`/hooks`). The GitHub rulesets on `main` are the boundary for pushes.
+
+## Changing the rules
+
+An agent once took the operator's answer for one release and wrote it into the release scripts as an option for every later one. So:
+
+- When a rule or check blocks you, stop and tell the operator. Their answer covers that one time and never becomes an edit to a rule, skill, script or check.
+- A rule or check is loosened only when the operator asks for that change itself, in a pull request that does nothing else.
+- The `locked-files` check (`.github/workflows/locked-files.yml`, which lists the files) fails a pull request that touches the agent rules, the checks or the release scripts until the operator adds the `rules_approved` label. A new push takes the label off. Never add it, `breaking_api` or `api_override` yourself.
 
 ## Testing and review
 

@@ -60,7 +60,7 @@ test("sign-in and household pages", async ({ page }) => {
   await expect(page).toHaveURL(/\/finish-setup/);
   await expect(page.getByRole("heading", { name: "Setup" })).toBeVisible();
 
-  for (const path of ["/things", "/rules", "/devices", "/sync", "/settings", "/diagnostics", "/reference"]) {
+  for (const path of ["/things", "/rules", "/devices", "/sync", "/settings", "/reference"]) {
     await page.goto(path);
     await expect(page.locator("body")).not.toContainText("Something went wrong");
   }
@@ -373,40 +373,17 @@ test("Settings opens on Household and keeps the chosen tab in its address", { ta
   await expect(page).toHaveURL(/\/settings\?tab=gateway$/);
   await expect(page.getByTestId("settings-gateway")).toContainText("Time zone");
   await expect(page.getByTestId("settings-key")).toBeVisible();
+  await expect(page.getByTestId("settings-gateway-requests")).toContainText("Last 5 min");
   await expect(page.getByTestId("settings-household")).toHaveCount(0);
 
   await tabs.getByRole("button", { name: "Maintenance" }).click();
   await expect(page).toHaveURL(/\/settings\?tab=maintenance$/);
   await expect(page.getByRole("region", { name: "Backup" })).toBeVisible();
-  await expect(page.getByTestId("diagnostics-gateway")).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByRole("region", { name: "Backup" })).toBeVisible();
   await tabs.getByRole("button", { name: "Household" }).click();
   await expect(page).toHaveURL(/\/settings$/);
-});
-
-test("Diagnostics leads with the gateway, listed in System after Settings", { tag: "@desktop" }, async ({ page }) => {
-  await signIn(page);
-  await page.goto("/family");
-  const system = page.getByRole("navigation").getByRole("link");
-  const labels = await system.allTextContents();
-  const settings = labels.findIndex((label) => label.includes("Settings"));
-  expect(labels[settings + 1]).toContain("Diagnostics");
-  expect(labels[settings + 2]).toContain("API");
-
-  await page.getByRole("navigation").getByRole("link", { name: "Diagnostics" }).click();
-  await expect(page).toHaveURL(/\/diagnostics$/);
-  await expect(page.getByRole("heading", { name: "Diagnostics" })).toBeVisible();
-  // The gateway leads in its own panel; the access points are listed under it.
-  const panel = page.getByTestId("diagnostics-gateway");
-  await expect(panel).toContainText("Dream Machine");
-  await expect(panel).toContainText("Your gateway");
-  await expect(page.getByTestId("diagnostics-others").getByTestId("diagnostics-device")).not.toHaveCount(0);
-  await expect(page.getByTestId("diagnostics-others")).not.toContainText("Dream Machine");
-  await expect(page.getByTestId("diagnostics-requests")).toBeVisible();
-  await page.getByTestId("diagnostics-check").click();
-  await expect(page.getByTestId("diagnostics-check")).toHaveText("Check now");
 });
 
 /** Opens a group's Edit sheet from its page header. */

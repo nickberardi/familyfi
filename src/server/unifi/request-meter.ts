@@ -47,29 +47,24 @@ export function recordUnifiRequest(method: string, path: string, ms: number, ok:
 
 export function unifiRequestLoad(now = Date.now()): UnifiRequestLoad {
   prune(now);
-  const byEndpoint = new Map<string, UnifiEndpointLoad & { totalMs: number }>();
+  const byEndpoint = new Map<string, { endpoint: string; count: number; totalMs: number }>();
   for (const sample of meter.samples) {
     const entry = byEndpoint.get(sample.endpoint) ?? {
       endpoint: sample.endpoint,
       count: 0,
-      errors: 0,
-      averageMs: 0,
-      maxMs: 0,
       totalMs: 0,
     };
     entry.count += 1;
-    if (!sample.ok) entry.errors += 1;
     entry.totalMs += sample.ms;
-    entry.maxMs = Math.max(entry.maxMs, Math.round(sample.ms));
     byEndpoint.set(sample.endpoint, entry);
   }
-  const endpoints = [...byEndpoint.values()]
+  const endpoints: UnifiEndpointLoad[] = [...byEndpoint.values()]
     .map(({ totalMs, ...entry }) => ({ ...entry, averageMs: Math.round(totalMs / entry.count) }))
     .sort((a, b) => b.count - a.count || a.endpoint.localeCompare(b.endpoint));
   return {
     windowSec: REQUEST_WINDOW_MS / 1000,
     total: meter.samples.length,
-    errors: endpoints.reduce((sum, entry) => sum + entry.errors, 0),
+    errors: meter.samples.filter((sample) => !sample.ok).length,
     endpoints,
   };
 }

@@ -10,7 +10,7 @@ Work from the repository root. [AGENTS.md](../../../AGENTS.md) holds the Operato
 ## Before opening it
 
 1. Run the checks the [validate-change skill](../validate-change/SKILL.md) selects, and keep the commands and results for the description.
-2. Spawn the `reviewer` subagent with the plan, issue or request the change was built from, and the checks you ran with their results. Add `design-reviewer` when the change touches UI, `db-reviewer` when it touches `prisma/`, and `api-reviewer` when it touches `openapi/` or `src/app/api/` (AGENTS.md, Pull requests).
+2. Spawn the `reviewer` subagent with the plan, issue or request the change was built from, and the checks you ran with their results. Add `design-reviewer` when the change touches UI (`src/ui`, `src/components`, a page or layout under `src/app`, `globals.css`, `public/brand`, or copy in `src/lib`), `db-reviewer` when it touches `prisma/`, and `api-reviewer` when it touches `openapi/` or `src/app/api/`.
 3. Check each blocking finding against the code. Fix the ones that hold and answer a wrong one with the evidence, then have a fresh reviewer check the fixes, given the findings and the commit the first one reviewed. Stop after two rounds and bring what is left to the operator. Settle `db-reviewer` and `api-reviewer` findings with that reviewer, and bring a conflict you can't settle to the operator.
 4. Push the branch. For a database or API change, show the operator the exact impact (each column, table, enum, endpoint, field or parameter added or removed) and open the pull request after they say yes. Open any other pull request now. A breaking API change goes up with the app pull requests that move off the old route (AGENTS.md, OpenAPI consumer coordination).
 

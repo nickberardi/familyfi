@@ -421,8 +421,6 @@
   "checkupFindingNotFound": "Remarque introuvable.",
   "checkupDismissed": "dismissed doit être true ou false.",
   "leftoverOfGroup": "un groupe",
-  "gatewayNotConnected": "Connecte d’abord une console UniFi.",
-  "gatewayNoAnswer": "Impossible de joindre la console UniFi.",
   "timezoneInvalid": "Utilise un nom de fuseau horaire IANA.",
   "setupStepNotSkipped": "Tu ne peux pas passer cette étape de la configuration.",
   "updateNoToken": "Pour installer, il faut Watchtower, l’outil de mise à jour, à côté de FamilyFi, et cette installation n’a pas de jeton pour lui.",

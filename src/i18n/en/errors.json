@@ -448,8 +448,6 @@
   "checkupDismissed": "dismissed must be true or false.",
   "checkupPolicyIds": "policyIds must list the policies to remove.",
   "leftoverOfGroup": "a group",
-  "gatewayNotConnected": "Connect a UniFi console first.",
-  "gatewayNoAnswer": "The UniFi console could not be reached.",
   "householdFields": "timezone, displayName, quarantineEnforced, alertsRelay, routeLookup, askTimeoutMinutes, askWaitMinutes, askAheadMinutes, area, familyfiComputer or skipSetupStep is required.",
   "timezoneInvalid": "Use an IANA time zone name.",
   "setupStepNotSkipped": "That setup step can't be skipped.",
