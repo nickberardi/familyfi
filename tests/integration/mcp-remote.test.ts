@@ -19,8 +19,8 @@ import { GET as resourceMetadata } from "@/app/.well-known/oauth-protected-resou
 import { GET as serverMetadata } from "@/app/.well-known/oauth-authorization-server/api/v1/oauth/route";
 import { MAX_BODY_BYTES } from "@/server/http";
 import { FILES } from "@/i18n/tables";
+import { ENGLISH } from "@/i18n/english";
 import { say } from "@/i18n/message";
-import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { prisma } from "@/server/db";
 import { tunnelHeaders } from "@/server/tunnel/phone-gateway";
 import { request, type SessionAuth } from "../helpers/http";
@@ -229,7 +229,7 @@ describe("FamilyFi's MCP address", () => {
 
     const answer = await callTool(token, "get_change", { changeId: id }, { "accept-language": "de" });
     expect(answer.isError, answer.text).toBe(false);
-    expect(answer.text).toContain(SYNC_FAILURE.keyRejected);
+    expect(answer.text).toContain(ENGLISH.t("errors.gatewayKeyRejected"));
     expect(answer.text).not.toMatch(/errors\.gatewayKeyRejected|DE key/);
   });
 

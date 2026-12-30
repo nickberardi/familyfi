@@ -4,7 +4,6 @@ import { ENGLISH } from "@/i18n/english";
 import errors from "@/i18n/en/errors.json";
 import rules from "@/i18n/en/rules.json";
 import { say } from "@/i18n/message";
-import { SYNC_FAILURE } from "@/lib/sync-copy";
 import { syncFailureCode } from "@/server/unifi/explain";
 
 const entries: Record<string, string> = errors;
@@ -110,21 +109,18 @@ describe("saved errors", () => {
     expect(valuesOf(text!)).toEqual([]);
   });
 
-  it("says a failed sync in the English an app knows it by when no `failure` is sent", () => {
-    const sentences = {
-      untrusted_certificate: [say("errors.gatewayUntrusted"), SYNC_FAILURE.untrustedCertificate],
-      unreachable: [say("errors.gatewayUnreachable"), SYNC_FAILURE.unreachable],
-      cloud_unreachable: [say("errors.gatewayCloudUnreachable"), SYNC_FAILURE.cloudUnreachable],
-      gateway_error: [say("errors.gatewayProblem"), SYNC_FAILURE.gatewayError],
-      timed_out: [say("errors.gatewayTimedOut"), SYNC_FAILURE.timedOut],
-      key_rejected: [say("errors.gatewayKeyRejected"), SYNC_FAILURE.keyRejected],
-    } as const;
-    for (const [code, [message, sentence]] of Object.entries(sentences)) {
-      expect((ENGLISH.t as (key: string) => string)(message.key)).toBe(sentence);
-      expect(syncFailureCode(message)).toBe(code);
-      // The sentence itself is one an earlier version saved: the app reads that.
-      expect(syncFailureCode(sentence)).toBeUndefined();
-    }
+  it("names a failed sync's failure from its saved message", () => {
+    const failures = {
+      untrusted_certificate: say("errors.gatewayUntrusted"),
+      unreachable: say("errors.gatewayUnreachable"),
+      cloud_unreachable: say("errors.gatewayCloudUnreachable"),
+      gateway_error: say("errors.gatewayProblem"),
+      timed_out: say("errors.gatewayTimedOut"),
+      key_rejected: say("errors.gatewayKeyRejected"),
+    };
+    for (const [code, message] of Object.entries(failures)) expect(syncFailureCode(message)).toBe(code);
+    // One an earlier version saved as a sentence.
+    expect(syncFailureCode(ENGLISH.t("errors.gatewayTimedOut"))).toBeUndefined();
     expect(syncFailureCode(say("errors.syncNoExternalZone"))).toBeUndefined();
     expect(syncFailureCode(null)).toBeUndefined();
   });

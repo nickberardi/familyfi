@@ -11,7 +11,6 @@ import {
   syncFailed,
   syncLogRows,
   syncLogWhoLine,
-  SYNC_FAILURE,
   syncProblem,
   syncStats,
   syncStatusCard,
@@ -189,29 +188,22 @@ describe("sync copy", () => {
   });
 
   it("explains why sync stopped and what to do about it", () => {
-    const failed = (error: string | null) => sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "failed", error } });
+    const failed = (error: string, failure?: string) => sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "failed", error, ...(failure ? { failure } : {}) } });
     expect(syncProblem(sync(), ENGLISH)).toBeNull();
     expect(syncProblem(sync({ failingCount: 2 }), ENGLISH)).toBeNull();
     expect(syncProblem(null, ENGLISH)).toBeNull();
-    const timeout = "UniFi GET /v1/sites/s1/firewall/zones?offset=0&limit=200 timed out";
-    expect(syncProblem(failed(timeout), ENGLISH)).toMatchObject({ title: "UniFi isn't answering", detail: timeout });
-    expect(syncProblem(failed(timeout), ENGLISH)!.fix).toMatch(/every 30 seconds/);
-    expect(syncProblem(failed("UniFi GET /v1/sites failed with HTTP 401: Unauthorized"), ENGLISH)).toMatchObject({ title: "UniFi refused the API key" });
-    // The server's own words for a failed sync: the card tells which failure, and doesn't repeat them.
-    expect(syncProblem(failed(SYNC_FAILURE.keyRejected), ENGLISH)).toMatchObject({ title: "UniFi refused the API key", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.unreachable), ENGLISH)).toMatchObject({ title: "FamilyFi can't reach the gateway", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.untrustedCertificate), ENGLISH)).toMatchObject({ title: "FamilyFi doesn't trust the gateway", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.gatewayError), ENGLISH)).toMatchObject({ title: "UniFi ran into a problem", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.timedOut), ENGLISH)).toMatchObject({ title: "UniFi isn't answering", detail: null });
-    expect(syncProblem(failed(SYNC_FAILURE.cloudUnreachable), ENGLISH)).toMatchObject({ title: "FamilyFi can't reach the console", detail: null });
+    expect(syncProblem(failed("No answer.", "timed_out"), ENGLISH)!.fix).toMatch(/every 30 seconds/);
+    // UniFi's cloud knows no such console ID, which a new key wouldn't fix, so the server names no failure.
+    const unknownConsole = "UniFi GET /v1/sites failed with HTTP 403: host not found";
+    expect(syncProblem(failed(unknownConsole), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: unknownConsole });
     expect(syncProblem(failed("No External/WAN firewall zone was found."), ENGLISH)).toMatchObject({
       title: "Sync couldn't reach UniFi",
       detail: "No External/WAN firewall zone was found.",
     });
     // The connection is in error while the next sweep runs: the lost connection's error still explains it.
-    expect(syncProblem(sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "pending", error: timeout } }), ENGLISH)).toMatchObject({
+    expect(syncProblem(sync({ connectionStatus: "error", lastRun: { ...sync().lastRun!, status: "pending", error: "No answer.", failure: "timed_out" } }), ENGLISH)).toMatchObject({
       title: "UniFi isn't answering",
-      detail: timeout,
+      detail: null,
     });
     expect(syncProblem(sync({ connectionStatus: "error", lastRun: null }), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: null });
   });
@@ -229,10 +221,10 @@ describe("sync copy", () => {
     ]) {
       expect(syncProblem(failed(failure, german), ENGLISH), failure).toMatchObject({ title, detail: null });
     }
-    // Without one, only the English sentences are known.
+    // Without one, the general card, with the server's words beneath it.
     expect(syncProblem(failed(undefined, german), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: german });
-    // A later server's code gets the general card, with the server's words beneath it.
-    for (const later of ["quota_reached", "constructor"]) expect(syncProblem(failed(later, SYNC_FAILURE.timedOut), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: SYNC_FAILURE.timedOut });
+    // A later server's code too.
+    for (const later of ["quota_reached", "constructor"]) expect(syncProblem(failed(later, german), ENGLISH)).toMatchObject({ title: "Sync couldn't reach UniFi", detail: german });
   });
 
   it("says when sync needs attention, and counts groups waiting for a device", () => {

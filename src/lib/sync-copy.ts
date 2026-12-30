@@ -273,87 +273,41 @@ export function syncFailed(sync: Pick<SyncStatus, "lastRun" | "connectionStatus"
   return sync?.lastRun?.status === "failed" || sync?.connectionStatus === "error" || (sync?.failingCount ?? 0) > 0;
 }
 
-/**
- * Why a sync with the gateway failed, as a server that sends no `failure` says it, and any server for a
- * sync recorded before it did. Never reword one: it would no longer match.
- */
-export const SYNC_FAILURE = {
-  keyRejected:
-    "UniFi stopped accepting FamilyFi’s API key. Create a new one in UniFi Network under Settings › Control Plane › Integrations, then paste it in FamilyFi’s web Settings, under Gateway.", // not shown: a server's sentence to match
-  untrustedCertificate: "FamilyFi doesn’t trust your gateway’s certificate. Turn on Allow self-signed TLS in FamilyFi’s web Settings, under Gateway.", // not shown: a server's sentence to match
-  unreachable: "FamilyFi can’t reach your gateway. Check that it’s on, and that the computer running FamilyFi is on your home network.", // not shown: a server's sentence to match
-  timedOut: "Your gateway didn’t answer FamilyFi in time. Check that it’s on and not overloaded.", // not shown: a server's sentence to match
-  cloudUnreachable:
-    "FamilyFi can’t reach your console through UniFi’s cloud. Check that the console and the computer running FamilyFi are online.", // not shown: a server's sentence to match
-  gatewayError: "UniFi Network on your gateway ran into a problem during a sync. FamilyFi tries again on the next sync.", // not shown: a server's sentence to match
-} as const;
-
 export type SyncProblem = { title: string; message: string; detail: string | null; fix: string };
 
 /**
  * Why sync stopped, in words a parent can act on, when FamilyFi could not finish talking to the
  * gateway: the last sweep failed, or the gateway connection is in error. Write failures on single
- * policies are the Failing tile's and the log's, not this. `detail` is the run's error when it adds
- * something the card doesn't already say: a reason the server words as one of `SYNC_FAILURE`'s is
- * told by the card itself, and an older server's raw UniFi error is shown as it came.
+ * policies are the Failing tile's and the log's, not this. `detail` is the run's error when the server
+ * names no `failure` the card has words for.
  */
 export function syncProblem(sync: Pick<SyncStatus, "lastRun" | "connectionStatus"> | null | undefined, { t }: Words): SyncProblem | null {
   const run = sync?.lastRun;
   const sweepFailed = run?.status === "failed";
   if (!sweepFailed && sync?.connectionStatus !== "error") return null;
   const error = run?.error ?? null;
-  const failure = run && error ? syncFailureOf(run.failure, error) : null;
-  // A reason the server already put in plain words is the card's to tell, not repeated beneath it.
-  const plain = failure && (run?.failure !== undefined || SYNC_FAILURE[failure] === error);
-  const detail = plain ? null : error;
-  const says = failure ? PROBLEM[failure] : { title: "settings.syncOtherTitle", body: "settings.syncOtherBody", fix: "settings.syncOtherFix", retries: true } as const;
+  const known = run?.failure !== undefined && Object.hasOwn(PROBLEM, run.failure) ? PROBLEM[run.failure as SyncFailureCode] : null;
+  const says = known ?? ({ title: "settings.syncOtherTitle", body: "settings.syncOtherBody", fix: "settings.syncOtherFix", retries: true } as const);
   return {
     title: t(says.title),
     message: error ? `${t(says.body)} ${t("settings.syncRulesKeep")}` : t("settings.syncNotReached"),
-    detail,
+    detail: known ? null : error,
     fix: says.retries ? `${t("settings.syncTriesAgain")} ${t(says.fix)}` : t(says.fix),
   };
 }
 
-type SyncFailure = keyof typeof SYNC_FAILURE;
-
-/** What the card says for each failure; `retries` where waiting may be enough. */
-const PROBLEM: Record<SyncFailure, { title: PlainKey; body: PlainKey; fix: PlainKey; retries: boolean }> = {
-  untrustedCertificate: { title: "settings.syncUntrustedTitle", body: "settings.syncUntrustedBody", fix: "settings.syncUntrustedFix", retries: false },
-  unreachable: { title: "settings.syncUnreachableTitle", body: "settings.syncUnreachableBody", fix: "settings.syncUnreachableFix", retries: true },
-  cloudUnreachable: { title: "settings.syncCloudTitle", body: "settings.syncCloudBody", fix: "settings.syncCloudFix", retries: true },
-  gatewayError: { title: "settings.syncGatewayTitle", body: "settings.syncGatewayBody", fix: "settings.syncGatewayFix", retries: true },
-  timedOut: { title: "settings.syncTimedOutTitle", body: "settings.syncTimedOutBody", fix: "settings.syncTimedOutFix", retries: true },
-  keyRejected: { title: "settings.syncKeyTitle", body: "settings.syncKeyBody", fix: "settings.syncKeyFix", retries: false },
-};
-
 /** `SyncStatus.lastRun.failure`. A server may add more. */
 export type SyncFailureCode = "untrusted_certificate" | "unreachable" | "cloud_unreachable" | "gateway_error" | "timed_out" | "key_rejected";
 
-const FAILURES = {
-  untrusted_certificate: "untrustedCertificate",
-  unreachable: "unreachable",
-  cloud_unreachable: "cloudUnreachable",
-  gateway_error: "gatewayError",
-  timed_out: "timedOut",
-  key_rejected: "keyRejected",
-} as const satisfies Record<SyncFailureCode, SyncFailure>;
-
-const isFailureCode = (code: string): code is SyncFailureCode => Object.hasOwn(FAILURES, code);
-
-/**
- * Which failure a run's error is, or null for one the card has no words of its own for. The server says
- * in `failure`; only when it leaves that out are its English sentences read, and an older server's raw
- * UniFi error known by its ending or its status.
- */
-function syncFailureOf(code: string | undefined, error: string): SyncFailure | null {
-  if (code !== undefined) return isFailureCode(code) ? FAILURES[code] : null;
-  const known = (Object.keys(SYNC_FAILURE) as SyncFailure[]).find((failure) => SYNC_FAILURE[failure] === error);
-  if (known) return known;
-  if (/\btimed out$/.test(error)) return "timedOut";
-  if (/HTTP 40[13]\b/.test(error)) return "keyRejected";
-  return null;
-}
+/** What the card says for each failure; `retries` where waiting may be enough. */
+const PROBLEM: Record<SyncFailureCode, { title: PlainKey; body: PlainKey; fix: PlainKey; retries: boolean }> = {
+  untrusted_certificate: { title: "settings.syncUntrustedTitle", body: "settings.syncUntrustedBody", fix: "settings.syncUntrustedFix", retries: false },
+  unreachable: { title: "settings.syncUnreachableTitle", body: "settings.syncUnreachableBody", fix: "settings.syncUnreachableFix", retries: true },
+  cloud_unreachable: { title: "settings.syncCloudTitle", body: "settings.syncCloudBody", fix: "settings.syncCloudFix", retries: true },
+  gateway_error: { title: "settings.syncGatewayTitle", body: "settings.syncGatewayBody", fix: "settings.syncGatewayFix", retries: true },
+  timed_out: { title: "settings.syncTimedOutTitle", body: "settings.syncTimedOutBody", fix: "settings.syncTimedOutFix", retries: true },
+  key_rejected: { title: "settings.syncKeyTitle", body: "settings.syncKeyBody", fix: "settings.syncKeyFix", retries: false },
+};
 
 /** How many family groups have rules that cannot be created until they have a device: the Family badge. */
 export function familyNeedsDevices(sync: Pick<SyncStatus, "issues"> | null | undefined): number {

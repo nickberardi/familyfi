@@ -52,7 +52,6 @@ import {
   requestFigure,
 } from "@/lib/settings-copy";
 import {
-  SYNC_FAILURE,
   SYNC_STATS,
   changeActionLabel,
   changeResultLabel,
@@ -262,7 +261,7 @@ const sync = (over: Partial<SyncStatus> = {}): SyncStatus => ({
   checkupProblems: 0,
   ...over,
 });
-const failedRun = (error: string | null) => sync({ connectionStatus: "error", failingCount: 2, lastRun: { ...sync().lastRun!, status: "failed", error } });
+const failedRun = (error: string | null, failure?: string) => sync({ connectionStatus: "error", failingCount: 2, lastRun: { ...sync().lastRun!, status: "failed", error, ...(failure ? { failure } : {}) } });
 const waiting = (...names: string[]) => names.map((groupName, index) => ({ kind: "no_members", groupId: `g${index}`, groupName, message: "" }));
 
 describe("Sync", () => {
@@ -272,13 +271,6 @@ describe("Sync", () => {
     expect(attention(ODD[0])).toMatchObject({ title: `${ODD[0]} needs devices`, message: `${ODD[0]} has no devices, so its rules can’t apply yet.` });
     expect(attention(ODD[0], "Ben")).toMatchObject({ title: `${ODD[0]} and Ben need devices`, message: `${ODD[0]} and Ben have no devices, so their rules can’t apply yet.` });
     expect(attention("Ann", "Ben", "Cy")).toMatchObject({ title: "Ann and Ben and Cy need devices" });
-  });
-
-  it("knows which failure it is from the server's sentence, whatever language the card is in", () => {
-    const other = wordsWith({ syncKeyTitle: "Schlüssel abgelehnt", syncKeyFix: "Neuen Schlüssel anlegen." });
-    expect(syncProblem(failedRun(SYNC_FAILURE.keyRejected), other)).toMatchObject({ title: "Schlüssel abgelehnt", detail: null, fix: "Neuen Schlüssel anlegen." });
-    const raw = "UniFi GET /v1/sites failed with HTTP 403: Forbidden";
-    expect(syncProblem(failedRun(raw), other)).toMatchObject({ title: "Schlüssel abgelehnt", detail: raw });
   });
 
   it("keeps each tile's test ID when its label changes", () => {
@@ -478,7 +470,7 @@ describe("the settings area's text", () => {
       [failedRun(null), sync({ failingCount: 1 }), sync({ connectionStatus: "error", lastRun: null })].map((each) => syncLogRows(each, NY, words).map((row) => [row.action, row.detail, row.result])),
       syncLogRows(sync({ failingCount: 1, lastRun: null }), NY, words)[0]!.when,
       syncLogWhoLine({ who: "Sam", whoDevice: null }, words),
-      [null, "Something else", ...Object.values(SYNC_FAILURE)].map((error) => ({ ...syncProblem(failedRun(error), words), detail: "" })),
+      [failedRun(null), failedRun("Something else"), ...["untrusted_certificate", "unreachable", "cloud_unreachable", "gateway_error", "timed_out", "key_rejected"].map((failure) => failedRun("Something else", failure))].map((run) => ({ ...syncProblem(run, words), detail: "" })),
       [sync({ connectionStatus: "unconfigured" }), sync(), sync({ revision: 5 }), sync({ lastRun: { ...sync().lastRun!, status: "partial" } }), failedRun(null)].map((each) => {
         const card = syncStatusCard(each, undefined, words);
         return [card.title, card.message, card.reconcile, card.settings?.label];
