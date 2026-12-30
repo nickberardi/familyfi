@@ -16,6 +16,12 @@ jobs:
   mutation:
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-24.04' }}
     timeout-minutes: 240
+    # One part at a time, so a weekly report never holds more than one runner (tests/stryker.config.mjs).
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [pass, policies, plan, ownership]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,10 +58,12 @@ jobs:
       # Stryker against the harness's own PostgreSQL, then the score and survivors in the job summary.
       - if: steps.changed.outputs.run == 'true'
         run: scripts/test.py check mutation
+        env:
+          MUTATION_PART: ${{ matrix.part }}
       # The HTML report lists every surviving mutant with its line and the tests that ran.
       - if: steps.changed.outputs.run == 'true' && !cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.part }}
           path: reports/mutation/
           retention-days: 30

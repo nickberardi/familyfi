@@ -26,7 +26,7 @@ const score = (caught, missed) => (caught + missed ? `${((100 * caught) / (caugh
 const markdown = [
   "## Mutation testing",
   "",
-  `**${score(detected, undetected)}** of mutants caught (${detected} caught, ${undetected} not). Survivors are in the \`mutation-report\` artifact.`,
+  `**${score(detected, undetected)}** of mutants caught (${detected} caught, ${undetected} not). Survivors are in the HTML report.`,
   "",
   "| File | Score | Caught | Not caught |",
   "| --- | --- | --- | --- |",
