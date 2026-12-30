@@ -391,6 +391,34 @@ describe("switching to another gateway", () => {
     expect(await store.list("policy:")).toEqual([]);
   });
 
+  /** A firewall policy and a content filter on the old gateway, both on the filter plugin's record. */
+  async function pluginPolicies() {
+    const scope = ownershipScope(await household());
+    const siteId = (await household()).unifiSiteId!;
+    const gateway = getSharedDevMockClient();
+    const store = pluginStore({ plugin: UNIFI_PLUGIN, scope: unifiScope(scope.connectionIdentity, siteId) });
+    const firewall = await gateway.createPolicy(siteId, blockPolicy("Video"));
+    await store.set("policy:rule:r1:always|zone", { ruleId: "r1", externalId: firewall.id, fingerprint: "test", observed: "test", error: null, drift: null, driftSeenAt: null });
+    await store.set("object:rule:r1:0", { ruleId: "r1", externalId: "gone", fingerprint: "test", error: null });
+    return { gateway, siteId, store, firewall };
+  }
+
+  it("removes the filter plugin's firewall policies from an old gateway that has no content filtering any more", async () => {
+    const { gateway, siteId, store, firewall } = await pluginPolicies();
+    vi.spyOn(gateway, "listContentFilters").mockRejectedValue(new UnifiHttpError(404, "GET", "/content-filtering", "Not found"));
+    await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: "https://10.0.0.2/proxy/network/integration" });
+    expect((await gateway.listPolicies(siteId)).map((policy) => policy.id)).not.toContain(firewall.id);
+    expect(await store.list("")).toEqual([]);
+  });
+
+  it("doesn't switch while the old gateway refuses to delete a filter plugin's policy", async () => {
+    const { gateway, store } = await pluginPolicies();
+    vi.spyOn(gateway, "deletePolicy").mockRejectedValue(new UnifiHttpError(503, "DELETE", "/firewall/policies", "Unavailable"));
+    await expect(saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: "https://10.0.0.2/proxy/network/integration" })).rejects.toThrow();
+    expect((await household()).unifiBaseUrl).toBe(DEV_MOCK_BASE_URL);
+    expect(await store.list("policy:")).toHaveLength(1);
+  });
+
   it("forgets the old console's map location when the gateway changes, and keeps it when the same one is saved again", async () => {
     const place = { consoleLatitude: 38.9, consoleLongitude: -77.04, consoleRadiusMeters: 200, consoleTimezone: "America/Chicago" };
     await prisma().household.update({ where: { id: "default" }, data: place });

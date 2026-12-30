@@ -9,12 +9,13 @@ import { prisma } from "../../db";
 import { currentHouseholdId } from "../../household-context";
 import { MessageError } from "../../message-error";
 import { clearPluginScope, pluginScopes, pluginStore } from "../../plugin-values";
+import { UnifiHttpError } from "../../unifi/errors";
 import type { FirewallPolicyWrite } from "../../unifi/types";
 import { CYBERSECURE_PLUGIN, CYBERSECURE_SPEC } from "./cybersecure";
 import type { FilterItem, FilterPlugin, FilterPluginOffer, FilterValue, Rule, RulePolicyProblem } from "./plugin";
 import { UNIFI_PLUGIN, UNIFI_SPEC } from "./unifi";
 import { gatewayItem, gatewayProblems, GatewayFilterPlugin, gatewayScope, type GatewaySpec, type UnifiCatalog, type UnifiFilterClient, type UnifiFilterObject } from "./unifi-content";
-import { POLICY_PREFIX, type UnifiPolicyObject, type UnifiSite } from "./unifi-firewall";
+import { keepFirewallPolicies, POLICY_PREFIX, type UnifiPolicyObject, type UnifiSite } from "./unifi-firewall";
 
 export type { UnifiSite as FilterSite } from "./unifi-firewall";
 
@@ -158,9 +159,37 @@ export async function contentFilterClaims(connectionIdentity: string, siteId: st
  * by a create whose answer never came included. Throws when the gateway refuses.
  */
 export async function removeFilterObjects(input: { client: UnifiFilterClient; connectionIdentity: string; siteId: string; stillHeld: () => void }): Promise<void> {
-  // With no rules nothing is planned, so the site's facts are never read.
-  const site: UnifiSite = { destinationZoneId: "", zoneNames: {}, devices: [], networks: [], networkScope: { manageAllNetworks: true, managedNetworkIds: [] }, categoryWebsites: {}, familyfiMac: null };
-  await filterPlugin({ ...input, name: await activeFilterPluginName(), site }).sync([]);
+  const { client, connectionIdentity, siteId, stillHeld } = input;
+  const name = await activeFilterPluginName();
+  // First, and on its own, so trouble with content filtering never leaves the firewall policies there.
+  const { failures } = await keepFirewallPolicies({
+    client,
+    siteId,
+    stillHeld,
+    store: pluginStore({ plugin: name, scope: gatewayScope(connectionIdentity, siteId) }),
+    // With no rules nothing is planned, so the site's facts are never used.
+    site: { destinationZoneId: "", zoneNames: {}, devices: [], networks: [], networkScope: { manageAllNetworks: true, managedNetworkIds: [] }, categoryWebsites: {}, familyfiMac: null },
+    rules: [],
+    refusedRuleIds: new Set(),
+    write: true,
+  });
+  if (failures.length > 0) throw new MessageError(failures[0].error);
+  await filterPlugin({
+    name,
+    connectionIdentity,
+    siteId,
+    stillHeld,
+    // A console without content filtering holds none of its policies.
+    client: Object.create(client, {
+      listContentFilters: {
+        value: (site: string) =>
+          client.listContentFilters(site).catch((error: unknown) => {
+            if (error instanceof UnifiHttpError && error.status === 404) return [];
+            throw error;
+          }),
+      },
+    }) as UnifiFilterClient,
+  }).sync([]);
 }
 
 /** Removes every row the household's plugin keeps for a console, in every site, and returns the firewall policy ids they recorded. */

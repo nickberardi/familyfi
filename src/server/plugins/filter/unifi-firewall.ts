@@ -245,12 +245,14 @@ export async function keepFirewallPolicies(input: {
   };
 
   const taken = new Set<string>();
+  /** A pass that stopped while taking a policy back leaves its id on the late record too: the other record is the one that counts. */
+  const heldElsewhere = (rowKey: string, id: string) => stored.some((other) => other.key !== rowKey && other.value.externalId === id);
   /** The first of a policy's late records whose create did make a policy. */
   const takeLate = (key: string): { rowKey: string; object: UnifiPolicyObject; id: string } | undefined => {
     for (const row of stored) {
       if (!row.key.startsWith(`${POLICY_PREFIX}${key}${LATE_SUFFIX}`) || !row.value.pending) continue;
       const id = row.value.externalId ?? lostCreate(row.value)?.id;
-      if (!id || !onGateway.has(id)) continue;
+      if (!id || !onGateway.has(id) || heldElsewhere(row.key, id)) continue;
       taken.add(row.key);
       return { rowKey: row.key, object: row.value, id };
     }
@@ -365,8 +367,9 @@ export async function keepFirewallPolicies(input: {
     let object = row.value;
     const id = object.externalId ?? lostCreate(object)?.id ?? null;
     const late = key.includes(LATE_SUFFIX);
-    // Waited for long enough, whatever its rule's state: that create made nothing.
-    if (late && !id && Date.now() - row.updatedAt.getTime() >= LOST_CREATE_GRACE_MS) {
+    // Waited for long enough, whatever its rule's state: that create made nothing. Or its policy is
+    // on another record, so only this one goes.
+    if (late && (id ? heldElsewhere(row.key, id) : Date.now() - row.updatedAt.getTime() >= LOST_CREATE_GRACE_MS)) {
       if (write) await store.remove(row.key);
       continue;
     }

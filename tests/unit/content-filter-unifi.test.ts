@@ -253,6 +253,23 @@ describe("UniFi filter plugin", () => {
       expect(await fixture.store.get("object:a:0")).toMatchObject({ externalId: late, error: null });
     });
 
+    it("is never deleted by its old record when the pass that took it back stopped before removing that", async () => {
+      const fixture = makeFixture();
+      const finish = slowThenRefused(fixture.client);
+      await fixture.plugin.sync(set);
+      await fixture.plugin.sync(set);
+      await finish();
+      // Its delete was refused, so the late record holds its id.
+      fixture.failNextWrite();
+      await expect(fixture.plugin.sync([])).rejects.toThrow();
+      vi.spyOn(fixture.store, "remove").mockRejectedValueOnce(new Error("connection terminated"));
+      await expect(fixture.plugin.sync(set)).rejects.toThrow("connection terminated");
+      expect((await keys(fixture)).length).toBeGreaterThan(1);
+      await fixture.plugin.sync(set);
+      expect(ids(fixture)).toHaveLength(1);
+      expect(await keys(fixture)).toEqual(["object:a:0"]);
+    });
+
     it("stays while its rule is refused, and never carries the refusal", async () => {
       const fixture = makeFixture();
       const finish = slowThenRefused(fixture.client);
