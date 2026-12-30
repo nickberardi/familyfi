@@ -17,7 +17,7 @@ import { macRegistrants } from "./mac-vendor";
 import { loadNetworkClientIds, loadNetworkDetails } from "./unifi/networks";
 import { clientForHousehold, connectionIdentity, ownershipScope } from "./unifi/connection";
 import { expireDeleteConfirmations, withPolicyOwnership } from "./unifi/policy-ownership";
-import { reclaims, settleLostCreates } from "./unifi/lost-creates";
+import { LOST_CREATE_GRACE_MS, reclaims, settleLostCreates, unrecordedCreates } from "./unifi/lost-creates";
 import { gatewayDrift } from "./unifi/drift";
 import { UnifiHttpError } from "./unifi/errors";
 import { policyFingerprint } from "./unifi/fingerprint";
@@ -51,9 +51,6 @@ let lockRenewMs = 8_000;
 const SYNC_HISTORY_MS = 7 * 24 * 60 * 60 * 1000;
 /** How long an unassigned device may go unseen before a pass forgets it. */
 const UNASSIGNED_DEVICE_MS = 24 * 60 * 60 * 1000;
-// A create whose answer was lost has had its policy listed by then if it made one; a gateway that
-// keeps answering 5xx would otherwise leave a pending row every pass for a week.
-const LOST_CREATE_GRACE_MS = 10 * 60 * 1000;
 
 /**
  * One background queue per process. The route handlers and instrumentation are bundled as
@@ -318,10 +315,15 @@ async function tick(owner: string): Promise<boolean> {
     // stands for nothing: this pass can never delete a policy on its strength.
     await expireDeleteConfirmations();
     // Before planning, so a policy a lost create made is claimed and the orphan sweep removes it.
-    // Policies lost creates made: one this pass would create again is taken back instead.
-    const adopted = await settleLostCreates({ connectionIdentity: identity, siteId }, gatewayPolicies, {
+    await settleLostCreates({ connectionIdentity: identity, siteId }, gatewayPolicies, {
       abandonBefore: new Date(now.getTime() - LOST_CREATE_GRACE_MS),
     });
+    // Policies FamilyFi made and never recorded, by a lost create or a pass that stopped before it
+    // could: one this pass would create again is taken back instead.
+    const adopted = await unrecordedCreates({ connectionIdentity: identity, siteId }, gatewayPolicies);
+    // Policies made or taken back by this pass. One whose record failed to save is still wanted, so
+    // the orphan sweep leaves them all, and the next pass takes it back.
+    const fresh = new Set<string>();
     const [siteDevices, networkClientIds] = await Promise.all([siteDevicesRead, loadNetworkClientIds(client, siteId, networks)]);
     let accessPoints: Map<string, string> | null = null;
     if ("devices" in siteDevices) accessPoints = new Map(siteDevices.devices.map((device) => [device.id, device.name]));
@@ -491,7 +493,7 @@ async function tick(owner: string): Promise<boolean> {
           plannedKey(row.ownerScope, row.groupId, row.zoneId) === planned.key && row.connectionIdentity === identity,
       );
       try {
-        await applyDesiredPolicy(client, siteId, identity, revision, planned, write, fingerprint, existing, onGateway, gatewayCopies, adopted);
+        await applyDesiredPolicy(client, siteId, identity, revision, planned, write, fingerprint, existing, onGateway, gatewayCopies, adopted, fresh);
       } catch (error) {
         failed += 1;
         noteFailure(error);
@@ -638,8 +640,10 @@ async function tick(owner: string): Promise<boolean> {
         (row) => plannedRuleKey(row.ruleId, row.windowKey, row.zoneId) === planned.key && row.connectionIdentity === identity,
       );
       try {
-        await applyDesiredRulePolicy(client, siteId, identity, revision, planned, write, fingerprint, existing, onGateway, gatewayCopies, adopted);
+        await applyDesiredRulePolicy(client, siteId, identity, revision, planned, write, fingerprint, existing, onGateway, gatewayCopies, adopted, fresh);
       } catch (error) {
+        // Deleted while the gateway answered: nothing failed, and the next pass removes its policy.
+        if (!(await prisma().rule.count({ where: { id: planned.ruleId } }))) continue;
         failed += 1;
         noteFailure(error);
         if (existing) {
@@ -675,18 +679,19 @@ async function tick(owner: string): Promise<boolean> {
         !policyNamesMac(gatewayCopies.get(row.unifiPolicyId ?? ""), familyfiComputer) &&
         !blocksAnother(row)
       ) continue;
+      // Its rule may be deleted meanwhile, and its record with it, so a record already gone is fine.
       if (!row.unifiPolicyId) {
-        await prisma().rulePolicy.delete({ where: { id: row.id } });
+        await prisma().rulePolicy.deleteMany({ where: { id: row.id } });
         continue;
       }
       try {
         // D3: only delete the recorded unifiPolicyId — never adopt by name prefix.
         await deleteFromGateway(client, siteId, row.unifiPolicyId, onGateway);
-        await prisma().rulePolicy.delete({ where: { id: row.id } });
+        await prisma().rulePolicy.deleteMany({ where: { id: row.id } });
       } catch (error) {
         failed += 1;
         noteFailure(error);
-        await prisma().rulePolicy.update({
+        await prisma().rulePolicy.updateMany({
           where: { id: row.id },
           data: { lastError: lastError() },
         });
@@ -708,6 +713,7 @@ async function tick(owner: string): Promise<boolean> {
         connectionIdentity: identity,
         siteId,
         explain: (error) => syncErrorText(error, cloud),
+        stillHeld,
         site: {
           destinationZoneId: external.id,
           zoneNames: Object.fromEntries(zones.map((zone) => [zone.id, zone.name])),
@@ -735,6 +741,7 @@ async function tick(owner: string): Promise<boolean> {
         errors.push(outcome.error);
       }
     } catch (error) {
+      stillHeld();
       failed += 1;
       noteFailure(error);
     }
@@ -756,7 +763,7 @@ async function tick(owner: string): Promise<boolean> {
       }
     }
 
-    const orphanErrors = await removeOrphanedPolicies(client, siteId, identity, onGateway, stillHeld);
+    const orphanErrors = await removeOrphanedPolicies(client, siteId, identity, onGateway, fresh, stillHeld);
     failed += orphanErrors.length;
     for (const error of orphanErrors) noteFailure(error);
 
@@ -876,6 +883,19 @@ function consoleDrift(
   return { gatewayDrift: changes as Prisma.InputJsonValue, driftSeenAt: repeat ? existing.driftSeenAt! : now };
 }
 
+/** Whether the gateway's copy of a policy no longer carries `write`. */
+function differs(copy: FirewallPolicy | undefined, write: FirewallPolicyWrite): boolean {
+  return copy !== undefined && gatewayDrift(copy, write).length > 0;
+}
+
+/**
+ * Recorded before a policy is changed on the gateway: what it holds is unknown until the answer
+ * comes, so a pass that stops in between never takes FamilyFi's own write for the console's.
+ */
+function changing(existing: { desiredFingerprint: string } | undefined, fingerprint: string, revision: number) {
+  return { desiredFingerprint: fingerprint, desiredRevision: revision, observedFingerprint: null, ...driftCleared(existing, fingerprint) };
+}
+
 /** How soon the same console change seen again counts as the gateway's own doing, not a person's. */
 const DRIFT_REPEAT_MS = 10 * 60_000;
 
@@ -906,6 +926,7 @@ async function applyDesiredPolicy(
   onGateway: Set<string>,
   gatewayCopies: Map<string, FirewallPolicy>,
   adopted: FirewallPolicy[],
+  fresh: Set<string>,
 ) {
   const scope = planned.ownerScope === "group" ? PolicyOwnerScope.group : PolicyOwnerScope.quarantine;
   const appPolicyId = existing?.id;
@@ -920,9 +941,11 @@ async function applyDesiredPolicy(
     !existing.lastError
   ) {
     const drift = consoleDrift(existing, gatewayCopies.get(unifiPolicyId), write, fingerprint);
-    if (!drift) {
+    // A pass may have stopped before this write reached the gateway: only the gateway's copy says.
+    const unconfirmed = existing.observedFingerprint !== fingerprint;
+    if (!drift && !(unconfirmed && differs(gatewayCopies.get(unifiPolicyId), write))) {
       // Recorded once when it was last confirmed, not rewritten every pass.
-      if (existing.observedFingerprint !== fingerprint) {
+      if (unconfirmed) {
         await prisma().appPolicy.update({
           where: { id: existing.id },
           data: { desiredRevision: revision, observedFingerprint: fingerprint },
@@ -931,11 +954,12 @@ async function applyDesiredPolicy(
       return;
     }
     // Changed on the console: say what changed, then put FamilyFi's version back below.
-    await prisma().appPolicy.update({ where: { id: existing.id }, data: drift });
+    if (drift) await prisma().appPolicy.update({ where: { id: existing.id }, data: drift });
   }
   if (unifiPolicyId && onGateway.has(unifiPolicyId)) {
     try {
       const current = await client.getPolicy(siteId, unifiPolicyId);
+      if (existing) await prisma().appPolicy.update({ where: { id: existing.id }, data: changing(existing, fingerprint, revision) });
       const updated = await client.updatePolicy(siteId, unifiPolicyId, toPolicyUpdate(current, { ...write, schedule: write.schedule ?? null }));
       const observed = {
         unifiPolicyId: updated.id,
@@ -967,7 +991,7 @@ async function applyDesiredPolicy(
     }
   }
 
-  const created = await createOwnedPolicy(client, siteId, identity, write, fingerprint, onGateway, adopted);
+  const created = await createOwnedPolicy(client, siteId, identity, write, fingerprint, onGateway, adopted, fresh);
   if (appPolicyId) {
     await prisma().appPolicy.update({
       where: { id: appPolicyId },
@@ -1023,6 +1047,7 @@ async function applyDesiredRulePolicy(
   onGateway: Set<string>,
   gatewayCopies: Map<string, FirewallPolicy>,
   adopted: FirewallPolicy[],
+  fresh: Set<string>,
 ) {
   const unifiPolicyId = existing?.unifiPolicyId;
   // Unchanged and still on the gateway: nothing to write. A policy removed on the console
@@ -1035,9 +1060,11 @@ async function applyDesiredRulePolicy(
     !existing.lastError
   ) {
     const drift = consoleDrift(existing, gatewayCopies.get(unifiPolicyId), write, fingerprint);
-    if (!drift) {
+    // A pass may have stopped before this write reached the gateway: only the gateway's copy says.
+    const unconfirmed = existing.observedFingerprint !== fingerprint;
+    if (!drift && !(unconfirmed && differs(gatewayCopies.get(unifiPolicyId), write))) {
       // Recorded once when it was last confirmed, not rewritten every pass.
-      if (existing.observedFingerprint !== fingerprint) {
+      if (unconfirmed) {
         await prisma().rulePolicy.update({
           where: { id: existing.id },
           data: { desiredRevision: revision, observedFingerprint: fingerprint },
@@ -1046,12 +1073,13 @@ async function applyDesiredRulePolicy(
       return;
     }
     // Changed on the console: say what changed, then put FamilyFi's version back below.
-    await prisma().rulePolicy.update({ where: { id: existing.id }, data: drift });
+    if (drift) await prisma().rulePolicy.update({ where: { id: existing.id }, data: drift });
   }
   if (unifiPolicyId && onGateway.has(unifiPolicyId)) {
     try {
       // D3: update only the recorded id — never search/adopt by FamilyFi name prefix.
       const current = await client.getPolicy(siteId, unifiPolicyId);
+      if (existing) await prisma().rulePolicy.update({ where: { id: existing.id }, data: changing(existing, fingerprint, revision) });
       const updated = await client.updatePolicy(
         siteId,
         unifiPolicyId,
@@ -1087,7 +1115,7 @@ async function applyDesiredRulePolicy(
     }
   }
 
-  const created = await createOwnedPolicy(client, siteId, identity, write, fingerprint, onGateway, adopted);
+  const created = await createOwnedPolicy(client, siteId, identity, write, fingerprint, onGateway, adopted, fresh);
   if (existing) {
     await prisma().rulePolicy.update({
       where: { id: existing.id },
@@ -1133,11 +1161,15 @@ async function createOwnedPolicy(
   fingerprint: string,
   onGateway: Set<string>,
   adopted: FirewallPolicy[],
+  fresh: Set<string>,
 ) {
-  // A lost create already made this very policy: record it rather than make a second, which
+  // A lost create or a stopped pass already made this very policy: record it rather than make a second, which
   // would leave the sweep deleting the one that works if this create failed.
   const reclaimed = adopted.findIndex((policy) => reclaims(policy, write));
-  if (reclaimed >= 0) return adopted.splice(reclaimed, 1)[0];
+  if (reclaimed >= 0) {
+    fresh.add(adopted[reclaimed].id);
+    return adopted.splice(reclaimed, 1)[0];
+  }
   const operation = await prisma().policyOperation.create({
     data: {
       intent: PolicyOperationIntent.create,
@@ -1160,6 +1192,7 @@ async function createOwnedPolicy(
     throw error;
   }
   onGateway.add(created.id);
+  fresh.add(created.id);
   await prisma().policyOperation.update({
     where: { id: operation.id },
     data: { status: "applied", unifiPolicyId: created.id, payload: Prisma.DbNull },
@@ -1206,6 +1239,7 @@ async function removeOrphanedPolicies(
   siteId: string,
   identity: string,
   onGateway: Set<string>,
+  fresh: ReadonlySet<string>,
   stillHeld: () => void,
 ): Promise<unknown[]> {
   const scope = { connectionIdentity: identity, siteId };
@@ -1222,7 +1256,7 @@ async function removeOrphanedPolicies(
   const errors: unknown[] = [];
   for (const creation of creations) {
     const policyId = creation.unifiPolicyId!;
-    if (recorded.has(policyId)) continue;
+    if (recorded.has(policyId) || fresh.has(policyId)) continue;
     stillHeld();
     try {
       await deleteFromGateway(client, siteId, policyId, onGateway);
