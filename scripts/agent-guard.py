@@ -25,7 +25,9 @@ import sys
 PROTECTED = re.compile(r"^(?:refs/heads/)?(?:main|master|release/[0-9]+\.[0-9]+)$")
 # git push options that take a value as the next word.
 VALUED = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
-REASON = "The agent rules (docs/agent-rules.md in familyfi, Merging) keep this for the operator: "
+# A label that records the operator's approval, given to gh as a word of its own.
+APPROVAL = re.compile(r"(?:--(?:add-)?label=|-l|labels\[\]=)?(?:[\w-]+,)*(?:rules_approved|breaking_api|api_override)(?:,[\w-]+)*")
+REASON = "The agent rules (docs/agent-rules.md in familyfi) keep this for the operator: "
 
 
 def protected_ref(ref):
@@ -120,6 +122,9 @@ def check_words(words, cwd):
             while sub and sub[0].startswith("-"):
                 sub = sub[2:] if sub[0] in ("-R", "--repo") else sub[1:]
             rest = ["pr", *sub]
+        labelling = rest[:1] in (["pr"], ["issue"], ["api"]) and rest[1:2] != ["list"]
+        if labelling and any(APPROVAL.fullmatch(word) for before, word in zip(["", *rest], rest) if before != "--remove-label"):
+            return "adding a label that records the operator's approval. Tell the operator the pull request needs it."
         if rest[:2] == ["pr", "merge"] and ("--admin" in rest or "--disable-auto" not in rest):
             return "merging a pull request or turning on auto-merge. Bring it to ready and tell the operator."
         if rest[:1] == ["api"]:
