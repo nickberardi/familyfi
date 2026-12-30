@@ -23,6 +23,7 @@ import { FamilyRolePicker } from "./FamilyRolePicker";
 import { TimezoneField } from "./TimezoneField";
 import { PRESS_OPACITY, tokenOf, useUI } from "./UIContext";
 import { Unbroken } from "./Unbroken";
+import { useLargeText } from "./use-large-text";
 
 const MONO = Platform.select({ web: "var(--font-mono)", ios: "Menlo", default: "monospace" });
 
@@ -166,6 +167,7 @@ export function GatewayRequestsCard({ requests }: { requests: GatewayHealth["req
   const words = useWords();
   const ui = useUI();
   const text = useText();
+  const large = useLargeText();
   return (
     <Card title={words.t("settings.gatewayRequestsTitle")} sub={words.t("settings.gatewayRequestsWindow", { minutes: requests.windowSec / 60 })} testID="settings-gateway-requests">
       <View style={styles.counts}>
@@ -180,10 +182,10 @@ export function GatewayRequestsCard({ requests }: { requests: GatewayHealth["req
         })}
       </View>
       {requests.endpoints.slice(0, 5).map((entry) => (
-        <View key={entry.endpoint} style={[styles.endpoint, { borderTopColor: ui.color("hairline") }]}>
-          <Text style={[text(14, 20, "muted"), styles.grow, { fontFamily: MONO }]}>{entry.endpoint}</Text>
-          <Text style={[text(14, 20, "ink"), styles.endpointCount, { fontFamily: MONO }]}>×{entry.count}</Text>
-          <Text style={[text(14, 20, "muted"), styles.endpointMs, { fontFamily: MONO }]}>{words.t("settings.gatewayRequestsMilliseconds", { ms: Math.round(entry.averageMs) })}</Text>
+        <View key={entry.endpoint} style={[styles.endpoint, large && styles.endpointLarge, { borderTopColor: ui.color("hairline") }]}>
+          <Text style={[text(14, 20, "muted"), large ? styles.endpointName : styles.grow, { fontFamily: MONO }]}>{entry.endpoint}</Text>
+          <Text style={[text(14, 20, "ink"), !large && styles.endpointCount, { fontFamily: MONO }]}>×{entry.count}</Text>
+          <Text style={[text(14, 20, "muted"), !large && styles.endpointMs, { fontFamily: MONO }]}>{words.t("settings.gatewayRequestsMilliseconds", { ms: Math.round(entry.averageMs) })}</Text>
         </View>
       ))}
     </Card>
@@ -555,11 +557,14 @@ export function HouseholdCard({
 }
 
 const styles = StyleSheet.create({
-  counts: { flexDirection: "row", gap: 28, paddingHorizontal: 18, paddingVertical: 14 },
+  counts: { flexDirection: "row", flexWrap: "wrap", columnGap: 28, rowGap: 8, paddingHorizontal: 18, paddingVertical: 14 },
   count: { fontWeight: "700", letterSpacing: -0.5 },
   endpoint: { flexDirection: "row", alignItems: "baseline", gap: 12, paddingHorizontal: 18, paddingVertical: 8, borderTopWidth: 1 },
-  endpointCount: { width: 44, textAlign: "right" },
-  endpointMs: { width: 64, textAlign: "right" },
+  // At large text the endpoint takes its own line, over its count and time.
+  endpointLarge: { flexWrap: "wrap" },
+  endpointName: { width: "100%" },
+  endpointCount: { minWidth: 44, textAlign: "right" },
+  endpointMs: { minWidth: 64, textAlign: "right" },
   alertsBody: { paddingHorizontal: 18, paddingVertical: 14 },
   asksBody: { gap: 4, paddingHorizontal: 18, paddingVertical: 14 },
   asksNote: { marginBottom: 10 },
