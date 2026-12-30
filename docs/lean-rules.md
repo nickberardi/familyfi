@@ -31,4 +31,4 @@ Every addition to the schema or the API must earn its place. These rules apply t
 
 ## Agent instructions
 
-- `AGENTS.md`, `CLAUDE.md`, `.claude/agents/*`, `.claude/skills/*`, hooks, `.codex` and `.agents` are never changed inside a feature change. Such an edit is its own task, approved by Nick.
+- `AGENTS.md`, `CLAUDE.md`, `.claude/agents/*`, `.claude/skills/*`, hooks, `.codex` and `.agents` are never changed inside a feature change. Such an edit is its own task, approved by Nick. The one exception is a new invariant's one-line summary in `AGENTS.md`, which goes in with the invariant.
