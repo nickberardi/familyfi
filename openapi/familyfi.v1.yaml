@@ -86,18 +86,16 @@ paths:
         Minimal non-secret readiness. Does not expose credentials. The optional update snapshot is
         cached GitHub release metadata and does not affect application readiness. With
         `gateway=true` the caller needs a session (an administrator, or a paired phone; a Watch or
-        agent gets 403) and, while the application is ready, the response adds `gateway`: each
-        UniFi site device's latest CPU, memory, load and uptime, gateway first, and the requests
+        agent gets 403) and, while the application is ready, the response adds `gateway`: the requests
         this server sent the console over the last `windowSec` seconds, by method and path with ids
-        replaced by `{id}`. `gateway.devices` is null, and `devicesError` says why, when the
-        console could not be asked. Each gateway read costs the console a request per device:
-        ask on demand, never poll it.
+        replaced by `{id}`. The server counts them itself, so asking costs the console nothing. The
+        count moves with every request, so read it on demand.
       security: []
       parameters:
         - name: gateway
           in: query
           required: false
-          description: "`true` adds the UniFi devices' latest load and FamilyFi's requests to the console. Needs a session."
+          description: "`true` adds FamilyFi's requests to the console. Needs a session."
           schema: { type: string, enum: ["true", "false"] }
         - name: clientType
           in: query
@@ -110,8 +108,7 @@ paths:
           schema: { $ref: "#/components/schemas/ClientType" }
       responses:
         "200":
-          description: Application and database are reachable. `Content-Language` and `Vary` come only with `gateway=true`.
-          headers: { Content-Language: { $ref: "#/components/headers/ContentLanguage" }, Vary: { $ref: "#/components/headers/Vary" } }
+          description: Application and database are reachable.
           content:
             application/json:
               schema:
@@ -5496,13 +5493,8 @@ components:
     GatewayHealth:
       type: object
       additionalProperties: false
-      required: [checkedAt, devices, devicesError, requests]
+      required: [requests]
       properties:
-        checkedAt: { type: string, format: date-time }
-        devices:
-          type: [array, "null"]
-          items: { $ref: "#/components/schemas/GatewayDeviceHealth" }
-        devicesError: { type: [string, "null"] }
         requests:
           type: object
           additionalProperties: false
@@ -5516,31 +5508,11 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [endpoint, count, errors, averageMs, maxMs]
+                required: [endpoint, count, averageMs]
                 properties:
                   endpoint: { type: string }
                   count: { type: integer }
-                  errors: { type: integer }
                   averageMs: { type: integer }
-                  maxMs: { type: integer }
-    GatewayDeviceHealth:
-      type: object
-      additionalProperties: false
-      required: [id, name, model, state, gateway, reported, cpuUtilizationPct, memoryUtilizationPct, loadAverage1Min, loadAverage5Min, loadAverage15Min, uptimeSec, lastHeartbeatAt]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        model: { type: [string, "null"] }
-        state: { type: [string, "null"] }
-        gateway: { type: boolean }
-        reported: { type: boolean, description: "False when the console would not give this device's statistics; every reading is then null." }
-        cpuUtilizationPct: { type: [number, "null"] }
-        memoryUtilizationPct: { type: [number, "null"] }
-        loadAverage1Min: { type: [number, "null"] }
-        loadAverage5Min: { type: [number, "null"] }
-        loadAverage15Min: { type: [number, "null"] }
-        uptimeSec: { type: [integer, "null"] }
-        lastHeartbeatAt: { type: [string, "null"], format: date-time }
     UnifiNetwork:
       type: object
       additionalProperties: false

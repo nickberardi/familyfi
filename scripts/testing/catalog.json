@@ -1678,18 +1678,7 @@
         "settings"
       ]
     },
-    "tests/browser/smoke.spec.ts > Diagnostics leads with the gateway, listed in System after Settings": {
-      "categories": [
-        "settings"
-      ]
-    },
-    "tests/unit/gateway-device.test.ts": {
-      "categories": [
-        "settings",
-        "unifi"
-      ]
-    },
-    "tests/unit/diagnostics-copy.test.ts": {
+    "tests/unit/gateway-requests.test.ts": {
       "categories": [
         "settings"
       ]

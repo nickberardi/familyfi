@@ -27,7 +27,6 @@ export type IconName =
   | "code"
   | "qr-code"
   | "user-plus"
-  | "gauge"
   | "info"
   | "flag-checkered"
   // Actions

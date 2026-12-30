@@ -5,8 +5,7 @@ import { assertLanguageHeaders, languageHeaderProblems } from "../helpers/openap
 const LANGUAGE = { "content-language": "de" };
 const VARY = { vary: "Authorization, Cookie, Accept-Language" };
 const answer = (headers: Record<string, string>, status = 200) => new Response(null, { status, headers });
-const ask = (path: string) => new Request(`https://familyfi.test${path}`);
-const check = (method: string, path: string, response: Response, query = "") => () => assertLanguageHeaders(method, path, response, ask(path + query));
+const check = (method: string, path: string, response: Response) => () => assertLanguageHeaders(method, path, response);
 
 describe("the language headers of an answer", () => {
   it("passes both where they are documented, and neither where they are not", () => {
@@ -27,11 +26,10 @@ describe("the language headers of an answer", () => {
     expect(languageHeaderProblems({ "Content-Language": {} }, answer({}))).toEqual(["Content-Language is documented but not sent"]);
   });
 
-  it("lets only health's 200 without the gateway leave them out", () => {
+  it("expects them of health's refusals, never of its 200", () => {
     const health = "/api/v1/health";
     expect(check("GET", health, answer({}))).not.toThrow();
-    expect(check("GET", health, answer({}), "?gateway=true")).toThrow("documented but not sent");
-    expect(check("GET", health, answer({}, 401), "?gateway=true")).toThrow("documented but not sent");
+    expect(check("GET", health, answer({}, 401))).toThrow("documented but not sent");
     expect(check("GET", health, answer({ ...LANGUAGE, ...VARY }))).toThrow("sent but not documented");
   });
 });

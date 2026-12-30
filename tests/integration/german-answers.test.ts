@@ -96,12 +96,6 @@ describe("answers to a German reader", () => {
     expect((await german<{ unifi: { connectionError: string } }>(await getUnifi(ask("/api/v1/settings/unifi")))).unifi.connectionError).toBe(KEY_REJECTED);
   });
 
-  it("says in German that no gateway is connected", async () => {
-    await prisma().household.update({ where: { id: "default" }, data: { unifiSiteId: null } });
-    const health = await german<{ gateway: { devicesError: string } }>(await getHealth(ask("/api/v1/health?gateway=true")));
-    expect(health.gateway.devicesError).toBe("Verbinde zuerst eine UniFi-Konsole.");
-  });
-
   it("says why a route didn't answer in German", async () => {
     const route = await prisma().connectionEndpoint.create({ data: { url: "https://127.0.0.1:1", transport: "lan", kind: "own" } });
     const answer = await german<{ reachability: { message: string } }>(await checkEndpoint(ask(`/api/v1/connection/endpoints/${route.id}/check`, { method: "POST" }), params(route.id)));

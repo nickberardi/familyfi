@@ -1,6 +1,6 @@
 /**
- * The console's own load, and FamilyFi's share of it. `GET /health?gateway=true` asks the
- * console only when called, and only for a session; the plain `/health` never asks it; the routes every open page polls must not ask it at all once a
+ * FamilyFi's load on the console. `GET /health?gateway=true` answers FamilyFi's own count, and only
+ * for a session; `/health` never asks the console, with it or without; the routes every open page polls must not ask it at all once a
  * reconcile pass has read what they show.
  */
 import { SessionKind } from "@prisma/client";
@@ -15,14 +15,13 @@ import { getUnifiSettings, saveManagedNetworks, saveUnifiConnection } from "@/se
 import { DEV_MOCK_API_KEY, DEV_MOCK_BASE_URL, getSharedDevMockClient, resetDevMockClientForTests } from "@/server/unifi/dev-mock";
 import { forgetSiteNetworks } from "@/server/unifi/network-cache";
 import type { GatewayHealth, UnifiSettings } from "@/lib/types";
-import type { SiteDeviceOverview } from "@/server/unifi/types";
+import { recordUnifiRequest, resetUnifiRequestMeterForTests } from "@/server/unifi/request-meter";
 import { resetDatabase } from "../helpers/db";
 import { pairingAdmin } from "../helpers/pairing";
 import { answered } from "../helpers/answered";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
 
 const PASSWORD = process.env.FAMILYFI_DEFAULT_PASSWORD ?? "ci-recovery-password";
-const GATEWAY_ID = "77777777-7777-4777-8777-777777777770";
 
 async function signedIn(): Promise<SessionAuth> {
   const response = await login(
@@ -39,14 +38,6 @@ async function signedIn(): Promise<SessionAuth> {
 const getUnifi = () => answered("GET /api/v1/settings/unifi", async () => ({ unifi: await getUnifiSettings() }));
 const getHousehold = () => answered("GET /api/v1/settings/household", async () => ({ household: await getHouseholdSettings() }));
 
-async function health(auth: SessionAuth): Promise<GatewayHealth> {
-  const response = await getHealth(request("/api/v1/health?gateway=true", { auth }));
-  expect(response.status).toBe(200);
-  const body = (await response.json()) as { status: string; gateway: GatewayHealth };
-  expect(body.status).toBe("ok");
-  return body.gateway;
-}
-
 describe("gateway health and the console's polled load", () => {
   const previous = process.env.FAMILYFI_MODE;
   let auth: SessionAuth;
@@ -54,6 +45,7 @@ describe("gateway health and the console's polled load", () => {
   beforeEach(async () => {
     process.env.FAMILYFI_MODE = "dev";
     resetDevMockClientForTests();
+    resetUnifiRequestMeterForTests();
     await resetDatabase();
     auth = await signedIn();
   });
@@ -74,7 +66,7 @@ describe("gateway health and the console's polled load", () => {
     expect(client.calls.slice(before)).toEqual([]);
   });
 
-  it("gives the gateway's readings only to a session, and to no Watch or agent", async () => {
+  it("gives FamilyFi's requests to the gateway only to a session, and to no Watch or agent", async () => {
     expect((await getHealth(request("/api/v1/health?gateway=true"))).status).toBe(401);
     // No device acts as the recovery admin, so these act as a personal administrator.
     const account = await pairingAdmin();
@@ -90,73 +82,18 @@ describe("gateway health and the console's polled load", () => {
     }
   });
 
-  it("asks for a console first when none is connected", async () => {
-    const result = await health(auth);
-    expect(result.devices).toBeNull();
-    expect(result.devicesError).toMatch(/Connect a UniFi console/);
-    expect(result.requests.windowSec).toBe(300);
-  });
-
-  it("reads each device's latest load, gateway first, and marks a device that would not report", async () => {
+  it("answers FamilyFi's own count of its requests, asking the console nothing", async () => {
     await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
-    // An offline or adopting device has no current statistics: the console answers 404 for it.
+    recordUnifiRequest("GET", "/v1/info", 12, true);
+    recordUnifiRequest("GET", "/v1/info", 20, false);
     const client = getSharedDevMockClient();
-    client.state.deviceStatistics.delete("77777777-7777-4777-8777-777777777771");
     const before = client.calls.length;
-    const result = await health(auth);
-    // A console that marks its gateway costs no network reads.
-    expect(client.calls.slice(before).some((call) => call.path.includes("/networks"))).toBe(false);
-    expect(result.devicesError).toBeNull();
-    expect(result.devices?.[0]).toMatchObject({
-      id: GATEWAY_ID,
-      name: "Dream Machine",
-      gateway: true,
-      reported: true,
-      cpuUtilizationPct: 18.4,
-      memoryUtilizationPct: 61.2,
-      loadAverage1Min: 0.62,
-      uptimeSec: 1_209_600,
-    });
-    expect(result.devices?.slice(1).map((device) => [device.name, device.reported, device.cpuUtilizationPct])).toEqual([
-      ["Living Room AP", true, 5.2],
-      // Listed, unreported, every reading unknown rather than zero.
-      ["Upstairs AP", false, null],
-    ]);
-    expect(result.devices?.[2]).toMatchObject({ gateway: false, uptimeSec: null, loadAverage1Min: null });
-  });
-
-  it("finds a gateway the console lists without the gateway feature by one of its addresses, and at worst by its model", async () => {
-    await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
-    const client = getSharedDevMockClient();
-    // A console that lists its gateway without the gateway feature.
-    const unmarked = (fields: Partial<SiteDeviceOverview>) => {
-      client.state.siteDevices = client.state.siteDevices.map((device) =>
-        device.id === GATEWAY_ID ? { ...device, model: "Unrecognised", features: ["switching"], ...fields } : device,
-      );
-    };
-    const gateways = async () => (await health(auth)).devices?.filter((device) => device.gateway).map((device) => device.id);
-
-    // The address FamilyFi reaches the console on.
-    unmarked({ ipAddress: new URL(DEV_MOCK_BASE_URL).hostname });
-    expect(await gateways()).toEqual([GATEWAY_ID]);
-    // The gateway's address on another of its networks (VLANs).
-    unmarked({ ipAddress: "198.51.100.1" });
-    expect(await gateways()).toEqual([GATEWAY_ID]);
-    // Neither address: the model, as a last resort.
-    unmarked({ ipAddress: "203.0.113.9", model: "UDM Pro SE" });
-    expect(await gateways()).toEqual([GATEWAY_ID]);
-    unmarked({ ipAddress: "203.0.113.9" });
-    expect(await gateways()).toEqual([]);
-  });
-
-  it("says why when the console cannot be asked", async () => {
-    await saveUnifiConnection({ apiKey: DEV_MOCK_API_KEY, baseUrl: DEV_MOCK_BASE_URL });
-    getSharedDevMockClient().listSiteDevices = async () => {
-      throw new Error("UniFi GET /v1/sites/site/devices failed: connect ECONNREFUSED");
-    };
-    const result = await health(auth);
-    expect(result.devices).toBeNull();
-    expect(result.devicesError).toMatch(/ECONNREFUSED/);
+    const response = await getHealth(request("/api/v1/health?gateway=true", { auth }));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { status: string; gateway: GatewayHealth };
+    expect(body.status).toBe("ok");
+    expect(body.gateway).toEqual({ requests: { windowSec: 300, total: 2, errors: 1, endpoints: [{ endpoint: "GET /v1/info", count: 2, averageMs: 16 }] } });
+    expect(client.calls.slice(before)).toEqual([]);
   });
 
   it("serves the polled settings without asking the console after a reconcile pass", async () => {

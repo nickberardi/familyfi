@@ -8,7 +8,6 @@ import type {
   ClientOverview,
   ContentFilterPolicy,
   ContentFilterWrite,
-  DeviceLatestStatistics,
   DpiCatalogItem,
   FirewallPolicy,
   FirewallPolicyWrite,
@@ -50,7 +49,6 @@ export type UnifiClient = {
   getWifiBroadcast(siteId: string, wifiBroadcastId: string): Promise<WifiBroadcastDetails>;
   listClients(siteId: string, filter?: string): Promise<ClientOverview[]>;
   listSiteDevices(siteId: string): Promise<SiteDeviceOverview[]>;
-  getDeviceStatistics(siteId: string, deviceId: string): Promise<DeviceLatestStatistics>;
   getClient(siteId: string, clientId: string): Promise<ClientOverview>;
   listPolicies(siteId: string): Promise<FirewallPolicy[]>;
   getPolicy(siteId: string, policyId: string): Promise<FirewallPolicy>;
@@ -208,10 +206,6 @@ export class HttpUnifiClient implements UnifiClient {
 
   async listSiteDevices(siteId: string): Promise<SiteDeviceOverview[]> {
     return this.paginate(`/v1/sites/${siteId}/devices`);
-  }
-
-  async getDeviceStatistics(siteId: string, deviceId: string): Promise<DeviceLatestStatistics> {
-    return this.request("GET", `/v1/sites/${siteId}/devices/${deviceId}/statistics/latest`);
   }
 
   async getClient(siteId: string, clientId: string): Promise<ClientOverview> {

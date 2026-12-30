@@ -421,8 +421,6 @@
   "checkupFindingNotFound": "Segnalazione non trovata.",
   "checkupDismissed": "dismissed deve essere true o false.",
   "leftoverOfGroup": "un gruppo",
-  "gatewayNotConnected": "Prima connetti una console UniFi.",
-  "gatewayNoAnswer": "La console UniFi non risponde.",
   "timezoneInvalid": "Usa un nome di fuso orario IANA.",
   "setupStepNotSkipped": "Non puoi saltare questo passaggio della configurazione.",
   "updateNoToken": "Per installare serve Watchtower accanto a FamilyFi, e in questa installazione manca il suo token.",

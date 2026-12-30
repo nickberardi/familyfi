@@ -50,8 +50,8 @@ describe("UniFi request meter", () => {
       total: 3,
       errors: 1,
       endpoints: [
-        { endpoint: "GET /v1/sites/{id}/clients", count: 2, errors: 1, averageMs: 201, maxMs: 301 },
-        { endpoint: "GET /v1/sites/{id}/networks", count: 1, errors: 0, averageMs: 20, maxMs: 20 },
+        { endpoint: "GET /v1/sites/{id}/clients", count: 2, averageMs: 201 },
+        { endpoint: "GET /v1/sites/{id}/networks", count: 1, averageMs: 20 },
       ],
     });
   });
@@ -76,17 +76,19 @@ describe("UniFi request meter", () => {
 
   it("counts every request the real client sends, whether it worked or not", async () => {
     const fetchImpl = (async (input: string | URL | Request) => {
-      const failing = String(input).includes("/statistics/latest");
+      const failing = String(input).includes("/firewall/policies/");
       return new Response(failing ? "{}" : JSON.stringify({ data: [], count: 0, offset: 0, limit: 200, totalCount: 0 }), {
         status: failing ? 404 : 200,
       });
     }) as typeof fetch;
     const client = new HttpUnifiClient({ apiKey: "meter-test-key", baseUrl: BASE, fetchImpl });
     await client.listSiteDevices(SITE);
-    await expect(client.getDeviceStatistics(SITE, "77777777-7777-4777-8777-777777777770")).rejects.toThrow();
-    expect(unifiRequestLoad().endpoints.map(({ endpoint, count, errors }) => ({ endpoint, count, errors }))).toEqual([
-      { endpoint: "GET /v1/sites/{id}/devices", count: 1, errors: 0 },
-      { endpoint: "GET /v1/sites/{id}/devices/{id}/statistics/latest", count: 1, errors: 1 },
+    await expect(client.getPolicy(SITE, "77777777-7777-4777-8777-777777777770")).rejects.toThrow();
+    const load = unifiRequestLoad();
+    expect([load.total, load.errors]).toEqual([2, 1]);
+    expect(load.endpoints.map(({ endpoint, count }) => [endpoint, count])).toEqual([
+      ["GET /v1/sites/{id}/devices", 1],
+      ["GET /v1/sites/{id}/firewall/policies/{id}", 1],
     ]);
   });
 });

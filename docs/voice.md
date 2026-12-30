@@ -40,7 +40,7 @@ The product writes like a careful sysadmin explaining something to their spouse
 | Claude | claude.ai | Claude is the product. The address is not its name. |
 | source-available | open source | FamilyFi is under the Business Source License ([licensing](licensing.md)). |
 | select | click, hit, press | The web and the apps use the same guide. Say **tap** only for something only a phone does. |
-| rule | schedule, policy | "Schedule" is only the time view. "Policy" is UniFi's word, used only for what FamilyFi puts on the gateway, as Checkup's leftover policies are. "UniFi policy" appears only on Sync and Diagnostics ([design.md](design.md#copy)). |
+| rule | schedule, policy | "Schedule" is only the time view. "Policy" is UniFi's word, used only for what FamilyFi puts on the gateway, as Checkup's leftover policies are. "UniFi policy" appears only on Sync ([design.md](design.md#copy)). |
 | gateway | router, firewall, console | Unless the reader is in UniFi's own settings. |
 | block, unblock, pause, resume, allow | disable, turn off internet, kill | The verbs on the buttons. |
 | devices | phones | For anything paired, as a group. Say phone only when only a phone does it, and agent where a screen does. |

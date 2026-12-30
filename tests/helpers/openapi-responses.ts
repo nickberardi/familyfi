@@ -78,12 +78,10 @@ export function languageHeaderProblems(documented: Record<string, unknown>, resp
 }
 
 /** Content-Language, and Accept-Language in Vary: documented where the handler sends them, and only there. */
-export function assertLanguageHeaders(method: string, pathTemplate: string, response: Response, request?: Request): void {
+export function assertLanguageHeaders(method: string, pathTemplate: string, response: Response): void {
   const documented = spec.paths[pathTemplate]?.[method.toLowerCase()]?.responses?.[String(response.status)];
   const headers = (documented?.$ref ? lookup(documented.$ref) : documented)?.headers ?? {};
-  // Health's 200 sends them only with `gateway=true`, and its description says so.
-  const plainHealth = pathTemplate === "/api/v1/health" && response.status === 200 && (!request || new URL(request.url).searchParams.get("gateway") !== "true");
-  const problems = languageHeaderProblems(plainHealth ? {} : headers, response);
+  const problems = languageHeaderProblems(headers, response);
   if (problems.length) throw new Error(`${method} ${pathTemplate} → ${response.status}: ${problems.join("; ")}.`);
 }
 
@@ -96,7 +94,7 @@ export function checkedHandler<Args extends unknown[]>(
   return async (...args) => {
     const response = await handler(...args);
     await assertDocumentedResponse(method, pathTemplate, response);
-    assertLanguageHeaders(method, pathTemplate, response, args[0] instanceof Request ? args[0] : undefined);
+    assertLanguageHeaders(method, pathTemplate, response);
     return response;
   };
 }

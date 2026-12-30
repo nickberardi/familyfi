@@ -75,7 +75,7 @@ describe("answers in the request's language", () => {
 
   it("names the language on every read whose text follows it, refusals included", async () => {
     await ensureUpstreamCategories();
-    for (const [path, handler] of [["/api/v1/sync", getSync], ["/api/v1/upstream/categories", listCategories], ["/api/v1/upstream/resolver", getResolver], ["/api/v1/health?gateway=true", getHealth]] as const) {
+    for (const [path, handler] of [["/api/v1/sync", getSync], ["/api/v1/upstream/categories", listCategories], ["/api/v1/upstream/resolver", getResolver]] as const) {
       const response = await handler(ask(path, "de-AT"));
       expect(response.status, path).toBe(200);
       expect(response.headers.get("content-language"), path).toBe("de-AT");
@@ -84,8 +84,8 @@ describe("answers in the request's language", () => {
     const refused = await getSync(request("/api/v1/sync", { headers: { "accept-language": "de" } }));
     expect(refused.status).toBe(401);
     expect(refused.headers.get("content-language")).toBe("de");
-    // Health without the gateway holds none of that text.
-    expect((await getHealth(ask("/api/v1/health", "de"))).headers.has("content-language")).toBe(false);
+    // Health holds none of that text, with the gateway or without.
+    for (const path of ["/api/v1/health", "/api/v1/health?gateway=true"]) expect((await getHealth(ask(path, "de"))).headers.has("content-language"), path).toBe(false);
   });
 
   it("saves what it finds about the resolver in English, whoever asks", async () => {
