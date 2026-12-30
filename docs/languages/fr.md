@@ -322,7 +322,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Checkup | le Check-up | "Le Check-up a trouvé un problème" (Checkup found a problem) | Google uses Check-up too. Not Bilan, which sounds like a report on the child. |
 | Check (verb) | vérifier | "Vérifier" (Check now) | "Now" is left out on a button. |
 | Sync | la synchronisation, synchroniser | "Synchroniser" (Sync now) | |
-| Diagnostics, maintenance | Diagnostic, Maintenance | | |
+| Maintenance | Maintenance | | |
 | Update | la mise à jour, installer | "La mise à jour est prête" (update ready) | The button is "Installer". Not "Mettre à jour" on a button, which is too long. |
 
 UniFi's menu paths stay in English ("UniFi Network → Settings → WiFi"), since their French names have not been checked

@@ -260,7 +260,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Last checked | ultimo controllo, after a colon | "Ultimo controllo: 5 minuti fa" (checked 5 minutes ago) | |
 | Check (verb) | controllare | "Controlla ora" (check now) | Not verificare. |
 | Sync | la sincronizzazione | "Sincronizza ora" (sync now) | Not Sync as the page's name. |
-| Diagnostics, maintenance | Diagnosi, Manutenzione | | Diagnosi is Apple's word. |
+| Maintenance | Manutenzione | | |
 
 UniFi's menu paths stay in English ("UniFi Network → Settings → WiFi"), since their Italian names have not
 been checked on a console set to Italian. Apple's and Google's menus use the names on an Italian phone.

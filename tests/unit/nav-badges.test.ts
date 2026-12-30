@@ -42,7 +42,7 @@ describe("navigation badges", () => {
     expect(hrefs("Pairing")).toEqual(["/pair", "/pair-agent", "/pair-me"]);
     // The app's More leaves out web-only pages: it has no Pair Agent, and its Pair Device lists agents.
     expect(NAV.flatMap((group) => group.items).filter((item) => item.webOnly).map((item) => item.href)).toEqual(["/pair-agent", "/reference"]);
-    expect(hrefs("System")).toEqual(["/sync", "/settings", "/diagnostics", "/reference"]);
+    expect(hrefs("System")).toEqual(["/sync", "/settings", "/reference"]);
   });
 
   it("names the footer's links and sends Report issue to a new issue on FamilyFi's source", () => {

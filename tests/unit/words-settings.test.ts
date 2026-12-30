@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { linkParts } from "@/i18n/format";
 import { tableFor } from "@/i18n/tables";
 import { ENGLISH } from "@/i18n/english";
 import { createWords } from "@/i18n/words";
@@ -25,10 +24,10 @@ import {
   type CheckupFinding,
   type CheckupState,
 } from "@/lib/checkup";
-import { REQUEST_FIGURES, checkedAgo, diagnosticsCopy, formatLoad, formatPercent, formatUptime, requestFigure, requestFigures } from "@/lib/diagnostics-copy";
 import { FILTER_PLUGIN_NAMES, filterPluginCopy, filterSwitchCopy } from "@/lib/filter-plugin-copy";
 import { ruleEditorCopy } from "@/lib/rule-editor";
 import {
+  REQUEST_FIGURES,
   asksCardCopy,
   connectionStatusLabel,
   consoleTimezoneHint,
@@ -50,6 +49,7 @@ import {
   settingsCopy,
   settingsTab,
   settingsTabs,
+  requestFigure,
 } from "@/lib/settings-copy";
 import {
   SYNC_FAILURE,
@@ -67,7 +67,7 @@ import {
   syncStats,
   syncStatusCard,
 } from "@/lib/sync-copy";
-import type { Account, GatewayDeviceHealth, ImportSummary, SyncStatus, UnifiSettings, UpdateCheck, UpdateSettings } from "@/lib/types";
+import type { Account, ImportSummary, SyncStatus, UnifiSettings, UpdateCheck, UpdateSettings } from "@/lib/types";
 import { localIntegrationBaseFromHost } from "@/lib/unifi-host";
 import { categoryCheckLine, enabledNoteText, resolverScheduleLine, sourceNoteText, verdictStyle, type UpstreamCheckRow } from "@/lib/upstream";
 import { categoriesCopy, deleteCategoryCopy } from "@/lib/upstream-writes";
@@ -135,22 +135,6 @@ const updateSettings = (patch: Partial<UpdateSettings> = {}): UpdateSettings => 
   lastRun: null,
   ...patch,
 });
-const gateway: GatewayDeviceHealth = {
-  id: "d1",
-  name: "Dream Machine",
-  model: "UDM Pro",
-  state: "ONLINE",
-  gateway: true,
-  reported: true,
-  cpuUtilizationPct: 18.4,
-  memoryUtilizationPct: 61.6,
-  loadAverage1Min: 0.62,
-  loadAverage5Min: 0.5,
-  loadAverage15Min: null,
-  uptimeSec: 1_209_600 + 7200,
-  lastHeartbeatAt: null,
-};
-
 describe("Settings", () => {
   it("agrees with none, one and several, beside a name as it was typed", () => {
     const note = (deviceCount: number) => householdMemberNote({ familyRole: "adult", deviceCount }, account({ username: ODD[0] }), ENGLISH);
@@ -249,20 +233,17 @@ describe("an import", () => {
   });
 });
 
-describe("Diagnostics", () => {
+describe("FamilyFi's requests to the gateway", () => {
   const requests = { windowSec: 300, total: 62, errors: 1, endpoints: [] };
 
   it("finds the failed figure by its kind, whatever it is called", () => {
-    const other = wordsWith({ diagnosticsFailedCount: "Fehler" });
+    const other = wordsWith({ gatewayRequestsFailed: "Fehler" });
     expect(requestFigure("failed", requests, other)).toEqual({ value: "1", label: "Fehler" });
-    expect(requestFigures(requests, other)).toEqual(REQUEST_FIGURES.map((figure) => requestFigure(figure, requests, other)));
     expect([0, 1, 2].map((total) => requestFigure("total", { ...requests, total }, ENGLISH).label)).toEqual(["requests", "request", "requests"]);
   });
 
-  it("writes a reading inside its sentence, and a number as the language does", () => {
+  it("writes a number as the language does", () => {
     const german = createWords("de", table);
-    expect(linkParts(ENGLISH.t("settings.diagnosticsLoad", { load: formatLoad(gateway, ENGLISH) }))).toEqual({ before: "Load (1/5/15 min) ", link: "0.62 / 0.50 / —", after: "" });
-    expect(formatLoad(gateway, german)).toBe("0,62 / 0,50 / —");
     expect(requestFigure("perMinute", requests, german).value).toBe("12,4");
     expect(requestFigure("perMinute", { ...requests, total: 10_000 }, ENGLISH).value).toBe("2000.0");
     // 21 in an hour is 0.35 a minute, which has always rounded down.
@@ -535,10 +516,7 @@ describe("the settings area's text", () => {
       (["blocked", "partial", "open", "unknown"] as const).map((verdict) => verdictStyle({ verdict }, words).label),
       [sourceNoteText("seed", words), sourceNoteText("user", words), enabledNoteText(true, words), enabledNoteText(false, words)],
       [{ probeEnabled: false }, { probeDays: [] }, {}, { nextRunAt: null }].map((patch) => resolverScheduleLine({ probeEnabled: true, probeDays: [1, 2, 3, 4, 5], probeTime: "03:00", nextRunAt: "2026-11-17T08:00:00Z", ...patch }, NY, NOW, words)),
-      diagnosticsCopy(words),
-      [59, 11_100, 1_300_000].map((seconds) => formatUptime(seconds, words)),
-      [0, 5, 150].map((minutes) => checkedAgo(new Date(NOW.getTime() - minutes * 60_000).toISOString(), NOW, words)),
-      [formatPercent(18, words), requestFigures({ windowSec: 300, total: 1, errors: 0, endpoints: [] }, words).map((figure) => figure.label), words.t("settings.diagnosticsWindow", { minutes: 5 })],
+      [REQUEST_FIGURES.map((figure) => requestFigure(figure, { windowSec: 300, total: 1, errors: 0, endpoints: [] }, words).label), words.t("settings.gatewayRequestsTitle"), words.t("settings.gatewayRequestsWindow", { minutes: 5 })],
     ];
   }
 

@@ -3,7 +3,7 @@ import type { Words } from "@/i18n/words";
 import { namesList } from "./checkup";
 import { roleLabel } from "./display";
 import type { HouseArea } from "./house-area";
-import type { Account, Group, UnifiSettings } from "./types";
+import type { Account, GatewayHealth, Group, UnifiSettings } from "./types";
 import { consoleHostFromBaseUrl } from "./unifi-host";
 
 export function managedNetworksLabel(unifi: UnifiSettings, { t }: Words): string {
@@ -387,4 +387,16 @@ export function routeLookupCopy({ t }: Words) {
     disclosureTitle: t("settings.lookupDisclosure"),
     disclosure: [t("settings.lookupKeeps"), t("settings.lookupNever"), t("settings.lookupOff")],
   } as const;
+}
+
+/** FamilyFi's own requests to the gateway over the window, as three figures: how many, how often, and how many failed. */
+export const REQUEST_FIGURES = ["total", "perMinute", "failed"] as const;
+
+export function requestFigure(figure: (typeof REQUEST_FIGURES)[number], requests: GatewayHealth["requests"], words: Words): { value: string; label: string } {
+  const { t } = words;
+  if (figure === "total") return { value: String(requests.total), label: t("settings.gatewayRequestsTotal", { count: requests.total }) };
+  if (figure === "failed") return { value: String(requests.errors), label: t("settings.gatewayRequestsFailed") };
+  // One decimal, as the language writes it: "12.4".
+  const perMinute = Number((requests.total / (requests.windowSec / 60)).toFixed(1));
+  return { value: perMinute.toLocaleString(dateLocale(words), { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }), label: t("settings.gatewayRequestsPerMinute") };
 }

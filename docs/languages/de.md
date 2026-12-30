@@ -156,7 +156,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Checkup | der Check-up | "Der Check-up hat ein Problem gefunden" (Checkup found a problem) | Not Checkup in one word, and not Überprüfung. |
 | Check (verb) | prüfen | "Jetzt prüfen" (check now) | |
 | Sync | die Synchronisierung | "Jetzt synchronisieren" (sync now) | Not Sync or Abgleich as the page's name. |
-| Diagnostics, maintenance | Diagnose, Wartung | | |
+| Maintenance | Wartung | | |
 
 UniFi's menu paths stay in English ("UniFi Network → Settings → WiFi"), since their German names have not
 been checked on a console set to German. Apple's and Google's menus use the names on a German phone.

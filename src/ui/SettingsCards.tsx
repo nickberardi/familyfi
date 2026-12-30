@@ -7,11 +7,11 @@ import { isEnglish } from "@/i18n/format";
 import { useWords } from "@/i18n/WordsProvider";
 import { initials } from "@/lib/display";
 import type { HouseholdStore } from "@/lib/household-store";
-import { HOUSE_RADIUS_DEFAULT_METERS, asksCardCopy, houseAreaChanged, houseAreaCopy, houseWifiLine, routeLookupCopy, settingsCopy, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint } from "@/lib/settings-copy";
+import { HOUSE_RADIUS_DEFAULT_METERS, REQUEST_FIGURES, asksCardCopy, houseAreaChanged, houseAreaCopy, houseWifiLine, routeLookupCopy, settingsCopy, askWaitChoices, houseRadiusChoices, housePlaceText, parseHousePlace, gatewayFacts, householdMemberNote, keyState, keyStatusLine, removeAdminConfirm, removeLoginConfirm, consoleTimezoneHint, requestFigure } from "@/lib/settings-copy";
 import { alertsCardCopy } from "@/lib/alert-copy";
 import { addFamilyMember, removeLogin, saveHouseArea, saveTimezone, setAdmin, setAlertsRelay, setAskWait, setFamilyRole, setRouteLookup } from "@/lib/settings-writes";
 import type { HouseArea } from "@/lib/house-area";
-import type { Account, Group, UnifiSettings } from "@/lib/types";
+import type { Account, GatewayHealth, Group, UnifiSettings } from "@/lib/types";
 
 import { AddMemberField } from "./AddMemberField";
 import { Alert } from "./Alert";
@@ -157,6 +157,35 @@ export function KeyCard({
         {children}
         <Text style={[text(14, 20, "muted"), styles.stored]}>{stored ?? COPY.keyStored}</Text>
       </View>
+    </Card>
+  );
+}
+
+/** How hard FamilyFi itself has been working the gateway lately, and its five busiest endpoints. */
+export function GatewayRequestsCard({ requests }: { requests: GatewayHealth["requests"] }) {
+  const words = useWords();
+  const ui = useUI();
+  const text = useText();
+  return (
+    <Card title={words.t("settings.gatewayRequestsTitle")} sub={words.t("settings.gatewayRequestsWindow", { minutes: requests.windowSec / 60 })} testID="settings-gateway-requests">
+      <View style={styles.counts}>
+        {REQUEST_FIGURES.map((kind) => {
+          const figure = requestFigure(kind, requests, words);
+          return (
+            <View key={kind}>
+              <Text style={[text(24, 30, kind === "failed" && requests.errors > 0 ? "danger" : "ink"), styles.count]}>{figure.value}</Text>
+              <Text style={text(14, 20, "muted")}>{figure.label}</Text>
+            </View>
+          );
+        })}
+      </View>
+      {requests.endpoints.slice(0, 5).map((entry) => (
+        <View key={entry.endpoint} style={[styles.endpoint, { borderTopColor: ui.color("hairline") }]}>
+          <Text style={[text(14, 20, "muted"), styles.grow, { fontFamily: MONO }]}>{entry.endpoint}</Text>
+          <Text style={[text(14, 20, "ink"), styles.endpointCount, { fontFamily: MONO }]}>×{entry.count}</Text>
+          <Text style={[text(14, 20, "muted"), styles.endpointMs, { fontFamily: MONO }]}>{words.t("settings.gatewayRequestsMilliseconds", { ms: Math.round(entry.averageMs) })}</Text>
+        </View>
+      ))}
     </Card>
   );
 }
@@ -526,6 +555,11 @@ export function HouseholdCard({
 }
 
 const styles = StyleSheet.create({
+  counts: { flexDirection: "row", gap: 28, paddingHorizontal: 18, paddingVertical: 14 },
+  count: { fontWeight: "700", letterSpacing: -0.5 },
+  endpoint: { flexDirection: "row", alignItems: "baseline", gap: 12, paddingHorizontal: 18, paddingVertical: 8, borderTopWidth: 1 },
+  endpointCount: { width: 44, textAlign: "right" },
+  endpointMs: { width: 64, textAlign: "right" },
   alertsBody: { paddingHorizontal: 18, paddingVertical: 14 },
   asksBody: { gap: 4, paddingHorizontal: 18, paddingVertical: 14 },
   asksNote: { marginBottom: 10 },

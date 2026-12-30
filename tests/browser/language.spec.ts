@@ -297,7 +297,7 @@ for (const locale of TRANSLATED) test.describe(`a ${locale} page`, () => {
     // A name after a word of the language's own ("Editar Gaming hours"), and minutes, which English shortens the same way.
     const { t } = wordsFor(locale);
     const told = household.flatMap((name) => [t("rules.editRule", { rule: name }), t("settings.checkupEditRule", { rule: name }), t("groups.editTitle", { name })]);
-    const names = [...told, t("settings.diagnosticsWindow", { minutes: 5 }), "Family", "FamilyFi Untitled rule", "Untitled rule", ...household];
+    const names = [...told, t("settings.gatewayRequestsWindow", { minutes: 5 }), "Family", "FamilyFi Untitled rule", "Untitled rule", ...household];
     const english = englishOnly(locale);
     // A name counts only between marks, as facts and lists are written, or before a time, so "TV" hides no "TV app" of FamilyFi's own.
     const unnamed = (piece: string) => names.reduce((text, name) => text.replace(new RegExp(`(^|[·,:„“”«][ \\u00A0]?)${literal(name)}(?=$|[ \\u00A0]?[·,:„“”»]| \\d)`, "g"), "$1…"), piece);

@@ -263,7 +263,7 @@ run `pnpm run i18n`, which adds it to `src/i18n/known-names.json`.
 | Check (verb) | revisar | "Revisar ahora" (check now) | Not chequear or comprobar. |
 | Problem, note (in Checkup) | el problema, la nota | "2 notas" (2 notes) | Not aviso, which is the heads-up. |
 | Sync | la sincronización, sincronizar | "Sincronizar ahora" (sync now) | |
-| Diagnostics, maintenance | Diagnóstico, Mantenimiento | | |
+| Maintenance | Mantenimiento | | |
 | Applied, failed, partial, pending, superseded (a change) | Aplicado, Con errores, Parcial, Pendiente, Reemplazado | "Cambio aplicado" (applied) | They agree with "el cambio", never with a name. |
 | DNS resolver, DNS server | el servidor DNS | "Revisa si tu servidor DNS filtra estas categorías." (Checks whether your DNS resolver filters these.) | Not "el resolver" or "resolutor". |
 | Wired, wireless | Por cable, Por Wi-Fi | "Por cable · Sala" (wired, Sala) | Not cableado or inalámbrico, which would agree with a name. |

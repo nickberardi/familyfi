@@ -17,10 +17,11 @@ import type { Group } from "@/lib/types";
 import { installedVersion } from "@/lib/update-copy";
 import { APP_VERSION } from "@/lib/version";
 import { NewLoginFields } from "@/ui/NewLoginFields";
-import { AlertsCard, GatewayCard, HouseAreaCard, HouseholdCard, KeyCard, RouteLookupCard } from "@/ui/SettingsCards";
+import { AlertsCard, GatewayCard, GatewayRequestsCard, HouseAreaCard, HouseholdCard, KeyCard, RouteLookupCard } from "@/ui/SettingsCards";
 import { SettingsTabs } from "@/ui/SettingsTabs";
 import { UpdateContent } from "@/ui/UpdateContent";
 import { UpdateScheduleCard } from "@/ui/UpdateScheduleCard";
+import { useGatewayRequests } from "@/ui/use-gateway-requests";
 import { useUpdateCheck } from "@/ui/use-update-check";
 import { useUpdateSettings } from "@/ui/use-update-settings";
 import { forgetCatalogNames } from "@/components/GroupGrid";
@@ -346,86 +347,88 @@ function Settings({ translationPrompt }: { translationPrompt: string }) {
               )}
             </GatewayCard>
 
-            <KeyCard unifi={unifi}>
-              {pasting ? (
-                <div className="mt-3 flex flex-col gap-2">
-                  <input
-                    className={FIELD}
-                    type="password"
-                    autoComplete="off"
-                    value={apiKey}
-                    onChange={(e) => {
-                      setApiKey(e.target.value);
-                      setOfferForget(false);
-                    }}
-                    placeholder={FORM.pasteKey}
-                  />
-                  <p
-                    className="text-[14px]"
-                    style={{ color: apiKey.trim().length >= 8 ? "var(--ff-on)" : "var(--ff-muted)" }}
-                  >
-                    {pastedKeyLine(apiKey.trim().length >= 8, Boolean(unifi?.configured), words)}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
+            <div className="flex min-w-0 flex-col gap-[18px]">
+              <KeyCard unifi={unifi}>
+                {pasting ? (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <input
+                      className={FIELD}
+                      type="password"
+                      autoComplete="off"
+                      value={apiKey}
+                      onChange={(e) => {
+                        setApiKey(e.target.value);
+                        setOfferForget(false);
+                      }}
+                      placeholder={FORM.pasteKey}
+                    />
+                    <p
+                      className="text-[14px]"
+                      style={{ color: apiKey.trim().length >= 8 ? "var(--ff-on)" : "var(--ff-muted)" }}
+                    >
+                      {pastedKeyLine(apiKey.trim().length >= 8, Boolean(unifi?.configured), words)}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        // Until the settings load, the console's address isn't in the form yet.
+                        disabled={apiKey.length < 8 || !unifi}
+                        className={PRIMARY_BUTTON}
+                        onClick={() => saveKey()}
+                      >
+                        {FORM.saveKey}
+                      </button>
+                      {offerForget ? (
+                        <button
+                          type="button"
+                          className={SECONDARY_BUTTON}
+                          onClick={() => saveKey(true)}
+                        >
+                          {COPY.forgetOldGateway}
+                        </button>
+                      ) : null}
+                      {unifi?.configured ? (
+                        <button
+                          type="button"
+                          className={CANCEL_BUTTON}
+                          onClick={() => {
+                            setPasting(false);
+                            setApiKey("");
+                            setOfferForget(false);
+                          }}
+                        >
+                          {COPY.cancel}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3.5 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      // Until the settings load, the console's address isn't in the form yet.
-                      disabled={apiKey.length < 8 || !unifi}
                       className={PRIMARY_BUTTON}
-                      onClick={() => saveKey()}
+                      onClick={() => {
+                        setPasting(true);
+                        setApiKey("");
+                      }}
                     >
-                      {FORM.saveKey}
+                      {FORM.replaceKey}
                     </button>
-                    {offerForget ? (
-                      <button
-                        type="button"
-                        className={SECONDARY_BUTTON}
-                        onClick={() => saveKey(true)}
-                      >
-                        {COPY.forgetOldGateway}
-                      </button>
-                    ) : null}
-                    {unifi?.configured ? (
-                      <button
-                        type="button"
-                        className={CANCEL_BUTTON}
-                        onClick={() => {
-                          setPasting(false);
-                          setApiKey("");
-                          setOfferForget(false);
-                        }}
-                      >
-                        {COPY.cancel}
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      className={SECONDARY_BUTTON}
+                      onClick={() => void testConnection()}
+                    >
+                      {FORM.test}
+                    </button>
                   </div>
-                </div>
-              ) : (
-                <div className="mt-3.5 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={PRIMARY_BUTTON}
-                    onClick={() => {
-                      setPasting(true);
-                      setApiKey("");
-                    }}
-                  >
-                    {FORM.replaceKey}
-                  </button>
-                  <button
-                    type="button"
-                    className={SECONDARY_BUTTON}
-                    onClick={() => void testConnection()}
-                  >
-                    {FORM.test}
-                  </button>
-                </div>
-              )}
-              {probe ? <p className="mt-2.5 text-[14px]">{probe}</p> : null}
-              {probeError ? <div className="mt-2.5"><ErrorNote notice={probeError} /></div> : null}
-            </KeyCard>
-
-            {unifi?.configured ? <ContentFilteringCard /> : null}
+                )}
+                {probe ? <p className="mt-2.5 text-[14px]">{probe}</p> : null}
+                {probeError ? <div className="mt-2.5"><ErrorNote notice={probeError} /></div> : null}
+              </KeyCard>
+              {unifi?.configured ? <ContentFilteringCard /> : null}
+              <RequestsCard />
+            </div>
           </div>
         ) : null}
 
@@ -472,6 +475,12 @@ function Settings({ translationPrompt }: { translationPrompt: string }) {
       ) : null}
     </>
   );
+}
+
+/** FamilyFi's own requests to the gateway, read when the Gateway tab opens. */
+function RequestsCard() {
+  const { requests } = useGatewayRequests(request, useAppData().unifi);
+  return requests ? <GatewayRequestsCard requests={requests} /> : null;
 }
 
 /**
