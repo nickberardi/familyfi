@@ -1,7 +1,6 @@
 import type { Words } from "@/i18n/words";
 import type { ApiRequest } from "./api-client";
 import { ALERT_FORMAT, APP_ALERT_KINDS, isAlertKind, type AlertKind } from "./alert-kinds";
-import { compareSemver, parseSemver } from "./semver";
 
 /**
  * How the FamilyFi app signs up for alerts on its own server, and what its Alerts screen says. The
@@ -10,15 +9,6 @@ import { compareSemver, parseSemver } from "./semver";
  * locks each alert with it (src/server/alerts/payload.ts). Only an app's own paired device (an
  * `app:full` sign-in, its own id) may call these.
  */
-
-/** The first contract with alerts. An older server has none of these routes. */
-export const ALERTS_MIN_API = "1.4.0";
-
-/** Whether a server, by the `apiVersion` its `/health` reports, can send alerts. */
-export function supportsAlerts(apiVersion: string | null | undefined): boolean {
-  const server = parseSemver(apiVersion ?? "");
-  return Boolean(server) && compareSemver(server!, parseSemver(ALERTS_MIN_API)!) >= 0;
-}
 
 export type AlertPlatform = "ios" | "android";
 /** `development` for a build that gets its push token from Apple's sandbox. */
@@ -112,8 +102,6 @@ export function alertsScreenCopy({ t }: Words) {
     householdOff: t("connect.alertsHouseholdOff"),
     /** Names its place, beside the system settings action ("Open Settings") the blocked notice may show. */
     householdSettings: t("connect.alertsHouseholdSettings"),
-    /** The server is older than 1.4.0. */
-    unsupported: t("connect.alertsUnsupported"),
     kindsTitle: t("connect.alertsKinds"),
     failed: t("connect.alertsFailed"),
     /** This device's alerts could not be read from the server. */

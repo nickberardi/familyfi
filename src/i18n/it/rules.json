@@ -370,7 +370,6 @@
   "siriIsBlocked": "“C’è un blocco per {{name}} in FamilyFi?”",
   "siriAnyGroup": "un gruppo",
   "siriOpen": "Apri Comandi rapidi",
-  "siriNeedsUpdate": "Per usare Siri e Comandi rapidi, aggiorna il server FamilyFi dalle impostazioni sul computer.",
   "siriSettingUp": "Configurazione di Siri e Comandi rapidi…",
   "shortcutBlock": "Blocco per {{name}}",
   "shortcutsTitle": "Scorciatoie nella schermata Home",

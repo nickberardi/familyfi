@@ -507,7 +507,6 @@
   "alertsBlocked": "Las notificaciones están desactivadas para FamilyFi. Actívalas en Configuración en este dispositivo para recibirlas.",
   "alertsHouseholdOff": "Las notificaciones están desactivadas en tu hogar. Activa “Enviar notificaciones a la app FamilyFi” en “Ajustes” en FamilyFi.",
   "alertsHouseholdSettings": "Abrir ajustes del hogar",
-  "alertsUnsupported": "Tu servidor FamilyFi es muy antiguo para enviar notificaciones. Actualízalo para recibirlas.",
   "alertsKinds": "Enviar notificaciones sobre",
   "alertsFailed": "No se pudieron cambiar las notificaciones. Inténtalo de nuevo.",
   "alertsUnreadable": "No se pudieron leer las notificaciones de este dispositivo.",

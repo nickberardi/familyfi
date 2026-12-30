@@ -1,8 +1,7 @@
 import type { Words } from "@/i18n/words";
-import { ApiError, type ApiRequest } from "./api-client";
+import type { ApiRequest } from "./api-client";
 import type { ConnectionProfile } from "./companion-pairing";
 import { isAppControls } from "./pair-device";
-import { compareSemver, parseSemver } from "./semver";
 import type { Group, PairedPhone } from "./types";
 import { watchProvisioning, type WatchEnrollment, type WatchProvisioning } from "./watch";
 
@@ -13,15 +12,6 @@ import { watchProvisioning, type WatchEnrollment, type WatchProvisioning } from 
  * `app-controls` with the `app:rulesOnly` scope, its own bearer and refresh token, and the app as its parent,
  * so unpairing or revoking the app ends it too. Each app has at most one.
  */
-
-/** The first contract with `app:rulesOnly`. An older server refuses the enrollment. */
-export const APP_CONTROLS_MIN_API = "1.1.0";
-
-/** Whether a server, by the `apiVersion` its `/health` reports, can set an app's controls up. */
-export function supportsAppControls(apiVersion: string | null | undefined): boolean {
-  const server = parseSemver(apiVersion ?? "");
-  return Boolean(server) && compareSemver(server!, parseSemver(APP_CONTROLS_MIN_API)!) >= 0;
-}
 
 /** Where the app runs, for the names its system calls these by. */
 export type AppControlsPlatform = "apple" | "android";
@@ -63,8 +53,8 @@ export async function findAppControls(request: ApiRequest, appDeviceId: string):
   return devices.find((device) => isAppControls(device) && device.parentDeviceId === appDeviceId) ?? null;
 }
 
-/** Where the app's controls stand: the server cannot set them up, they are being set up, or they work. */
-export type AppControlsState = "unsupported" | "settingUp" | "ready";
+/** Where the app's controls stand: they are being set up, or they work. */
+export type AppControlsState = "settingUp" | "ready";
 
 /** The app's native side of its controls, as far as setting them up goes. */
 export type AppControlsBridge = {
@@ -76,11 +66,9 @@ export type AppControlsBridge = {
 };
 
 /**
- * Sets the app's controls up when they hold no sign-in: asks the server's version, claims the
- * sign-in and hands it to the native side. The app calls this after a household read, so controls
- * the household signed out are set up again. A server too old for them, or one that reports 1.1.0
- * from before they existed and so refuses the claim as invalid, reads as `unsupported`. Any other
- * failure throws, and the controls stay `settingUp` until the next try.
+ * Sets the app's controls up when they hold no sign-in: claims the sign-in and hands it to the
+ * native side. The app calls this after a household read, so controls the household signed out are
+ * set up again. A failure throws, and the controls stay `settingUp` until the next try.
  */
 export async function setUpAppControls(input: {
   bridge: AppControlsBridge;
@@ -88,21 +76,12 @@ export async function setUpAppControls(input: {
   profile: Pick<ConnectionProfile, "instanceId" | "publicKeyX">;
   platform: AppControlsPlatform;
   deviceName?: string | null;
-}): Promise<AppControlsState> {
+}): Promise<void> {
   const { bridge, request, profile, platform, deviceName } = input;
-  if (await bridge.isProvisioned()) return "ready";
-  const health = await request<{ apiVersion?: string }>("/api/v1/health");
-  if (!supportsAppControls(health.apiVersion)) return "unsupported";
+  if (await bridge.isProvisioned()) return;
   const controlsId = await bridge.clientId();
-  let enrollment: WatchEnrollment;
-  try {
-    enrollment = await enrollAppControls(request, controlsId, platform, deviceName);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 400 && error.code === "invalid_request") return "unsupported";
-    throw error;
-  }
+  const enrollment = await enrollAppControls(request, controlsId, platform, deviceName);
   await bridge.provision(JSON.stringify(appControlsProvisioning(controlsId, enrollment, profile)));
-  return "ready";
 }
 
 /** The app's Siri and Shortcuts screen on iPhone and iPad: what the actions are and how to say them. */
@@ -127,8 +106,6 @@ export function siriShortcutsCopy({ t }: Words) {
     /** The name in the examples when the household has no group yet. */
     anyGroup: t("rules.siriAnyGroup"),
     open: t("rules.siriOpen"),
-    /** The server is older than the first contract with a sign-in for the actions. */
-    needsUpdate: t("rules.siriNeedsUpdate"),
     /** The actions are not signed in yet: the app does that once it has read the household. */
     settingUp: t("rules.siriSettingUp"),
   };

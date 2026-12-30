@@ -483,7 +483,6 @@
   "alertsBlocked": "Notifications are off for FamilyFi. Turn them on in this device's Settings to get alerts.",
   "alertsHouseholdOff": "Alerts are off for your household. Turn on “Send alerts to the FamilyFi app” in FamilyFi's Settings.",
   "alertsHouseholdSettings": "Open household settings",
-  "alertsUnsupported": "Your FamilyFi server is too old to send alerts. Update it to get them.",
   "alertsKinds": "Send alerts about",
   "alertsFailed": "Couldn't change alerts. Try again.",
   "alertsUnreadable": "Couldn't read this device's alerts.",

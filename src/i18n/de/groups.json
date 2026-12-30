@@ -224,7 +224,6 @@
   "tilesAlreadyAdded": "Diese Kachel ist schon in den Schnelleinstellungen.",
   "tilesAddYourself": "Öffne die Schnelleinstellungen, tippe auf Bearbeiten und ziehe {{tile}} zu deinen Kacheln.",
   "tilesNoGroups": "Noch keine Gruppen.",
-  "tilesNeedsUpdate": "Aktualisiere für diese Kacheln deinen FamilyFi-Server am Computer in den Einstellungen.",
   "tilesSettingUp": "Kacheln werden eingerichtet …",
   "controlName": "Blockieren",
   "controlDescription": "Das Internet einer Gruppe im Kontrollzentrum blockieren oder freigeben.",

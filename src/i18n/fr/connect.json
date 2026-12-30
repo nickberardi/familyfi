@@ -507,7 +507,6 @@
   "alertsBlocked": "Les notifications sont désactivées pour FamilyFi. Active-les dans les réglages de cet appareil pour en recevoir.",
   "alertsHouseholdOff": "Les notifications sont désactivées pour ton foyer. Active « Envoyer des notifications à l’app FamilyFi » dans les réglages de FamilyFi.",
   "alertsHouseholdSettings": "Ouvrir les réglages du foyer",
-  "alertsUnsupported": "Ton serveur FamilyFi est trop ancien pour envoyer des notifications. Installe sa mise à jour pour en recevoir.",
   "alertsKinds": "Envoyer des notifications pour",
   "alertsFailed": "Impossible de modifier les notifications. Réessaie.",
   "alertsUnreadable": "Impossible de lire les notifications de cet appareil.",

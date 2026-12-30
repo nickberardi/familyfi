@@ -237,7 +237,6 @@
   "tilesAlreadyAdded": "Questo riquadro è già in Impostazioni rapide.",
   "tilesAddYourself": "Apri Impostazioni rapide, tocca Modifica, poi trascina “{{tile}}” tra i tuoi riquadri.",
   "tilesNoGroups": "Ancora nessun gruppo.",
-  "tilesNeedsUpdate": "Per usare i riquadri di Impostazioni rapide, aggiorna il server FamilyFi dalle impostazioni sul computer.",
   "tilesSettingUp": "Configurazione dei riquadri…",
   "controlName": "Blocco",
   "controlDescription": "Blocca o sblocca internet per un gruppo da Centro di Controllo.",

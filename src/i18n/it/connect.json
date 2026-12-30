@@ -507,7 +507,6 @@
   "alertsBlocked": "Le notifiche per FamilyFi non sono attive. Attivale nelle impostazioni di questo dispositivo per riceverle.",
   "alertsHouseholdOff": "Le notifiche non sono attive per la tua casa. Attiva “Invia notifiche all’app FamilyFi” in “Impostazioni” di FamilyFi.",
   "alertsHouseholdSettings": "Apri impostazioni della casa",
-  "alertsUnsupported": "Il tuo server FamilyFi è troppo vecchio per inviare notifiche. Aggiornalo per riceverle.",
   "alertsKinds": "Invia notifiche su",
   "alertsFailed": "FamilyFi non riesce a cambiare le notifiche. Riprova.",
   "alertsUnreadable": "FamilyFi non riesce a leggere le notifiche di questo dispositivo.",
