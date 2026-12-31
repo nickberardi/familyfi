@@ -353,7 +353,6 @@ export function assistantCopy({ t }: Words) {
     address: t("connect.assistantAddress"),
     mcp: t("connect.mcpAddress"),
     mcpHint: t("connect.mcpHint"),
-    notReached: t("connect.assistantNotReached"),
     blockedTailscale: t("connect.assistantUseOtherTailscale"),
     blockedAccess: t("connect.assistantUseOtherAccess"),
     quickTitle: t("connect.assistantQuickTitle"),

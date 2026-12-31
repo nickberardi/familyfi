@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGLISH } from "@/i18n/english";
 import { tableFor } from "@/i18n/tables";
 import { createWords } from "@/i18n/words";
-import { houseAreaCopy, houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
+import { houseAreaChanged, houseRadiusChoices, houseRadiusLabel, houseWifiLine, housePlaceText, parseHousePlace, consoleTimezoneHint } from "@/lib/settings-copy";
 import { createLoginLede, gatewayFacts, householdMemberNote, keyStatusLine, loginFormState, removeAdminConfirm, removeLoginConfirm, settingsTab, usernameFromName } from "@/lib/settings-copy";
 import type { UnifiSettings } from "@/lib/types";
 
@@ -139,7 +139,7 @@ describe("the house area card", () => {
     expect(houseWifiLine(["Home"], ENGLISH)).toBe("Home");
     expect(houseWifiLine(["Home", "Home IoT"], ENGLISH)).toBe("Home and Home IoT");
     expect(houseWifiLine(["A", "B", "C", "D", "E"], ENGLISH)).toBe("A, B, C, D and E");
-    expect(houseWifiLine([], ENGLISH)).toBe(houseAreaCopy(ENGLISH).noWifi);
+    expect(houseWifiLine([], ENGLISH)).toBe(ENGLISH.t("settings.houseNoWifi"));
   });
 
   it("reads a place as a map app shares it, and refuses one that isn't on Earth", () => {

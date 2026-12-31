@@ -80,7 +80,6 @@
   "listNoMatch": "Nothing matches this filter.",
   "listSearch": "Search name, IP or MAC",
   "listLoading": "Loading devices…",
-  "detailSubtitle": "Assignment persists while a device is offline.",
   "detailLoading": "Loading device…",
   "detailUnavailable": "Device details are unavailable right now.",
   "detailNotFound": "Device not found.",

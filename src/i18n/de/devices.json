@@ -80,7 +80,6 @@
   "listNoMatch": "Nichts passt zu diesem Filter.",
   "listSearch": "Name, IP oder MAC suchen",
   "listLoading": "Geräte werden geladen …",
-  "detailSubtitle": "Die Zuweisung bleibt, auch wenn ein Gerät offline ist.",
   "detailLoading": "Gerät wird geladen …",
   "detailUnavailable": "Die Gerätedetails sind gerade nicht verfügbar.",
   "detailNotFound": "Gerät nicht gefunden.",

@@ -9,7 +9,6 @@ import { GET as getConnection } from "@/app/api/v1/connection/route";
 import { POST as checkEndpoint } from "@/app/api/v1/connection/endpoints/[id]/check/route";
 import { GET as getGroupResolver } from "@/app/api/v1/groups/[id]/resolver/route";
 import { GET as getGroup } from "@/app/api/v1/groups/[id]/route";
-import { GET as getHealth } from "@/app/api/v1/health/route";
 import { GET as getUnifi } from "@/app/api/v1/settings/unifi/route";
 import { POST as testUnifi } from "@/app/api/v1/settings/unifi/test/route";
 import { GET as getUpdates } from "@/app/api/v1/settings/update/route";

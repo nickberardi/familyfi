@@ -278,7 +278,6 @@ const styles = StyleSheet.create({
   head: { gap: 2, paddingHorizontal: 18, paddingVertical: 15, borderBottomWidth: 1 },
   remoteHead: { alignItems: "center", gap: 12 },
   bold: { fontWeight: "600" },
-  regular: { fontWeight: "400" },
   grow: { flex: 1, minWidth: 200 },
   line: { marginTop: 2 },
   empty: { paddingHorizontal: 18, paddingVertical: 16 },

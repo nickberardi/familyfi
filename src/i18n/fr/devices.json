@@ -83,7 +83,6 @@
   "listNoMatch": "Rien ne correspond à ce filtre.",
   "listSearch": "Nom, IP ou MAC",
   "listLoading": "Chargement des appareils…",
-  "detailSubtitle": "L’attribution reste quand un appareil est hors ligne.",
   "detailLoading": "Chargement de l’appareil…",
   "detailUnavailable": "Les détails de l’appareil sont indisponibles pour l’instant.",
   "detailNotFound": "Appareil introuvable.",

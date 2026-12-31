@@ -170,7 +170,6 @@ export function groupEditCopy({ t }: Words) {
     open: t("groups.detailEdit"),
     title: (name: string) => t("groups.editTitle", { name }),
     blockButton: t("groups.editBlockButton"),
-    blockButtonAll: t("groups.editBlockButtonAll"),
     kidsCanAsk: t("groups.editKidsCanAsk"),
     kidsCanAskHelp: (name: string) => t("groups.editKidsCanAskHelp", { name }),
     blockButtonHelp: (name: string) => t("groups.editBlockButtonHelp", { name }),

@@ -7,7 +7,7 @@ import type { HouseholdLists } from "@/lib/household-state";
 import type { ApiRequest } from "@/lib/api-client";
 import type { HouseholdStore, MutateOptions, NoticeAction } from "@/lib/household-store";
 import type { Rule } from "@/lib/rules";
-import { askWaitChoices, askWaitLabel } from "@/lib/settings-copy";
+import { askWaitChoices, askWaitLabel } from "@/lib/wait-copy";
 import { setAskWait } from "@/lib/settings-writes";
 import type { Device, Group, GroupAsk } from "@/lib/types";
 import { groupCardControls } from "@/ui/group-card-controls";
