@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { apiCompatibility } from "@/lib/api-compat";
 import { CLIENT_SCOPES, actsLikeAgent, agentMayUseRemoteAccess, homeNetworkOnly, homeNetworkRefusal, homeNetworkRefused, mayHoldScope, signsInForGroup } from "@/lib/client-type";
 import { parsePairingCode } from "@/lib/pairing-code";
 

@@ -1,5 +1,5 @@
 import type { Words } from "@/i18n/words";
-import { ApiError, apiErrorOf, TransportError, waitForChange as pollChange, type ApiRequest } from "./api-client";
+import { ApiError, apiErrorOf, TransportError, type ApiRequest } from "./api-client";
 import { CSRF_COOKIE, CSRF_HEADER } from "./constants";
 
 export { ApiError };
@@ -48,7 +48,3 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 /** `api` as the shared store and writes call it: a JSON body, serialized here. */
 export const request: ApiRequest = (path, init = {}) =>
   api(path, { method: init.method, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
-
-export function waitForChange(changeId: string, attempts = 40) {
-  return pollChange(request, changeId, { attempts, words: apiWords() });
-}

@@ -133,7 +133,6 @@ export function settingsCopy({ t }: Words) {
     confirmPassword: t("settings.loginConfirm"),
     passwordPlaceholder: t("settings.loginPasswordPlaceholder"),
     confirmPlaceholder: t("settings.loginConfirmPlaceholder"),
-    loginNote: t("settings.loginNote"),
   } as const;
 }
 
@@ -242,7 +241,7 @@ export function asksCardCopy({ t }: Words) {
   } as const;
 }
 
-export { ASK_AHEAD_CHOICES, ASK_TIMEOUT_CHOICES, ASK_WAIT_CHOICES, askWaitChoices, askWaitLabel } from "./wait-copy";
+export { askWaitChoices } from "./wait-copy";
 
 /** A place as the House area field shows one. */
 const PLACE_EXAMPLE = "38.8977, -77.0365";
@@ -271,7 +270,6 @@ export function houseAreaCopy({ t }: Words) {
     },
     invalid: t("settings.houseInvalid", { place: PLACE_EXAMPLE }),
     wifi: t("settings.houseWifi"),
-    noWifi: t("settings.houseNoWifi"),
   } as const;
 }
 

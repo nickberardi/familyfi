@@ -97,7 +97,7 @@ describe("editing a group", () => {
       rule("countries", "Block countries", "domain", { builtIn: "countries" }),
     ];
     expect(blockButtonChoices(group(), rules, ENGLISH)).toEqual([
-      { value: "", label: groupEditCopy(ENGLISH).blockButtonAll },
+      { value: "", label: ENGLISH.t("groups.editBlockButtonAll") },
       { value: "r-video", label: "TV video" },
       { value: "r-screens", label: "Screens" },
       { value: "r-tiktok", label: "No TikTok" },

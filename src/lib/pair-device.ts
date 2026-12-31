@@ -29,7 +29,6 @@ export function pairCopy({ t }: Words) {
     moreWays: t("connect.pairMoreWays"),
     adminOnly: t("connect.pairAdminOnly"),
     loadFailed: t("connect.pairLoadFailed"),
-    actionFailed: t("connect.pairActionFailed"),
     paired: t("connect.pairedDevices"),
     pairedSub: t("connect.pairedDevicesSub"),
     /** The web's Pair Device, where agents are on Pair Agent. */
@@ -380,8 +379,6 @@ export function pairingSheetCopy(
     expired: t("connect.expired"),
     expiredLine: t("connect.codeExpired"),
     claimedLine: t("connect.sheetClaimed", { name: claimedName ?? "" }),
-    issueFailed: t("connect.codeFailed"),
-    accountsFailed: t("connect.accountsFailed"),
     noAccounts: t("connect.noAccounts"),
     noAccountsLink: t("connect.openSettings"),
     noGroups: t("connect.noFamily"),

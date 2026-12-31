@@ -97,5 +97,3 @@ export function createHouseDetector(deps: {
     },
   };
 }
-
-export type HouseDetector = ReturnType<typeof createHouseDetector>;

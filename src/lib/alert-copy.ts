@@ -284,9 +284,6 @@ export function alertsCardCopy({ t }: Words) {
     description: t("alerts.settingsDescription"),
     disclosureTitle: t("alerts.settingsDisclosure"),
     disclosure: [t("alerts.settingsDisclosureRelay"), t("alerts.settingsDisclosureLocked"), t("alerts.settingsDisclosureApple")],
-    /** Each paired app's own choice, as its tag on Pair Device. */
-    accessOn: t("alerts.accessOn"),
-    accessOff: t("alerts.accessOff"),
   } as const;
 }
 

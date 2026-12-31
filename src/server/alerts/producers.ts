@@ -4,7 +4,7 @@ import { ALERT_FORMAT, type AlertKind, type AskAnsweredData, type AskData, type 
 import { asPhoneGroup } from "@/lib/device-overrides";
 import { ME_QUIET_AFTER_MS } from "@/lib/me-protection";
 import { routinePatternOf, type RoutinePattern } from "@/lib/routine-pattern";
-import { needsPush, routinePushOf, type RoutinePush } from "@/lib/routine-push";
+import { needsPush, routinePushOf } from "@/lib/routine-push";
 import type { Device } from "@/lib/types";
 import { privateId, randomToken } from "../crypto";
 import { askingDevice } from "../child-day";

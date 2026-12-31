@@ -83,7 +83,6 @@
   "listNoMatch": "Nessun dispositivo corrisponde a questo filtro.",
   "listSearch": "Cerca per nome, IP o MAC",
   "listLoading": "Caricamento dei dispositivi…",
-  "detailSubtitle": "Il dispositivo resta nel suo gruppo anche quando è offline.",
   "detailLoading": "Caricamento del dispositivo…",
   "detailUnavailable": "Ora i dettagli del dispositivo non sono disponibili.",
   "detailNotFound": "Dispositivo non trovato.",

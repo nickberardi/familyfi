@@ -83,7 +83,6 @@
   "listNoMatch": "Nada coincide con este filtro.",
   "listSearch": "Buscar nombre, IP o MAC",
   "listLoading": "Cargando dispositivos…",
-  "detailSubtitle": "La asignación se mantiene aunque el dispositivo esté sin conexión.",
   "detailLoading": "Cargando dispositivo…",
   "detailUnavailable": "Los detalles del dispositivo no están disponibles ahora.",
   "detailNotFound": "No se encontró el dispositivo.",

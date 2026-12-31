@@ -130,7 +130,6 @@ export function devicesCopy({ t }: Words) {
   return {
     title: t("devices.listTitle"),
     subtitle: t("devices.listSubtitle"),
-    detailSubtitle: t("devices.detailSubtitle"),
     noDevices: t("devices.listEmpty"),
     noMatch: t("devices.listNoMatch"),
     search: t("devices.listSearch"),
