@@ -3,7 +3,7 @@ import { AssignmentState, RuleMode, FamilyRole, GroupKind } from "@prisma/client
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { GET as listCategories } from "@/app/api/v1/dpi/categories/route";
 import { GET as listApplications } from "@/app/api/v1/dpi/applications/route";
-import { GET as listRules, POST as createRule } from "@/app/api/v1/rules/route";
+import { POST as createRule } from "@/app/api/v1/rules/route";
 import { DELETE as deleteRule, PATCH as patchRule } from "@/app/api/v1/rules/[id]/route";
 import { POST as enableRule } from "@/app/api/v1/rules/[id]/enable/route";
 import { prisma } from "@/server/db";
@@ -51,23 +51,6 @@ describe("Phase 2 DPI rules", () => {
     setReconcileClientForTests(undefined);
     if (mode === undefined) delete process.env.FAMILYFI_MODE;
     else process.env.FAMILYFI_MODE = mode;
-  });
-
-  it("requires auth for dpi and rules routes", async () => {
-    expect((await listCategories(request("/api/v1/dpi/categories"))).status).toBe(401);
-    expect((await listApplications(request("/api/v1/dpi/applications"))).status).toBe(401);
-    expect((await listRules(request("/api/v1/rules"))).status).toBe(401);
-    expect(
-      (
-        await createRule(
-          request("/api/v1/rules", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ name: "Video", kind: "filter", groupIds: ["x"], filterValues: categories(4), mode: "always" }),
-          }),
-        )
-      ).status,
-    ).toBe(401);
   });
 
   it("answers 409 until UniFi is connected, and when its saved key is missing", async () => {

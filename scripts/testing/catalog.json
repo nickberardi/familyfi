@@ -190,12 +190,6 @@
         "unifi"
       ]
     },
-    "tests/unit/content-filter-conformance.test.ts": {
-      "categories": [
-        "contracts",
-        "rules"
-      ]
-    },
     "tests/unit/content-filter-mock.test.ts": {
       "categories": [
         "rules"
@@ -1488,12 +1482,6 @@
       "categories": [
         "display",
         "accessibility"
-      ]
-    },
-    "tests/unit/pause-sheet-custom.test.ts": {
-      "categories": [
-        "groups",
-        "display"
       ]
     },
     "tests/unit/pause-ending.test.ts": {

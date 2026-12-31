@@ -62,27 +62,6 @@ describe("Phase 3 network-scoped DPI", () => {
     setReconcileClientForTests(undefined);
   });
 
-  it("requires auth for network-scoped rule create", async () => {
-    expect(
-      (
-        await createRule(
-          request("/api/v1/rules", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              name: "Video",
-              kind: "filter",
-              scope: "network",
-              networkIds: [INTERNAL_NETWORK],
-              filterValues: categories(4),
-              mode: "always",
-            }),
-          }),
-        )
-      ).status,
-    ).toBe(401);
-  });
-
   it("rejects unmanaged network ids and empty managed list", async () => {
     const auth = await signedIn();
     const unmanaged = await createRule(

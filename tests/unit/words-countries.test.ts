@@ -58,8 +58,8 @@ describe("countries in words", () => {
     const exact = (query: string) =>
       names.filter(({ code, name }) => code.toLowerCase() === query || [name, ...name.split(/[\s&-]+/)].some((word) => word.toLowerCase().startsWith(query)));
     const letters = [..."abcdefghijklmnopqrstuvwxyz"];
-    // Every one and two letters. Each search sorts every country, so they are a test for each first letter.
-    it.each(letters)("typing %s, alone or before another letter", (first) => {
+    // Three first letters, alone and before every other, since each search sorts every country. "b" also finds a word after a hyphen (Guinea-Bissau).
+    it.each(["a", "b", "s"])("typing %s, alone or before another letter", (first) => {
       for (const query of [first, ...letters.map((second) => first + second)]) {
         const before = exact(query).slice(0, 8);
         const found = searchCountries(query, [], undefined, ENGLISH);

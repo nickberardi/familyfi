@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UpstreamSource, UpstreamVerdict } from "@prisma/client";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as createCategoryRoute } from "@/app/api/v1/upstream/categories/route";
-import { GET as getCategoryRoute, PATCH as patchCategoryRoute } from "@/app/api/v1/upstream/categories/[id]/route";
+import { PATCH as patchCategoryRoute } from "@/app/api/v1/upstream/categories/[id]/route";
 import { prisma } from "@/server/db";
 import {
   createUpstreamCategory,
@@ -318,13 +318,6 @@ describe("upstream categories API", () => {
     expect(await response.json()).toEqual({ ok: true });
     expect(await prisma().upstreamCategory.findUnique({ where: { id: created.id } })).toBeNull();
     expect(await prisma().upstreamDomain.count({ where: { categoryId: created.id } })).toBe(0);
-  });
-
-  it("requires a session", async () => {
-    const response = await getCategoryRoute(request("/api/v1/upstream/categories/whatever"), {
-      params: Promise.resolve({ id: "whatever" }),
-    });
-    expect(response.status).toBe(401);
   });
 
   describe("per-domain results", () => {

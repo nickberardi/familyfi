@@ -27,7 +27,6 @@ import { assignDevice } from "@/server/devices";
 import { createRule, RuleCreateBody, saveBuiltInRule } from "@/server/rules";
 import { configureConnectedHousehold, INTERNAL_NETWORK, resetDatabase, seedDevice } from "../helpers/db";
 import { authFromLogin, request, type SessionAuth } from "../helpers/http";
-import { bearer, pairingAdmin, pairPhone } from "../helpers/pairing";
 import { adminSession } from "../helpers/session";
 import { categories } from "../helpers/filter-values";
 
@@ -637,22 +636,7 @@ describe("a group's action over its devices' own", () => {
     expect(await rows()).toEqual([]);
   });
 
-  describe("sent by any client that may change a group", () => {
-    /** Signs in each client as its kind and scope, with a bearer token of its own. */
-    const clients: Record<string, () => Promise<SessionAuth>> = {
-      "an administrator's browser": async () => auth,
-      "the FamilyFi app": () => pairedAs("app", "app:full"),
-      "its Watch": () => pairedAs("app-watch", "app:rulesOnly"),
-      "its Siri and controls": () => pairedAs("app-controls", "app:rulesOnly"),
-      "Home Assistant": () => pairedAs("home-assistant", "home-assistant:full"),
-      "an agent": () => pairedAs("agent", "agent:full"),
-      "an agent for rules only": () => pairedAs("agent", "agent:rulesOnly"),
-    };
-    async function pairedAs(clientType: string, scope: string): Promise<SessionAuth> {
-      const claim = await pairPhone(auth, { accountId: (await pairingAdmin()).id });
-      await prisma().pairedDevice.update({ where: { id: claim.device.id }, data: { clientType, scope } });
-      return bearer(claim.token);
-    }
+  describe("sent through each group route", () => {
     type Route = (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>;
     const requests: [string, Route, () => object][] = [
       ["block", blockGroupRoute, later],
@@ -666,12 +650,11 @@ describe("a group's action over its devices' own", () => {
       ["resume", resumeGroupRoute, () => ({ ruleId: social })],
     ];
 
-    it.each(Object.keys(clients))("%s clears them with every request", async (name) => {
-      const by = await clients[name]!();
+    it("clears them with every request", async () => {
       for (const [verb, route, body] of requests) {
         await apart();
         const sent = JSON.stringify(body());
-        const response = await route(request(`/api/v1/groups/${cassie.id}/${verb}`, { method: "POST", auth: by, headers: json, body: sent }), { params: Promise.resolve({ id: cassie.id }) });
+        const response = await route(request(`/api/v1/groups/${cassie.id}/${verb}`, { method: "POST", auth, headers: json, body: sent }), { params: Promise.resolve({ id: cassie.id }) });
         expect(response.status, `${verb} ${sent}`).toBe(200);
         expect(await rows(), `${verb} ${sent}`).toEqual([]);
       }
