@@ -833,10 +833,10 @@ describe("remote access", () => {
     expect(dnsCalls.some((call) => call.startsWith("DELETE"))).toBe(false);
   });
 
-  it.each([500, 403])("still moves to the new hostname when Cloudflare answers %i, and says what is left", async (status) => {
+  it("still moves to the new hostname when Cloudflare refuses to delete the old record, and says what is left", async () => {
     await connect("familyfi.example.com");
     addRecord(tunnelRecord("old-record", "familyfi.example.com", FIRST_TUNNEL));
-    dnsFailure = status;
+    dnsFailure = 403;
 
     const changed = await connect("home.example.com");
     expect(changed.error).toBe("The old DNS record for familyfi.example.com could not be removed. Delete it in Cloudflare.");

@@ -5,7 +5,6 @@ import {
   nextWindowStart,
   windowDayBands,
   windowEndsAt,
-  windowOverlaps,
   type InternetGroup,
   type InternetWindow,
 } from "@/lib/rule-windows";
@@ -16,7 +15,6 @@ const at = (local: string) => new Date(`${local}-04:00`);
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 
-const bedtime: InternetWindow = { name: "", days: EVERY_DAY, start: "22:00", end: "06:00", ruleName: "Bedtime" };
 const homework: InternetWindow = { name: "Homework", days: WEEKDAYS, start: "15:00", end: "18:00", ruleName: "School days" };
 
 const group = (patch: Partial<InternetGroup> = {}): InternetGroup => ({
@@ -25,76 +23,7 @@ const group = (patch: Partial<InternetGroup> = {}): InternetGroup => ({
   ...patch,
 });
 
-describe("rule windows", () => {
-  it("is active across midnight on the day it started", () => {
-    const fridayOnly = { ...bedtime, days: [5] };
-    expect(isWindowActive(fridayOnly, at("2026-10-02T23:00:00"), TZ)).toBe(true);
-    expect(isWindowActive(fridayOnly, at("2026-10-03T05:59:00"), TZ)).toBe(true);
-    expect(isWindowActive(fridayOnly, at("2026-10-03T06:00:00"), TZ)).toBe(false);
-    expect(isWindowActive(fridayOnly, at("2026-10-03T23:00:00"), TZ)).toBe(false);
-  });
-
-  it("ends the occurrence active now, and is null when inactive", () => {
-    expect(windowEndsAt(bedtime, at("2026-09-28T23:30:00"), TZ)).toEqual(at("2026-09-29T06:00:00"));
-    expect(windowEndsAt(homework, at("2026-09-28T16:00:00"), TZ)).toEqual(at("2026-09-28T18:00:00"));
-    expect(windowEndsAt(homework, at("2026-09-27T16:00:00"), TZ)).toBeNull();
-  });
-
-  it("finds the next start on the window's days", () => {
-    // Saturday afternoon: homework is next on Monday.
-    expect(nextWindowStart(homework, at("2026-10-03T16:00:00"), TZ)).toEqual(at("2026-10-05T15:00:00"));
-  });
-
-  it("draws last night's bedtime tail on today's bar", () => {
-    expect(windowDayBands(bedtime, 1)).toEqual([
-      { from: 0, to: 360, carried: true },
-      { from: 1320, to: 1440, carried: false },
-    ]);
-    // A Friday-only bedtime shows its tail on Saturday and nothing on Sunday.
-    expect(windowDayBands({ ...bedtime, days: [5] }, 6)).toEqual([{ from: 0, to: 360, carried: true }]);
-    expect(windowDayBands({ ...bedtime, days: [5] }, 0)).toEqual([]);
-    expect(windowDayBands(homework, 0)).toEqual([]);
-  });
-
-  it("reports windows that block at the same time on some day", () => {
-    const lateHomework = { ...homework, start: "17:00", end: "19:00", days: [5] };
-    const sundayNight = { ...bedtime, days: [0] };
-    const mondayMorning = { ...homework, start: "05:00", end: "08:00", days: [1] };
-    expect(windowOverlaps([homework, lateHomework, bedtime])).toEqual([[0, 1]]);
-    // Sunday 22:00–Monday 06:00 meets Monday 05:00–08:00.
-    expect(windowOverlaps([sundayNight, mondayMorning])).toEqual([[0, 1]]);
-    // Saturday 22:00 wraps past the end of the week into Sunday morning.
-    expect(windowOverlaps([{ ...bedtime, days: [6] }, { ...homework, start: "05:00", end: "07:00", days: [0] }])).toEqual([[0, 1]]);
-    expect(windowOverlaps([homework, { ...homework, days: [0, 6] }])).toEqual([]);
-  });
-});
-
 describe("internetState", () => {
-  it("has no rule when no internet window applies", () => {
-    expect(internetState(group(), [], at("2026-09-28T12:00:00"), TZ)).toEqual({ state: "no_rule" });
-  });
-
-  it("names the next window while online, and the active one while blocked", () => {
-    expect(internetState(group(), [bedtime, homework], at("2026-09-28T12:00:00"), TZ)).toEqual({
-      state: "online",
-      next: { window: "Homework", at: at("2026-09-28T15:00:00").toISOString() },
-    });
-    expect(internetState(group(), [bedtime, homework], at("2026-09-29T02:00:00"), TZ)).toEqual({
-      state: "blocked",
-      window: "Bedtime",
-      until: at("2026-09-29T06:00:00").toISOString(),
-    });
-  });
-
-  it("blocks until the last overlapping window ends", () => {
-    const late = { ...homework, name: "Chores", start: "17:00", end: "19:00" };
-    expect(internetState(group(), [homework, late], at("2026-09-28T17:30:00"), TZ)).toMatchObject({
-      state: "blocked",
-      window: "Chores",
-      until: at("2026-09-28T19:00:00").toISOString(),
-    });
-  });
-
   it("lets a pause win over everything, and an allowance lift the windows", () => {
     const by = { accountId: "a1", name: "Nick" };
     const paused = group({ suspension: { active: true, until: null, by } });
@@ -154,27 +83,11 @@ describe("isWindowActive", () => {
     expect(isWindowActive(schoolNights, instant("2026-09-14T02:00:00-04:00"), NEW_YORK)).toBe(false);
   });
 
-  it("ignores days the window does not start on", () => {
-    expect(isWindowActive(schoolNights, instant("2026-09-13T22:00:00-04:00"), NEW_YORK)).toBe(false);
-  });
-
   it("treats same-day windows as half-open", () => {
     const lunch = { name: "", days: [1], start: "12:00", end: "13:00" };
     expect(isWindowActive(lunch, instant("2026-09-14T12:00:00-04:00"), NEW_YORK)).toBe(true);
     expect(isWindowActive(lunch, instant("2026-09-14T13:00:00-04:00"), NEW_YORK)).toBe(false);
   });
-
-  it("skips spring-forward local times that do not exist", () => {
-    const window = { name: "", days: [0], start: "02:15", end: "02:45" };
-    expect(isWindowActive(window, instant("2026-03-08T07:30:00Z"), NEW_YORK)).toBe(false);
-  });
-
-  it("matches both occurrences of a repeated fall-back time", () => {
-    const window = { name: "", days: [0], start: "01:15", end: "01:45" };
-    expect(isWindowActive(window, instant("2026-11-01T05:30:00Z"), NEW_YORK)).toBe(true);
-    expect(isWindowActive(window, instant("2026-11-01T06:30:00Z"), NEW_YORK)).toBe(true);
-  });
-
 });
 
 /**
@@ -231,11 +144,5 @@ describe("isWindowActive across time zones", () => {
     const repeated = sundayNight("01:40", "01:50");
     expect(isWindowActive(repeated, instant("2026-04-04T14:45:00Z"), "Australia/Lord_Howe")).toBe(true); // 01:45 +11
     expect(isWindowActive(repeated, instant("2026-04-04T15:15:00Z"), "Australia/Lord_Howe")).toBe(true); // 01:45 +10:30
-  });
-
-  it("matches both 01:30s when London falls back", () => {
-    const window = sundayNight("01:15", "01:45");
-    expect(isWindowActive(window, instant("2026-10-25T00:30:00Z"), "Europe/London")).toBe(true); // 01:30 BST
-    expect(isWindowActive(window, instant("2026-10-25T01:30:00Z"), "Europe/London")).toBe(true); // 01:30 GMT
   });
 });

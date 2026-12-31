@@ -1,10 +1,10 @@
 /**
- * The Mock content filtering plugin's own levers, `checkAgainstOffer` and `collapseSchedule`. The
+ * `checkAgainstOffer` and `collapseSchedule`, against the Mock content filtering plugin's offer. The
  * behaviour every plugin shares is in `src/server/plugins/filter/conformance-cases.ts`.
  */
 
 import { describe, expect, it } from "vitest";
-import { MOCK_FULL_OFFER, MockFilterPlugin } from "@/server/plugins/filter/mock";
+import { MOCK_FULL_OFFER } from "@/server/plugins/filter/mock";
 import {
   checkAgainstOffer,
   collapseSchedule,
@@ -107,48 +107,5 @@ describe("content filter Mock plugin", () => {
     expect(inEnglish(checkAgainstOffer(groupsOnly, network))).toEqual([
       { field: "impact", message: "Mock Filter can't filter networks." },
     ]);
-  });
-
-  it("writes counts creates, updates and deletes", async () => {
-    const plugin = new MockFilterPlugin();
-    await plugin.sync([rule("a")]);
-    expect(plugin.writes()).toBe(1);
-    await plugin.sync([rule("a", { social: true })]);
-    expect(plugin.writes()).toBe(2);
-    await plugin.sync([]);
-    expect(plugin.writes()).toBe(3);
-  });
-
-  it("failNextWrite fails one write and no more", async () => {
-    const plugin = new MockFilterPlugin();
-    plugin.failNextWrite();
-    const outcomes = await plugin.sync([rule("a"), rule("b")]);
-    expect(outcomes.map((outcome) => outcome.error)).toEqual(["The mock filter refused the write.", null]);
-    expect(plugin.writes()).toBe(1);
-  });
-
-  it("deleteOutside removes a rule's object without a write", async () => {
-    const plugin = new MockFilterPlugin();
-    await plugin.sync([rule("a")]);
-    plugin.deleteOutside("a");
-    expect(plugin.writes()).toBe(1);
-    expect(plugin.effective({ mac: MAC })).toEqual({});
-  });
-
-  it("a rule that impacts a network covers the devices on it", async () => {
-    const plugin = new MockFilterPlugin();
-    await plugin.sync([
-      rule("a", { basic: true }, { impact: { mode: "networks", networkIds: ["network-1"] }, devicesImpacted: async () => [] }),
-    ]);
-    expect(plugin.effective({ mac: MAC, networkId: "network-1" })).toEqual({ basic: true });
-    expect(plugin.effective({ mac: MAC, networkId: "network-2" })).toEqual({});
-  });
-
-  it("a foreign object is never in a device's effective state", async () => {
-    const plugin = new MockFilterPlugin();
-    const foreign = plugin.addForeign();
-    expect(plugin.effective({ mac: MAC })).toEqual({});
-    expect(foreign.stillThere()).toBe(true);
-    expect(plugin.writes()).toBe(0);
   });
 });

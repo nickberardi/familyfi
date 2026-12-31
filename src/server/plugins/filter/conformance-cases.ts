@@ -1,9 +1,9 @@
 /**
  * The behaviour FamilyFi relies on from every content filtering plugin, as cases that run against
- * any plugin through a fixture. `tests/unit/content-filter-conformance.test.ts` runs them against
- * the Mock. A case that needs something the plugin doesn't offer says so in `applies`, and is
- * skipped for that plugin. A case picks its items from the offer by type, never by id, so it runs
- * against any plugin.
+ * any plugin through a fixture. `tests/unit/content-filter-unifi.test.ts` runs them against
+ * the UniFi and CyberSecure plugins. A case that needs something the plugin doesn't offer says so in
+ * `applies`, and is skipped for that plugin. A case picks its items from the offer by type, never by
+ * id, so it runs against any plugin.
  */
 
 import assert from "node:assert/strict";

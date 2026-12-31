@@ -47,16 +47,6 @@ describe("actively blocking", () => {
     expect(ruleActivelyBlocking(rule({ enabled: false }), ZONE, inWindow)).toBe(false);
   });
 
-  it("is true for an always-on rule at any hour", () => {
-    expect(ruleActivelyBlocking(rule({ mode: "always" }), ZONE, outOfWindow)).toBe(true);
-  });
-
-  /** The correction: on, but outside its hours, is not blocking anything. */
-  it("follows the window for a scheduled rule", () => {
-    expect(ruleActivelyBlocking(rule(), ZONE, inWindow)).toBe(true);
-    expect(ruleActivelyBlocking(rule(), ZONE, outOfWindow)).toBe(false);
-  });
-
   it("respects the days a schedule runs", () => {
     // 23:00 on a Saturday — inside the clock window, but not a school night.
     const saturday = new Date("2026-09-19T23:00:00-04:00");

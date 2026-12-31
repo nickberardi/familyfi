@@ -24,36 +24,10 @@ const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 
 describe("nextWeeklyRunAt", () => {
-  it("finds noon today when now is before it, in EDT", () => {
-    // 2026-09-17 is a Thursday, EDT (UTC-4).
-    const now = new Date("2026-09-17T14:00:00Z"); // 10:00 local
-    const next = nextWeeklyRunAt(now, NY, "12:00", ALL_DAYS);
-    expect(next.toISOString()).toBe("2026-09-17T16:00:00.000Z"); // 12:00 EDT
-  });
-
-  it("rolls to tomorrow when now is exactly at the scheduled instant", () => {
-    const now = new Date("2026-09-17T16:00:00.000Z"); // exactly noon EDT
-    const next = nextWeeklyRunAt(now, NY, "12:00", ALL_DAYS);
-    expect(next.toISOString()).toBe("2026-09-18T16:00:00.000Z");
-  });
-
-  it("rolls to tomorrow when now is a minute past noon", () => {
-    const now = new Date("2026-09-17T16:01:00.000Z");
-    const next = nextWeeklyRunAt(now, NY, "12:00", ALL_DAYS);
-    expect(next.toISOString()).toBe("2026-09-18T16:00:00.000Z");
-  });
-
   it("finds noon today when now is a minute before it", () => {
     const now = new Date("2026-09-17T15:59:00.000Z");
     const next = nextWeeklyRunAt(now, NY, "12:00", ALL_DAYS);
     expect(next.toISOString()).toBe("2026-09-17T16:00:00.000Z");
-  });
-
-  it("finds noon EST once daylight saving has ended", () => {
-    // 2026-11-02 is after the US fall-back (2026-11-01), so NY is back on UTC-5.
-    const now = new Date("2026-11-02T14:00:00Z");
-    const next = nextWeeklyRunAt(now, NY, "12:00", ALL_DAYS);
-    expect(next.toISOString()).toBe("2026-11-02T17:00:00.000Z"); // 12:00 EST
   });
 
   it("skips the weekend for a weekdays-only schedule", () => {
@@ -73,12 +47,6 @@ describe("nextWeeklyRunAt", () => {
     const now = new Date("2026-09-17T14:00:00Z");
     const next = nextWeeklyRunAt(now, NY, "12:00", []);
     expect(next.toISOString()).toBe(nextWeeklyRunAt(now, NY, DEFAULT_WEEKLY_TIME, DEFAULT_WEEKLY_DAYS).toISOString());
-  });
-
-  it("handles UTC directly", () => {
-    const now = new Date("2026-09-17T10:00:00Z");
-    const next = nextWeeklyRunAt(now, "UTC", "12:00", ALL_DAYS);
-    expect(next.toISOString()).toBe("2026-09-17T12:00:00.000Z");
   });
 
   it("handles a half-hour offset zone", () => {

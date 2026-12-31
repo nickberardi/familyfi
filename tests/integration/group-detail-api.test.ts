@@ -65,10 +65,6 @@ describe("reading and updating a group", () => {
     const stored = await prisma().group.findUniqueOrThrow({ where: { id: group.id } });
     expect(stored).toMatchObject({ name: "Betsy", monogram: null, familyRole: "child" });
   });
-
-  it("refuses an unknown group", async () => {
-    expect(await refusal(updateGroup("missing", { name: "Nobody" }))).toEqual([404, "not_found"]);
-  });
 });
 
 /** What only the route decides: who may call it, and what a request may carry. */

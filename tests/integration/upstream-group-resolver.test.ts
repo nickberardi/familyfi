@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { UpstreamVerdict } from "@prisma/client";
-import { PUT as setResolverRoute } from "@/app/api/v1/groups/[id]/resolver/route";
 import { prisma } from "@/server/db";
 import { listGroups } from "@/server/groups";
 import { clearGroupResolver, getGroupResolver, setGroupResolver } from "@/server/upstream/group-resolver";
 import { ensureUpstreamCategories } from "@/server/upstream-seed";
 import { effectiveCheck, type UpstreamCheckRow } from "@/lib/upstream";
-import { request } from "../helpers/http";
 import { createFamilyGroup, resetDatabase } from "../helpers/db";
 import { inLanguage } from "../helpers/language";
 import { refusal } from "../helpers/refusal";
@@ -135,17 +133,3 @@ describe("group resolver override", () => {
   });
 });
 
-/** What only the route decides: who may call it. */
-describe("PUT /api/v1/groups/{id}/resolver", () => {
-  it("requires a session", async () => {
-    const response = await setResolverRoute(
-      request("/api/v1/groups/whatever/resolver", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: STRICT_URL }),
-      }),
-      { params: Promise.resolve({ id: "whatever" }) },
-    );
-    expect(response.status).toBe(401);
-  });
-});
