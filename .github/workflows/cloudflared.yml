@@ -3,7 +3,8 @@ name: cloudflared
 # Keeps the image's pinned cloudflared current. Dependabot does not see it: the Dockerfile
 # downloads a release binary and checks it against hashes, rather than using an image.
 # On the 1st and 15th, scripts/update-cloudflared.sh pins Cloudflare's latest release and
-# this opens a PR when that changes the pin. Run it by hand from the Actions tab.
+# this opens a PR when that changes the pin, with auto-merge on, so GitHub squashes it once
+# main's required checks pass. Run it by hand from the Actions tab.
 on:
   schedule:
     - cron: "0 6 1,15 * *"
@@ -51,6 +52,11 @@ jobs:
           git switch -c "$branch"
           git commit -am "Bump cloudflared to $version"
           git push --force origin "$branch"
-          body="Pins the image's cloudflared to [$version](https://github.com/cloudflare/cloudflared/releases/tag/$version). The sidecar example in docs/setup.md follows. Both Linux hashes were computed from the downloads and match the release notes. Read the notes for changes to quick tunnels or \`tunnel login\` before merging."
-          jq -n --arg head "$branch" --arg title "Bump cloudflared to $version" --arg body "$body" \
-            '{base: "main", head: $head, title: $title, body: $body}' | api -X POST --data @- "$pulls" >/dev/null
+          body="Pins the image's cloudflared to [$version](https://github.com/cloudflare/cloudflared/releases/tag/$version). The sidecar example in docs/setup.md follows. Both Linux hashes were computed from the downloads and match the release notes. It merges itself once main's required checks pass. None of them runs cloudflared."
+          id="$(jq -n --arg head "$branch" --arg title "Bump cloudflared to $version" --arg body "$body" \
+            '{base: "main", head: $head, title: $title, body: $body}' | api -X POST --data @- "$pulls" | jq -r .node_id)"
+          # GraphQL answers 200 even when it refuses, so its errors fail the job here.
+          jq -n --arg id "$id" '{variables: {id: $id}, query: "mutation($id: ID!) {
+            enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }"}' |
+            api -X POST --data @- https://api.github.com/graphql |
+            jq -e 'if .errors then error(.errors[0].message) else true end'
