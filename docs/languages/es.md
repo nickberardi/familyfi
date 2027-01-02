@@ -175,6 +175,7 @@ group and a rule of the same name never share one.
 | English | Spanish | Example | Not, and why |
 | --- | --- | --- | --- |
 | Rule | la regla | "Regla nueva" (new rule) | Not la norma, el horario (only the times) or la política (UniFi's word). |
+| Draft rule | el borrador de regla | "Te compartieron un borrador de regla" (A draft rule was shared with you) | Borrador is what mail apps call an unsent message. |
 | A rule applies, stops blocking | se aplica, deja de bloquear | "Las reglas se aplican otra vez" (the rules apply again) | Not rige or está vigente. |
 | Window | la franja | "2 franjas sin internet" (2 windows without internet) | Not la ventana, which is a window on a screen. Not "franja horaria", which some countries say for a time zone. |
 | Schedule (the times) | el horario, según el horario | "Horario de hoy" (today's schedule) | Not la programación, which is also for TV and code. |

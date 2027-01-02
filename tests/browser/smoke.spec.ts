@@ -32,6 +32,25 @@ async function csrfHeaders(page: Page): Promise<Record<string, string>> {
   return { "x-csrf-token": csrf, "content-type": "application/json" };
 }
 
+test("a shared draft rule opens filled in, after signing in", async ({ page }) => {
+  test.skip(!password, "FAMILYFI_DEFAULT_PASSWORD is required for browser tests");
+  const shared = { version: 1, from: "agent", name: "Shared draft", kind: "filter", groups: ["not-in-this-household"], websites: ["example.com"], windows: [{ days: [1], start: "15:00", end: "18:00" }] };
+  await page.goto(`/rules/new?draft=${Buffer.from(JSON.stringify(shared)).toString("base64url")}`);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password!);
+  await page.getByLabel("Password").press("Enter");
+  await expect(page).toHaveURL(/\/rules\/new\?draft=/);
+  await expect(page.getByRole("textbox", { name: "Rule name" })).toHaveValue("Shared draft");
+  const notice = page.getByTestId("rule-shared");
+  await expect(notice).toContainText("Who is this draft rule for?");
+  // Picking who it is for clears the question.
+  const headers = await csrfHeaders(page);
+  const { groups } = (await (await page.request.get("/api/v1/groups", { headers })).json()) as { groups: { name: string }[] };
+  await page.getByRole("button", { name: groups[0].name, exact: true }).click();
+  await expect(notice).toContainText("A draft rule was shared with you");
+  await expect(notice).toContainText("It came from your AI agent.");
+});
+
 test("sign-in and household pages", async ({ page }) => {
   test.skip(!password, "FAMILYFI_DEFAULT_PASSWORD is required for browser tests");
   await page.goto("/login");

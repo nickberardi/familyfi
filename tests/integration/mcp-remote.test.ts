@@ -205,7 +205,7 @@ describe("FamilyFi's MCP address", () => {
     expect((await rpc(token, { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
 
     const list = (await (await rpc(token, { jsonrpc: "2.0", id: 2, method: "tools/list" })).json()) as { result: { tools: { name: string }[] } };
-    expect(list.result.tools.map((tool) => tool.name)).toEqual(["household", "list_groups", "get_group", "list_rules", "list_devices", "get_change", "group_action", "rule_action", "api_get"]);
+    expect(list.result.tools.map((tool) => tool.name)).toEqual(["household", "list_groups", "get_group", "list_rules", "list_devices", "get_change", "group_action", "rule_action", "draft_rule", "api_get"]);
 
     const household = await callTool(token, "household");
     expect(household.isError).toBe(false);

@@ -759,7 +759,15 @@ pairing: a copy waits up to 30 seconds for another's refresh, and takes the lock
 that process has exited or has held it for ten minutes. It speaks MCP over stdio, and its tools wrap the routes the agent guide documents; tools
 that change the household are listed by scope: `group_action` and `rule_action` to `agent:rulesOnly`
 and `agent:full`, and `assign_device` and `api_request` (any other write) to `agent:full` alone;
-`api_get` reads any route the scope allows. Like the guide, neither download is served over remote
+`api_get` reads any route the scope allows. `draft_rule`, listed to every scope, saves nothing: it
+turns the names an agent was given into a whole rule, or asks which was meant, and answers a link that
+opens the rule editor filled in, for an administrator to check and save
+([`src/lib/shared-rule.ts`](../src/lib/shared-rule.ts) reads it, as untrusted). The draft travels in
+the link alone. From a computer at home the link is the web app's `/rules/new?draft=…`, kept through
+sign-in, and an `agent:full` agent also gets the `POST /rules` body to send once the person says yes.
+At the MCP address the link is `https://getfamilyfi.com/rule/#draft=…`, a page that hands the draft to
+the FamilyFi app (`familyfi://rules/new?draft=…`) and, since it follows the `#`, never receives it.
+Like the guide, neither download is served over remote
 access.
 
 #### MCP address

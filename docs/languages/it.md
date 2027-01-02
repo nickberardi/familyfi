@@ -165,6 +165,7 @@ never share one.
 | English | Italian | Example | Not, and why |
 | --- | --- | --- | --- |
 | Rule | la regola | "Nuova regola" (new rule) | Not l’orario (only the times) and not la policy (UniFi's word). |
+| Draft rule | la bozza di regola | "Hai ricevuto una bozza di regola" (A draft rule was shared with you) | Bozza is what mail apps call an unsent message. |
 | Internet rule | la regola su internet | "Ora nessuna regola su internet blocca questo gruppo." (No internet rule is blocking this group now.) | |
 | Block button default | Pulsante Blocca. In a sentence: la regola del pulsante Blocca | "Pulsante Blocca: Tutto internet" (Block button default: all internet) | A button is il pulsante, a switch is l’interruttore. |
 | Applies, in force | vale | "Le regole valgono di nuovo." (The rules apply again.) | Not è applicata. |

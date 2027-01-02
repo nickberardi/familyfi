@@ -20,4 +20,11 @@ describe("page proxy", () => {
     expect(visit("/family")).toBe("http://familyfi.local/login");
     expect(visit("/family", "signed-in")).toBeNull();
   });
+
+  it("keeps a shared draft rule through sign-in, and nothing else of a link", () => {
+    expect(visit("/rules/new?draft=abc&group=g1")).toBe("http://familyfi.local/login?draft=abc");
+    expect(visit("/rules/new?group=g1")).toBe("http://familyfi.local/login");
+    expect(visit("/family?draft=abc")).toBe("http://familyfi.local/login");
+    expect(visit("/rules/new?draft=abc", "signed-in")).toBeNull();
+  });
 });

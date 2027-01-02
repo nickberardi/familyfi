@@ -30,9 +30,9 @@ export async function browserSignIn(username: string, password: string, words: W
 
 /**
  * The shared sign-in form (`src/ui/SignInForm.tsx`), signing in with the browser's cookie session.
- * `demoLogin` fills it in on the public demo, where every visitor uses the same login.
+ * `draft` is the shared draft rule the link was for, which opens once signed in. `demoLogin` fills it in on the public demo, where every visitor uses the same login.
  */
-export function SignInForm({ demoLogin }: { demoLogin?: { username: string; password: string } }) {
+export function SignInForm({ draft, demoLogin }: { draft?: string; demoLogin?: { username: string; password: string } }) {
   const router = useRouter();
   const words = useWords();
 
@@ -40,7 +40,7 @@ export function SignInForm({ demoLogin }: { demoLogin?: { username: string; pass
     const error = await browserSignIn(username, password, words);
     if (error) return error;
     // Home sends a household with no gateway yet to first-time setup, and everyone else to Family.
-    router.replace("/");
+    router.replace(draft ? `/rules/new?${new URLSearchParams({ draft })}` : "/");
     router.refresh();
     return null;
   }

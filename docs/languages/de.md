@@ -92,6 +92,7 @@ never share one.
 | English | German | Example | Not, and why |
 | --- | --- | --- | --- |
 | Rule | die Regel | "Neue Regel" (new rule) | Not der Zeitplan (only the times) and not die Richtlinie (UniFi's word). |
+| Draft rule | der Regelentwurf | "Ein Regelentwurf wurde mit dir geteilt" (A draft rule was shared with you) | One word, as Apple and Google say Entwurf for an unsent mail. |
 | Window | das Zeitfenster | "2 Zeitfenster ohne Internet" (2 windows without internet) | Not das Fenster, which is a window on a screen. |
 | Schedule (the times) | der Zeitplan, nach Zeitplan | "Zeitplan für heute" (today's schedule) | Not der Stundenplan, which is a school timetable. |
 | Applies to | gilt für | "Gilt für: Sam" (applies to Sam) | Not wird angewendet auf. |

@@ -13,7 +13,7 @@ import { Marked, VALUE } from "@/ui/Marked";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ draft?: string | string[] }> }) {
   // A new install signs its first admin in through setup, which hands over the admin password, but
   // only at a home network address (`setupRedirect`); anywhere else the form asks for it instead.
   // If the database cannot answer, the form still shows, so sign-in reports the problem.
@@ -26,6 +26,7 @@ export default async function LoginPage() {
   // Without a password the form stays empty, so sign-in reports the problem as it does elsewhere.
   const demoPassword = demo ? demoSignInPassword() : "";
   const demoLogin = demoPassword ? { username: DEV_ADMIN.username, password: demoPassword } : undefined;
+  const { draft } = await searchParams;
   const { t } = await serverWords();
   const bold = (text: string) => <span className="font-semibold text-[var(--ff-ink)]">{text}</span>;
   return (
@@ -41,7 +42,7 @@ export default async function LoginPage() {
         <p className="text-center text-[14px] leading-5 text-[var(--ff-muted)]">
           {t("shell.signInLede")}
         </p>
-        <SignInForm demoLogin={demoLogin} />
+        <SignInForm draft={typeof draft === "string" ? draft : undefined} demoLogin={demoLogin} />
         {demoLogin ? (
           <p className="text-[14px] leading-5 text-[var(--ff-muted)]">
             <Marked

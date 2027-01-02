@@ -17,7 +17,9 @@ export function proxy(request: NextRequest) {
   if (!session) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.search = "";
+    // A shared draft rule is the one page sign-in returns to, so a link opened signed out isn't lost.
+    const draft = pathname === "/rules/new" ? request.nextUrl.searchParams.get("draft") : null;
+    url.search = draft ? `?${new URLSearchParams({ draft })}` : "";
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

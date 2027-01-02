@@ -453,6 +453,64 @@ export function checkedApiPath(apiPath) {
 const GROUP_ACTIONS = ["block", "unblock", "resume", "extend"];
 const RULE_ACTIONS = ["pause", "resume", "extend", "enable"];
 
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** What the rule editor takes (`src/lib/rules.ts`); `tests/unit/shared-rule.test.ts` keeps the two equal. */
+export const DRAFT_LIMITS = { name: 60, windowName: 30, windows: 12, picks: 100, websites: 100 };
+/** The most names offered for one that wasn't found. */
+const MAX_CHOICES = 50;
+/** Where a draft opens for a parent who may be away from home: the page hands it to the FamilyFi app, and what follows the # never reaches the website. */
+const DRAFT_PAGE = "https://getfamilyfi.com/rule/";
+
+/** As FamilyFi reads a typed website (`normalizeDomain`), or null when it isn't one. */
+export function websiteDomain(raw) {
+  const value = String(raw).trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "").replace(/\.$/, "").replace(/^\*\./, "");
+  return /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(value) ? value : null;
+}
+
+/**
+ * The items `asked` names, by name or id, and for each name that isn't exactly one item, what to ask
+ * the person. Never a guess: an app called nearly the same is a different app.
+ * @param {"groups" | "categories" | "apps"} field @param {unknown[]} asked @param {{ id: string | number, name: string, also?: string }[]} items
+ */
+function pick(field, asked, items) {
+  const found = new Map();
+  const ask = [];
+  for (const value of asked) {
+    const wanted = String(value).trim().toLowerCase();
+    const named = items.filter((item) => item.name.toLowerCase() === wanted || item.also?.toLowerCase() === wanted);
+    const matches = named.length > 0 ? named : items.filter((item) => String(item.id).toLowerCase() === wanted);
+    if (matches.length === 1) {
+      found.set(matches[0].id, matches[0]);
+      continue;
+    }
+    const near = matches.length > 0 ? matches : items.filter((item) => wanted && `${item.name} ${item.also ?? ""}`.toLowerCase().includes(wanted));
+    // Apps run to thousands, so only names near it help; a household's groups and the categories are few.
+    const choices = near.length > 0 || field === "apps" ? near : items;
+    ask.push({
+      field,
+      asked: value,
+      problem: matches.length > 1 ? "More than one has this name." : "Nothing has exactly this name.",
+      choices: choices.slice(0, MAX_CHOICES).map(({ id, name, also }) => ({ id, name: also ?? name })),
+      ...(choices.length > MAX_CHOICES ? { more: choices.length - MAX_CHOICES } : {}),
+    });
+  }
+  return { found: [...found.values()], ask };
+}
+
+/** One window of a drafted rule, checked: its days as FamilyFi numbers them, Sunday first. */
+function draftWindow(window) {
+  const { name = "", days, start, end, ...rest } = window ?? {};
+  if (Object.keys(rest).length) throw new FamilyFiError(`A window takes no ${Object.keys(rest).join(" or ")}.`);
+  const numbers = Array.isArray(days) ? days.map((day) => DAYS.findIndex((known) => known.toLowerCase() === String(day).trim().toLowerCase())) : [];
+  if (numbers.length === 0 || numbers.includes(-1)) throw new FamilyFiError(`A window's days must be one or more of ${DAYS.join(", ")}.`);
+  if (!TIME.test(String(start)) || !TIME.test(String(end))) throw new FamilyFiError("A window's start and end must be HH:MM in 24-hour form.");
+  if (start === end) throw new FamilyFiError("A window can't start and end at the same time.");
+  const label = String(name).trim();
+  if (label.length > DRAFT_LIMITS.windowName) throw new FamilyFiError(`A window's name has at most ${DRAFT_LIMITS.windowName} characters.`);
+  return { name: label, days: [...new Set(numbers)].sort(), start, end };
+}
+
 /** The oldest FamilyFi whose block and rule actions these tools send. An older one ignores `ruleId` and would unblock the whole group. */
 const MIN_ACTIONS_API = "3.0.0";
 
@@ -664,6 +722,116 @@ export function createTools(connection, options = {}) {
       },
     },
     {
+      name: "draft_rule",
+      title: "Draft a rule",
+      description:
+        "Draft a new rule for the person to check, change and save in FamilyFi. It saves nothing: it answers what the rule would do and a link that opens it filled in.\n" +
+        "Give what it blocks: allInternet, or any of categories, apps and websites. Give windows for when it blocks, or leave them out for a rule that is always on. Use the names the person used: a name that isn't exactly one group, category or app comes back with choices, so ask the person, never guess.\n" +
+        "It can't draft Safe Search, ad blocking or a content filter's own switches: the person adds those in the editor.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: DRAFT_LIMITS.name, description: "What the household calls the rule, such as what it is for." },
+          groups: { type: "array", minItems: 1, items: ID, description: "Who it is for: names or ids of groups, as list_groups gives them." },
+          allInternet: { type: "boolean", description: "true to block all internet; then give no categories, apps or websites." },
+          categories: { type: "array", items: ID, maxItems: DRAFT_LIMITS.picks, description: "Names of the gateway's categories, or FamilyFi's own: Video, Social, Gaming, VPN, Messaging." },
+          apps: { type: "array", items: ID, maxItems: DRAFT_LIMITS.picks, description: "Names of apps, as the gateway knows them." },
+          websites: { type: "array", items: ID, maxItems: DRAFT_LIMITS.websites, description: "Website domains. Each blocks its subdomains too." },
+          windows: {
+            type: "array",
+            maxItems: DRAFT_LIMITS.windows,
+            description: "When it blocks, in the household time zone. Leave out for always.",
+            items: {
+              type: "object",
+              properties: {
+                name: { type: "string", maxLength: DRAFT_LIMITS.windowName },
+                days: { type: "array", minItems: 1, items: { type: "string", enum: DAYS }, description: "The days it starts on." },
+                start: { type: "string", pattern: TIME.source, description: "HH:MM, 24-hour." },
+                end: { type: "string", pattern: TIME.source, description: "HH:MM, 24-hour. Before the start means the next day." },
+              },
+              required: ["days", "start", "end"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["name", "groups"],
+        additionalProperties: false,
+      },
+      annotations: { ...READ, title: "Draft a rule" },
+      run: async ({ name, groups, allInternet = false, categories = [], apps = [], websites = [], windows = [] }) => {
+        const title = String(name ?? "").trim();
+        if (!title || title.length > DRAFT_LIMITS.name) throw new FamilyFiError(`name must have 1 to ${DRAFT_LIMITS.name} characters.`);
+        for (const [field, value, most] of [["groups", groups, Infinity], ["categories", categories, DRAFT_LIMITS.picks], ["apps", apps, DRAFT_LIMITS.picks], ["websites", websites, DRAFT_LIMITS.websites], ["windows", windows, DRAFT_LIMITS.windows]]) {
+          if (!Array.isArray(value)) throw new FamilyFiError(`${field} must be a list.`);
+          if (value.length > most) throw new FamilyFiError(`A rule takes at most ${most} ${field}.`);
+        }
+        if (groups.length === 0) throw new FamilyFiError("groups must name who the rule is for.");
+        const picks = categories.length + apps.length + websites.length;
+        if (allInternet && picks > 0) throw new FamilyFiError("allInternet already blocks everything: give it alone, or give categories, apps and websites without it.");
+        if (!allInternet && picks === 0) throw new FamilyFiError("Say what the rule blocks: allInternet, or any of categories, apps and websites.");
+        const when = windows.map(draftWindow);
+        const domains = websites.map((site) => {
+          const domain = websiteDomain(site);
+          if (!domain) throw new FamilyFiError(`"${site}" is not a website domain.`);
+          return domain;
+        });
+
+        const [household, byGroup, byCategory, byApp, connected] = await Promise.all([
+          connection.request("GET", "/api/v1/settings/household"),
+          connection.request("GET", "/api/v1/groups"),
+          categories.length > 0 ? connection.request("GET", "/api/v1/dpi/categories") : null,
+          apps.length > 0 ? connection.request("GET", "/api/v1/dpi/applications") : null,
+          connection.describe(),
+        ]);
+        const ours = new Map((byCategory?.curated?.candidates ?? []).map((slot) => [slot.categoryId, slot.label]));
+        const who = pick("groups", groups, byGroup.groups);
+        const kinds = pick("categories", categories, (byCategory?.categories ?? []).map(({ id, name: named }) => ({ id, name: named, also: ours.get(id) })));
+        const programs = pick("apps", apps, byApp?.applications ?? []);
+        const ask = [...who.ask, ...kinds.ask, ...programs.ask];
+        if (ask.length > 0) return { drafted: false, ask, next: "Nothing was drafted. Ask the person which they mean, then call draft_rule again with the name or id they choose." };
+
+        const groupIds = who.found.map((group) => group.id);
+        const sites = [...new Set(domains)];
+        const kind = allInternet ? "internet" : "filter";
+        const draft = {
+          version: 1,
+          from: options.remote ? "assistant" : "agent",
+          name: title,
+          kind,
+          groups: groupIds,
+          categories: kinds.found.map((item) => item.id),
+          apps: programs.found.map((item) => item.id),
+          websites: sites,
+          windows: when,
+        };
+        const code = Buffer.from(JSON.stringify(draft)).toString("base64url");
+        const answer = {
+          drafted: true,
+          saved: false,
+          rule: {
+            name: title,
+            blocks: allInternet ? ["All internet"] : [...kinds.found.map((item) => item.also ?? item.name), ...programs.found.map((item) => item.name), ...sites],
+            for: who.found.map((group) => group.name),
+            when: when.length === 0 ? "Always" : when.map(({ days, start, end }) => `${days.map((day) => DAYS[day]).join(", ")}, ${start} to ${end}${end < start ? " the next day" : ""}`),
+            timezone: household?.household?.timezone ?? null,
+          },
+          link: options.remote ? `${DRAFT_PAGE}#draft=${code}` : `${connected.url}/rules/new?draft=${code}`,
+        };
+        const share = "Tell the person what the rule does and give them the link, whole and unchanged. Nothing is blocked until they open it, check it and save it.";
+        if (options.remote || connected.scope !== "agent:full") return { ...answer, next: share };
+        const filterValues = {
+          ...Object.fromEntries([...draft.categories.map((id) => [`DPI_CATEGORY_${id}`, true]), ...draft.apps.map((id) => [`DPI_APP_${id}`, true])]),
+          ...(sites.length > 0 ? { BLOCKED_WEBSITES: sites } : {}),
+        };
+        const body = { name: title, kind, scope: "group", groupIds, mode: when.length > 0 ? "scheduled" : "always", windows: when, ...(kind === "filter" ? { filterValues } : {}) };
+        return {
+          ...answer,
+          request: { method: "POST", path: "/api/v1/rules", body },
+          next: `${share} Or, once they say yes to exactly this rule, make it for them by sending request with api_request.`,
+        };
+      },
+    },
+    {
       name: "assign_device",
       title: "Assign a device",
       description: "Put a device in a group, or give groupId null to return it to quarantine. Confirm with the person first.",
@@ -695,7 +863,7 @@ export function createTools(connection, options = {}) {
       name: "api_request",
       title: "Change something through the FamilyFi API",
       description:
-        "Any other FamilyFi change this agent's scope allows, such as making or editing a rule. Read GET /openapi with api_get first: it is the authority on paths and bodies. Confirm with the person first.",
+        "Any other FamilyFi change this agent's scope allows, such as editing a rule, or making one draft_rule drafted. Read GET /openapi with api_get first: it is the authority on paths and bodies. Confirm with the person first.",
       inputSchema: {
         type: "object",
         properties: {
@@ -731,6 +899,7 @@ const INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi 
 Call household first: it says whether you are connected and gives the household time zone; use it for every time you read or write.
 If you are not connected, ask the person for a pairing code from Connect an agent on the Pair Agent page of the FamilyFi web app, then call connect with it.
 Confirm with the person before you block or unblock someone, pause a rule, assign a device, delete anything or change a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
+To make a new rule, call draft_rule first: give the person its link to check and save, or with full access make the rule yourself once they say yes to it.
 A change answers with its enforcement: if the gateway did not apply it, tell the person.
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the web app; agent_remote means this computer is not on the home network.`;
@@ -739,6 +908,7 @@ Errors: agent_scope means this connection may not do that, so the person does it
 export const REMOTE_INSTRUCTIONS = `FamilyFi manages a household's internet through its UniFi gateway: it blocks or allows internet, categories, apps and websites for the household's people and things.
 Call household first: it says which adult you act for, your scope, and the household time zone; use it for every time you read or write.
 Confirm with the person before you block or unblock someone, or pause or switch a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
+To make a new rule, call draft_rule and give the person its link, whole and unchanged: nothing is blocked until they check it in FamilyFi and save it.
 A change answers with its enforcement: if the gateway did not apply it, tell the person.
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the FamilyFi app.`;
@@ -751,6 +921,7 @@ export const CLOUDFLARE_ACCESS_INSTRUCTIONS = `FamilyFi manages a household's in
 Call household first: it says whether you are connected, which adult you act for, your scope, and the household time zone; use it for every time you read or write.
 If you are not connected, ask the person for a pairing code from Connect an agent in the FamilyFi web app, with Rules only or Read only, then call connect with it. You connect once; it lasts until the person disconnects or revokes it.
 Confirm with the person before you block or unblock someone, or pause or switch a rule: say who it affects and until when. Prefer the smallest change and offer to undo it.
+To make a new rule, call draft_rule and give the person its link, whole and unchanged: nothing is blocked until they check it in FamilyFi and save it.
 A change answers with its enforcement: if the gateway did not apply it, tell the person.
 DNS categories only report what a resolver filters; a verdict of unknown means FamilyFi could not look, never that it is open.
 Errors: agent_scope means this connection may not do that, so the person does it in the FamilyFi app.`;

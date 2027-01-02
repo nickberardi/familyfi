@@ -230,6 +230,7 @@ tu: "Bloque Internet pour {{group}} avec {{app}}". A group's phrases name Intern
 | English | French | Example | Not, and why |
 | --- | --- | --- | --- |
 | Rule | la règle | "Nouvelle règle" (New rule) | Not la politique (UniFi's word) and not le programme (only the times). **Never "tes règles", "ses règles" or "mes règles", and never "avoir" with les règles:** that is a girl's or a woman's period, and a teen will laugh or be embarrassed. "Your rules" is "les règles de ta famille" to a child, and "les règles" or "les règles de FamilyFi" to a parent. |
+| Draft rule | le brouillon de règle | "Un brouillon de règle a été partagé avec toi" (A draft rule was shared with you) | Brouillon is what mail apps call an unsent message. Not l’ébauche. |
 | Window | le créneau, les créneaux | "2 créneaux sans Internet" (2 internet windows) | Not la fenêtre, which is on a screen. Not la plage horaire, which is too long, and "plage" alone is a beach. |
 | Schedule (the times), scheduled | les horaires, programmé | "Modifier la règle et ses horaires" (Edit rule and schedule), "Blocage programmé" (scheduled block) | Not l’emploi du temps, which is a school timetable. Canada also says l’horaire, in the singular. |
 | Today's schedule | Programme du jour | "Programme du jour" | |

@@ -34,6 +34,7 @@ import {
 } from "@/lib/rule-editor";
 import { ruleWriteVerb, type RuleWrite } from "@/lib/rule-writes";
 import { MAX_RULE_NAME, MAX_WINDOW_NAME, type CategoryWebsites, type FilterItem, type Rule, type RulePlan } from "@/lib/rules";
+import { sharedRuleNotice, type SharedRule } from "@/lib/shared-rule";
 import { loadCategoryWebsites } from "@/lib/upstream-writes";
 import type { Group } from "@/lib/types";
 
@@ -67,6 +68,7 @@ export function RuleEditorForm({
   error,
   disabled = false,
   outsideDns = null,
+  shared = null,
   edit,
   onError,
 }: {
@@ -81,6 +83,8 @@ export function RuleEditorForm({
   disabled?: boolean;
   /** `outsideDnsNote(...)`: the covered devices' network hands out its own DNS. */
   outsideDns?: string | null;
+  /** The draft a link shared (`readSharedRule`), which a notice above the form says. */
+  shared?: SharedRule | null;
   edit: Edit;
   onError: (message: string) => void;
 }) {
@@ -98,6 +102,7 @@ export function RuleEditorForm({
   const websitesUnknown = categoryWebsites === null && state.ruleCategoryCount > 0;
   const text = (size: number, lineHeight: number) => ({ fontFamily: ui.font, fontSize: size, lineHeight });
   const note = [text(14, 20), { color: ui.color("ink-2") }];
+  const notice = shared ? sharedRuleNotice(shared, draft, groups, words) : null;
   const set = (patch: Partial<EditorDraft>) => edit((current) => ({ ...current, ...patch }));
 
   return (
@@ -105,6 +110,11 @@ export function RuleEditorForm({
       {error ? (
         <Alert tone="danger" role="alert" testID="rule-error">
           {error}
+        </Alert>
+      ) : null}
+      {notice ? (
+        <Alert tone={notice.tone} title={notice.title} role="status" testID="rule-shared">
+          {notice.body}
         </Alert>
       ) : null}
 

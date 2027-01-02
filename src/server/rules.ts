@@ -14,6 +14,7 @@ import {
   type CategoryWebsites,
   COUNTRIES_RULE_ID,
   LOCK_DNS_RULE_ID,
+  MAX_FILTER_PICKS,
   MAX_RULE_DOMAINS,
   MAX_RULE_NAME,
   MAX_RULE_WINDOWS,
@@ -404,9 +405,6 @@ export type RuleInput = {
   useGeneratedName: boolean;
   filterValues: Record<string, FilterValue>;
 };
-
-/** The most categories, and the most apps, one rule may block: what one UniFi policy takes. */
-const MAX_FILTER_PICKS = 100;
 
 export class RuleInputError extends MessageError {
   constructor(

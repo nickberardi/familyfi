@@ -33,9 +33,9 @@ const { recoveryPassword } = await import("@/server/env");
 const { SignInForm } = await import("@/components/SignInForm");
 
 /** Where a page redirects, or what it rendered when it did not. */
-async function visit(page: () => Promise<unknown>): Promise<string | { props: Record<string, unknown> }> {
+async function visit(page: (props: { searchParams: Promise<{ draft?: string }> }) => Promise<unknown>, query: { draft?: string } = {}): Promise<string | { props: Record<string, unknown> }> {
   try {
-    return (await page()) as { props: Record<string, unknown> };
+    return (await page({ searchParams: Promise.resolve(query) })) as { props: Record<string, unknown> };
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("redirect:")) return error.message.slice("redirect:".length);
     throw error;
@@ -155,5 +155,10 @@ describe("sign-in on the public demo", () => {
     const page = await visit(LoginPage);
     expect(signInFormProps(page)).toEqual({ demoLogin: undefined });
     expect(JSON.stringify(page)).not.toContain(recoveryPassword());
+  });
+
+  it("keeps the shared draft rule a link was for, to open once signed in", async () => {
+    await saveGateway();
+    expect(signInFormProps(await visit(LoginPage, { draft: "abc" }))).toMatchObject({ draft: "abc" });
   });
 });

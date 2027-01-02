@@ -145,6 +145,9 @@ failed. A successful household sync is not proof that your change applied.
 
 - **Confirm with the person before you block someone's internet, delete anything, or change a rule.**
   Say who it affects and until when, in the household timezone.
+- **For a new rule, call the MCP server's `draft_rule` first**, if you have it. It saves nothing: it
+  gives you the rule in plain words and a link that opens it in FamilyFi, filled in. Give the person the
+  link to check and save. With full access you may make the rule yourself instead, once they say yes to it.
 - Prefer the smallest change that does what was asked, and offer to undo it.
 - DNS categories (`/api/v1/upstream/…`) report what an upstream resolver filters. They never
   enforce anything. A verdict of `unknown` means FamilyFi could not look; never call it open.

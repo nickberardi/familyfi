@@ -27,6 +27,7 @@ import {
 } from "@/lib/countries-editor";
 import { outsideDnsNote } from "@/lib/checkup";
 import type { Rule } from "@/lib/rules";
+import { readSharedRule, sharedRuleDraft, type SharedRule } from "@/lib/shared-rule";
 import { useAppData } from "@/components/AppDataProvider";
 import { PageHeader } from "@/components/PageHeader";
 import { CountriesRuleForm } from "@/ui/CountriesRuleForm";
@@ -43,6 +44,8 @@ type Search = Promise<{
   name?: string | string[];
   /** Comma-separated websites for a Websites rule, e.g. a category's domains. */
   domains?: string | string[];
+  /** A rule drafted elsewhere and shared as a link (`src/lib/shared-rule.ts`). */
+  draft?: string | string[];
 }>;
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -52,7 +55,7 @@ export function RuleEditorPage({ params, searchParams }: { params?: Params; sear
   const copy = ruleEditorCopy(words);
   const id = params ? use(params).id : null;
   const search = use(searchParams);
-  const { rules, loading } = useAppData();
+  const { rules, groups, loading } = useAppData();
   const rule = id ? rules.find((item) => item.id === id) : undefined;
   if (id && !rule) {
     if (loading) return null;
@@ -70,17 +73,22 @@ export function RuleEditorPage({ params, searchParams }: { params?: Params; sear
       </p>
     );
   }
+  const shared = rule ? null : readSharedRule(search.draft);
+  // Which groups a shared draft can pick depends on the household's.
+  if (shared && loading) return null;
   return (
     <RuleEditor
-      key={rule?.id ?? "new"}
+      // A second draft opened over the first starts the editor again.
+      key={rule?.id ?? one(search.draft) ?? "new"}
       saved={rule ?? null}
-      initial={rule ? fromRule(rule) : blankDraft(ruleEditorParams(search))}
+      shared={shared}
+      initial={rule ? fromRule(rule) : shared ? sharedRuleDraft(shared, groups) : blankDraft(ruleEditorParams(search))}
       returnGroup={one(search.group) ?? null}
     />
   );
 }
 
-function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initial: Draft; returnGroup: string | null }) {
+function RuleEditor({ saved, shared, initial, returnGroup }: { saved: Rule | null; shared: SharedRule | null; initial: Draft; returnGroup: string | null }) {
   const words = useWords();
   const copy = ruleEditorCopy(words);
   const router = useRouter();
@@ -141,6 +149,7 @@ function RuleEditor({ saved, initial, returnGroup }: { saved: Rule | null; initi
           request={request}
           error={editor.error}
           outsideDns={outsideDnsNote(draft, devices, checkup, words)}
+          shared={shared}
           edit={editor.edit}
           onError={editor.setError}
         />

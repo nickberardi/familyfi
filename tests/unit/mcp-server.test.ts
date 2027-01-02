@@ -88,12 +88,12 @@ describe("MCP protocol", () => {
       const list = (await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })) as { result: { tools: { name: string }[] } };
       return list.result.tools.map((tool) => tool.name);
     };
-    const reads = ["household", "list_groups", "get_group", "list_rules", "list_devices", "get_change", "api_get"];
+    const reads = ["household", "list_groups", "get_group", "list_rules", "list_devices", "get_change", "draft_rule", "api_get"];
     expect(await names("agent:readOnly", true)).toEqual(reads);
-    expect(await names("agent:rulesOnly", true)).toEqual([...reads.slice(0, 6), "group_action", "rule_action", "api_get"]);
-    expect(await names("agent:full", true)).toEqual([...reads.slice(0, 6), "group_action", "rule_action", "assign_device", "api_get", "api_request"]);
+    expect(await names("agent:rulesOnly", true)).toEqual([...reads.slice(0, 6), "group_action", "rule_action", "draft_rule", "api_get"]);
+    expect(await names("agent:full", true)).toEqual([...reads.slice(0, 6), "group_action", "rule_action", "draft_rule", "assign_device", "api_get", "api_request"]);
     // At the MCP address the connection is the caller's own sign-in: no connect or disconnect.
-    expect(await names("agent:full", false)).toEqual(["connect", ...reads.slice(0, 6), "group_action", "rule_action", "assign_device", "api_get", "api_request", "disconnect"]);
+    expect(await names("agent:full", false)).toEqual(["connect", ...reads.slice(0, 6), "group_action", "rule_action", "draft_rule", "assign_device", "api_get", "api_request", "disconnect"]);
   });
 
   it("refuses an argument its action doesn't take, sending nothing", async () => {

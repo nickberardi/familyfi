@@ -130,6 +130,8 @@ export const MAX_RULE_NAME = 60;
 export const MAX_WINDOW_NAME = 30;
 export const MAX_RULE_WINDOWS = 12;
 export const MAX_RULE_DOMAINS = 100;
+/** The most categories, and the most apps, one rule may block: what one UniFi policy takes. */
+export const MAX_FILTER_PICKS = 100;
 
 const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 
